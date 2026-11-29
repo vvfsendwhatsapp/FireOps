@@ -97,3 +97,25 @@
     background-repeat: no-repeat;
     background-position: right 10px center;
 }
+
+/* Convertitore: elenco modalità e misure del camion nella stessa casella
+   (larga due pulsanti) */
+.coord-mappa-griglia > .coord-modalita-gruppo {
+    grid-column: span 8;
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+}
+.coord-modalita-gruppo > .coord-select-modalita {
+    flex: 1 1 0;
+    min-width: 0;
+}
+.coord-modalita-gruppo > .coord-camion-misure {
+    flex: 1 1 0;
+    min-width: 0;
+}
+@container (max-width: 480px) {
+    .coord-mappa-griglia > .coord-modalita-gruppo {
+        grid-column: span 2;
+    }
+}

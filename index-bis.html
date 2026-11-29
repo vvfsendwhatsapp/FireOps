@@ -986,13 +986,18 @@
                                         data-info="PERCORSO DI SOCCORSO&#10;• Mezzo VF fin dove arriva: ignora i divieti di accesso, supera sbarre e cancelli, percorre le piste forestali&#10;• Poi a piedi fino al target (tempo secondo DIN 33466)&#10;&#10;Sulla carta: linea piena = mezzo, puntinata = a piedi, 🥾 = punto di cambio, 🚧 = sbarre">🚒
                                         Soccorso</button>
                                     <!-- Altre modalità: si sceglie dall'elenco e si calcola col tasto -->
-                                    <select id="coord-modalita-percorso" class="coord-riga-cinque coord-select-modalita"
-                                        aria-label="Modalità di percorso">
-                                        <option value="camion">🚒 Camion</option>
-                                        <option value="autovettura">🚗 Autovettura</option>
-                                        <option value="piedi">🥾 A piedi</option>
-                                        <option value="linea-diretta">📏 Linea diretta</option>
-                                    </select>
+
+                                    <div class="coord-modalita-gruppo">
+                                        <select id="coord-modalita-percorso" class="coord-select-modalita"
+                                            aria-label="Modalità di percorso">
+                                            <option value="camion">🚒 Camion</option>
+                                            <option value="autovettura">🚗 Autovettura</option>
+                                            <option value="piedi">🥾 A piedi</option>
+                                            <option value="linea-diretta">📏 Linea diretta</option>
+                                        </select>
+                                        <!-- Misure del camion: le riempie percorso-camion-bis.js, visibili solo con "Camion" -->
+                                        <div id="coord-camion-misure" class="coord-camion-misure"></div>
+                                    </div>
                                     <button type="button" id="btn-coord-calcola-modalita"
                                         class="btn-toggle-radar btn-coord-profilo-percorso coord-riga-cinque"
                                         data-profilo="auto" disabled
@@ -1001,8 +1006,6 @@
                                     <button id="btn-coord-reparti-volo" class="btn-toggle-radar coord-riga-cinque"
                                         type="button" disabled>🚒 Sedi primo intervento</button>
 
-                                    <!-- Misure del camion: le riempie percorso-camion-bis.js, visibili solo con "Camion" -->
-                                    <div id="coord-camion-misure" class="coord-riga-cinque coord-camion-misure"></div>
 
                                     <button id="btn-coord-sedi-vvf" class="btn-toggle-radar coord-riga-cinque" type="button"
                                         title="Mostra o nasconde sulla mappa tutte le sedi VVF del DB">🏠 Sedi VVF</button>
