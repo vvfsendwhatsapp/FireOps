@@ -296,3 +296,31 @@
 #coord-mappa .leaflet-bar.leaflet-control-zoom {
     border: 0 !important;
 }
+
+/* Barra unica: sfondi, zoom e righello attaccati; il pannello sfondi poggia
+   direttamente sulla barra, senza spazi in cui il mouse "esce" */
+#coord-mappa .leaflet-bottom.leaflet-left > .leaflet-control {
+    margin-left: 0;
+    box-shadow: none;
+}
+#coord-mappa .leaflet-bottom.leaflet-left > .leaflet-control.fos {
+    margin-left: 10px;
+    border-radius: 8px 0 0 8px;
+}
+#coord-mappa .leaflet-bottom.leaflet-left > .fos .fos-btn { border-radius: 8px 0 0 8px; }
+#coord-mappa .leaflet-bottom.leaflet-left > .leaflet-control-zoom {
+    border-radius: 0;
+    border-left: 1px solid #3a414a !important;
+}
+#coord-mappa .leaflet-bottom.leaflet-left > .righello-ctrl {
+    border-radius: 0 8px 8px 0;
+    border-left: 1px solid #3a414a !important;
+}
+#coord-mappa .leaflet-bottom.leaflet-left {
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .45));
+}
+#coord-mappa .fos.aperto .fos-pan {
+    bottom: 36px;
+    box-shadow: none;
+    border-radius: 8px 8px 8px 0;
+}
