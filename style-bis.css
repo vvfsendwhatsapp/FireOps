@@ -152,3 +152,10 @@
         grid-column: span 2;
     }
 }
+
+/* Sedi di primo intervento evidenziato: bordo e scritta gialli */
+.coord-mappa-griglia > #btn-coord-reparti-volo:not(:disabled) {
+    border: 2px solid var(--primary-color);
+    color: var(--primary-color);
+    font-weight: bold;
+}
