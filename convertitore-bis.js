@@ -1290,10 +1290,11 @@ if (contenitoreFormCoord) {
     function iconaComandoCompetente() {
         return L.divIcon({
             className: "",
-            // 28 px: sulla centrale fa da cornice al quadrato numerato (26 px)
-            html: `<div style="width:28px;height:28px;transform:rotate(45deg);background:#121212;border:2px solid ${COLORE_SQUADRA};box-shadow:0 0 6px rgba(0,0,0,.6);box-sizing:border-box;"></div>`,
-            iconSize: [28, 28],
-            iconAnchor: [14, 14],
+            // 22 px: sotto il quadrato numerato della centrale (26 px) ne
+            // spuntano solo le punte
+            html: `<div style="width:22px;height:22px;transform:rotate(45deg);background:#121212;border:2px solid ${COLORE_SQUADRA};box-shadow:0 0 6px rgba(0,0,0,.6);box-sizing:border-box;"></div>`,
+            iconSize: [22, 22],
+            iconAnchor: [11, 11],
         });
     }
 
@@ -3150,6 +3151,9 @@ function disegnaGraficoAltimetria(geojson) {
     const SIGLE_ZONA_VOLONTARI = new Set(["TN", "BZ", "AO"]);
     const N_SEDI_ZONA_VOLONTARI = 6;
     const N_MAX_PERCORSI = 15;            // tetto: oltre, l'elenco si chiude con quello che c'è
+    // Stima OTTIMISTICA per decidere se una sede non ancora calcolata può
+    // ancora entrare nell'elenco: strada appena più lunga della linea d'aria
+    const FATTORE_TORTUOSITA_OTTIMISTA = 1.15;
     const N_RICHIESTE_PARALLELE = 2;      // = limite di brouter.de impostato più su
     const FATTORE_TORTUOSITA_STIMA = 1.4; // strada/linea d'aria: per scegliere le sedi e come ripiego
     const VELOCITA_STIMA_KMH = 50;
@@ -3341,22 +3345,50 @@ function disegnaGraficoAltimetria(geojson) {
             return gruppo.length;
         }
 
-        const permanentiTrovate = () => calcolate.filter(v => TIPI_PERMANENTI.has(v.sede.tipo)).length;
-        const completo = () => zonaVolontari
-            ? calcolate.length >= N_SEDI_ZONA_VOLONTARI
-            : permanentiTrovate() >= N_PERMANENTI_DA_COPRIRE;
+        // Tempo dell'ultima sede che serve all'elenco (3ª permanente, o 6ª in
+        // zona volontari): finché una sede non calcolata potrebbe arrivare
+        // prima, si continua. Così una sede vicina ma "stimata" male (es.
+        // la Centrale) non resta fuori solo perché in coda era più indietro.
+        function soglia() {
+            if (zonaVolontari) return calcolate.length >= N_SEDI_ZONA_VOLONTARI ? calcolate[N_SEDI_ZONA_VOLONTARI - 1].totale : Infinity;
+            const perm = calcolate.filter(v => TIPI_PERMANENTI.has(v.sede.tipo));
+            return perm.length >= N_PERMANENTI_DA_COPRIRE ? perm[N_PERMANENTI_DA_COPRIRE - 1].totale : Infinity;
+        }
+        const ottimista = s => s.distanzaAriaKm * FATTORE_TORTUOSITA_OTTIMISTA / velocitaMezzo.ordinaria * 60 + minutiUscita(s.tipo);
+        const prossimaInCoda = () => {
+            for (let j = k; j < coda.length; j++) {
+                const s = coda[j];
+                if (!prese.some(c => c.tipo === s.tipo && distanzaKmHaversine(c.lat, c.lon, s.lat, s.lon) < 0.15)) return s;
+            }
+            return null;
+        };
+        const completo = () => {
+            const p = prossimaInCoda();
+            return !p || ottimista(p) >= soglia();
+        };
 
         // Elenco da mostrare: in zona volontari le prime 6; altrove tutte le
         // sedi più veloci della 3ª permanente, lei compresa
+        // La Sede centrale più vicina è sempre in elenco, anche se arriva
+        // dopo la 3ª permanente: è il riferimento della Sala
+        const centralePiuVicina = coda.filter(s => s.tipo === "centrale")
+            .sort((a, b) => a.distanzaAriaKm - b.distanzaAriaKm)[0] || null;
+        const conCentrale = out => {
+            if (!centralePiuVicina || out.some(v => v.sede.tipo === "centrale")) return out;
+            const c = calcolate.find(v => v.sede.tipo === "centrale"
+                && distanzaKmHaversine(v.sede.lat, v.sede.lon, centralePiuVicina.lat, centralePiuVicina.lon) < 0.15);
+            return c ? [...out, c].sort((a, b) => a.totale - b.totale) : out;
+        };
+
         function elencoFinale() {
-            if (zonaVolontari) return calcolate.slice(0, N_SEDI_ZONA_VOLONTARI);
+            if (zonaVolontari) return conCentrale(calcolate.slice(0, N_SEDI_ZONA_VOLONTARI));
             let perm = 0;
             const out = [];
             for (const v of calcolate) {
                 out.push(v);
                 if (TIPI_PERMANENTI.has(v.sede.tipo) && ++perm >= N_PERMANENTI_DA_COPRIRE) break;
             }
-            return out;
+            return conCentrale(out);
         }
 
         function mostra(voci, inCorso) {
@@ -3381,6 +3413,16 @@ function disegnaGraficoAltimetria(geojson) {
             if (!(await calcolaAltre(N_RICHIESTE_PARALLELE))) break;
             if (token !== tokenPrimoIntervento) return;
             mostra(elencoFinale(), true);
+        }
+        // Centrale più vicina non ancora calcolata: la si calcola ora
+        if (centralePiuVicina && !prese.some(c => c.tipo === "centrale"
+                && distanzaKmHaversine(c.lat, c.lon, centralePiuVicina.lat, centralePiuVicina.lon) < 0.15)) {
+            prese.push(centralePiuVicina);
+            const t = await tempoMezzoDaSede(centralePiuVicina, latT, lonT);
+            calcolate.push({ sede: centralePiuVicina, tempi: t, ritardo: minutiUscita("centrale"),
+                totale: t.minutiPercorso + minutiUscita("centrale"),
+                azimut: calcolaAzimut(centralePiuVicina.lat, centralePiuVicina.lon, latT, lonT) });
+            calcolate.sort((a, b) => a.totale - b.totale);
         }
         if (token !== tokenPrimoIntervento) return;
         mostra(elencoFinale(), false);
