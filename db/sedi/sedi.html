@@ -179,7 +179,7 @@ footer{font-size:11px;color:var(--muted);padding:4px 12px;background:var(--panel
   <h1>FireOps VVF - <b>Sedi</b></h1>
   <span id="count">…</span>
   <button id="sync" title="Stato salvataggio correzioni">…</button>
-  <button id="aggdb" title="Rigenera il DB delle sedi con le correzioni del foglio (GitHub Actions)">🔄 Aggiorna DB</button>
+  <button id="aggdb" title="Rigenera il DB delle sedi con le correzioni del foglio">🔄 Aggiorna DB</button>
 </header>
 
 <div class="bar">
@@ -1431,10 +1431,36 @@ Promise.all([scarica().then(async r => {
       b.textContent = '🔄 Aggiorna DB';   // API non raggiungibile: il tasto funziona lo stesso
     }
   }
-  b.addEventListener('click', () => {
+  // Il clic fa partire l'aggiornamento tramite la Web App Apps Script di FireOps
+  // (apps-script/aggiornadb.gs), che tiene il token GitHub nelle Proprieta' script.
+  // Se la Web App non e' ancora pronta (token mancante) si apre GitHub come ripiego.
+  const WEBAPP = 'https://script.google.com/macros/s/AKfycbyp6jQ331Yk5q7_hkM74ZyhUh1c3zQUJG7SpuoE18HslBO36YKSTYIQf-z7gSwXR4Yv/exec';
+  const apriGitHub = motivo => {
     window.open(`https://github.com/${REPO}/actions/workflows/${WF}`, '_blank', 'noopener');
-    avviso('Su GitHub premi "Run workflow" e poi il tasto verde: in circa 20 minuti il DB è aggiornato', 8000);
-    if (!giro) giro = setInterval(stato, 60000);   // da qui si vede quando parte e quando finisce
+    avviso((motivo ? motivo + ': ' : '') + 'su GitHub premi "Run workflow" e poi il tasto verde', 9000);
+  };
+  b.addEventListener('click', async () => {
+    if (b.classList.contains('run')) { avviso('Aggiornamento già in corso: circa 20 minuti', 5000); return; }
+    b.disabled = true;
+    try {
+      const r = await fetch(WEBAPP + '?aggiornaSedi=1&t=' + Date.now());
+      const j = await r.json();
+      if (j.ok) {
+        avviso(j.gia ? 'Aggiornamento già in corso: circa 20 minuti' : 'Aggiornamento del DB avviato: circa 20 minuti', 7000);
+        b.classList.add('run');
+        b.innerHTML = '⏳<span class="lbl"> DB in aggiornamento…</span>';
+        if (!giro) giro = setInterval(stato, 60000);
+        setTimeout(stato, 15000);   // GitHub impiega qualche secondo a mostrare la corsa
+      } else if (/token mancante/.test(j.errore || '')) {
+        apriGitHub('Avvio diretto non ancora configurato');
+      } else {
+        avviso('Aggiornamento non avviato: ' + j.errore, 8000);
+      }
+    } catch (e) {
+      apriGitHub('Web App non raggiungibile');
+    } finally {
+      b.disabled = false;
+    }
   });
   stato();
 })();
