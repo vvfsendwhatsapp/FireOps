@@ -159,3 +159,12 @@
     color: var(--primary-color);
     font-weight: bold;
 }
+
+/* Chiudi/Espandi pagina: staccato dai pulsanti sottostanti */
+.btn-toggle-radar.btn-fullscreen-pagina {
+    margin-bottom: 12px;
+}
+.coord-tab-bar .btn-fullscreen-pagina,
+.pannello-fullscreen .coord-tab-bar .btn-fullscreen-pagina {
+    margin-bottom: 10px;   /* staccato dalla prima riga di pulsanti della mappa */
+}
