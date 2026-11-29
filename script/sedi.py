@@ -221,7 +221,7 @@ def posizione(loc, pt):
     return {"regione": nome_it(reg), "provincia": nome_it(prov), "sigla": sigla(prov), "comune": nome_it(com)}
 
 
-VUOTI = {"nome_manuale": 0, "convalidata": 0, "stato": "", "convalida_utente": "", "convalida_data": "", "note": ""}
+VUOTI = {"nome_manuale": 0, "convalidata": 0, "stato": "", "convalida_utente": "", "convalida_data": "", "note": "", "pos_approx": 0}
 
 
 def costruisci(candidati, loc):
@@ -253,6 +253,10 @@ def costruisci(candidati, loc):
 
 # ---------------------------------------------------------------- correzioni
 STATI_OK = {"convalidata", "da_correggere", "non_vvf", "chiusa", "nuova"}
+# posizione non reale (centro del comune, punto indicativo): la riconosco dalla nota della correzione che l'ha messa.
+# La sede resta "pos_approx" finche' nessuno la sposta da quel punto, anche se poi viene convalidata con un'altra nota.
+APPROX_RE = re.compile(r"centro del comune|punto approssimativo|posizione approssimativa", re.I)
+POS_APPROX = {}                            # chiave -> (lat, lon) del punto approssimativo
 TIPI_OK = {"direzione", "centrale", "stagionale", "sommozzatori", "volo", "tlc", "permanente", "volontario", "aeroportuale", "portuale", "rurale", "presidio", "didattico", "altro"}
 
 
@@ -291,7 +295,19 @@ def leggi_correzioni(url, cartella, csv_url=""):
     for c in uniche:                       # vince l'ultima correzione per ogni sede
         if c.get("chiave") and c.get("stato") in STATI_OK:
             ultima[c["chiave"]] = c
+            try:
+                ll = float(c.get("lat") or "x"), float(c.get("lon") or "x")
+            except ValueError:
+                ll = None
+            if ll and APPROX_RE.search(str(c.get("note", ""))):
+                POS_APPROX[c["chiave"]] = ll
+            elif ll and c["chiave"] in POS_APPROX and _spostata(POS_APPROX[c["chiave"]], ll):
+                del POS_APPROX[c["chiave"]]   # spostata a mano: da qui in poi e' una posizione reale
     return ultima
+
+
+def _spostata(a, b):
+    return abs(a[0] - b[0]) > 1e-5 or abs(a[1] - b[1]) > 1e-5
 
 
 def applica_correzioni(righe, ultima, loc):
@@ -336,6 +352,8 @@ def applica_correzioni(righe, ultima, loc):
         r["convalida_utente"] = str(c.get("utente", ""))
         r["convalida_data"] = str(c.get("timestamp", ""))[:19]
         r["note"] = str(c.get("note", ""))
+        ap = POS_APPROX.get(chiave)
+        r["pos_approx"] = 1 if ap and not _spostata(ap, (r["lat"], r["lon"])) else 0
         usate += 1
     # tolgo le scartate e le sedi aggiunte a mano finite fuori dall'Italia (nessuna regione)
     tenute = [r for r in righe if r["stato"] not in ("non_vvf", "chiusa") and r["lat"]

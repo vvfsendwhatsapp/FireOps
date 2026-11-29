@@ -139,6 +139,10 @@ body.trascino iframe{pointer-events:none}
 .pin.da_correggere{box-shadow:0 0 0 3px var(--warn),0 1px 3px #0008}
 .pin.non_vvf,.pin.chiusa{opacity:.55;box-shadow:0 0 0 2px var(--ko)}
 .pin.sel{transform:scale(1.5)}
+.pin.approx{border-style:dashed}
+.pin.approx::after{content:'≈';position:absolute;top:-9px;right:-9px;font:700 11px/12px system-ui,sans-serif;width:12px;height:12px;text-align:center;border-radius:50%;background:var(--warn);color:#1d2228}
+.approxwarn{background:color-mix(in srgb,var(--warn) 22%,transparent);border-left:3px solid var(--warn);border-radius:4px;padding:6px 8px;margin:0 0 8px;font-size:13px}
+.st.approx{color:var(--warn)}
 .stato-civici{display:none;font:600 12px/1.3 system-ui,sans-serif;background:#fffe;color:#1d2228;border:1px solid #0003;border-radius:6px;padding:4px 8px;max-width:260px;box-shadow:0 1px 4px #0003}
 .stato-civici.errore{color:#b3261e;border-color:#b3261e}
 .civico{font:600 11px/1 system-ui,sans-serif;color:#1d2228;background:#fffc;border:1px solid #0003;border-radius:3px;padding:1px 3px;white-space:nowrap;transform:translate(-50%,-50%);width:auto!important;height:auto!important}
@@ -193,6 +197,7 @@ footer{font-size:11px;color:var(--muted);padding:4px 12px;background:var(--panel
     <option value="da_correggere">Da correggere</option>
     <option value="nuova">Aggiunte a mano</option>
     <option value="scartate">Scartate (non VVF / chiuse)</option>
+    <option value="approx">≈ Posizione approssimativa</option>
   </select>
   <button class="btn" id="near" title="Ordina per distanza dalla mia posizione">📍<span class="lbl"> Vicino a me</span></button>
   <button class="btn" id="add" title="Aggiungi una sede che manca">＋<span class="lbl"> Sede</span></button>
@@ -513,10 +518,15 @@ function aggiornaSV(lat, lon) {
 function svLink(lat, lon) { return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`; }
 const scartata = s => s.stato === 'non_vvf' || s.stato === 'chiusa';
 const convalidata = s => s.stato === 'convalidata' || s.stato === 'nuova';   // = flag "convalidata" nel DB
+// Posizione non reale (es. centro del comune da un import): flag pos_approx del DB o nota dell'import,
+// finche' il punto non viene spostato da dove l'ha messo il DB.
+const APPROX_RE = /centro del comune|punto approssimativo|posizione approssimativa/i;
+const approssimativa = s => (+s.p.pos_approx === 1 || APPROX_RE.test(s.p.note || '')) &&
+  Math.abs(s.lat - s.lat0) < 1e-6 && Math.abs(s.lon - s.lon0) < 1e-6;
 
 // ---------------------------------------------------------------- sedi e correzioni
 function icona(s) {
-  return L.divIcon({className: '', html: `<div class="pin ${s.stato || ''} ${aperta === s ? 'sel' : ''}" style="background:${COL[s.e.tipo] || COL.altro}"></div>`, iconSize: [16, 16], iconAnchor: [8, 8]});
+  return L.divIcon({className: '', html: `<div class="pin ${s.stato || ''} ${approssimativa(s) ? 'approx' : ''} ${aperta === s ? 'sel' : ''}" style="background:${COL[s.e.tipo] || COL.altro}"></div>`, iconSize: [16, 16], iconAnchor: [8, 8]});
 }
 
 function creaSede(p, lat, lon) {
@@ -697,6 +707,7 @@ function apriScheda(s) {
       <button class="x" id="pclose" title="Chiudi">×</button>
     </div>
     <div class="pb">
+      ${approssimativa(s) ? `<div class="approxwarn">≈ <b>Posizione approssimativa</b>: il punto è il centro del comune, non la caserma. Spostalo con ✥ Sposta o 🔍 Cerca e salva.</div>` : ''}
       ${nuova ? '' : `<div class="info">
         ${e.via ? `<div><span class="k">Indirizzo:</span> ${esc(e.via)}${e.cap ? ', ' + esc(e.cap) : ''}</div>` : ''}
         ${e.telefono ? `<div><span class="k">Tel:</span> <a href="tel:${esc(e.telefono.replace(/\s/g, ''))}">${esc(e.telefono)}</a></div>` : ''}
@@ -920,9 +931,10 @@ function filtra() {
     if (state.stato === 'scartate') { if (!scartata(s)) return false; }
     else {
       if (scartata(s)) return false;
-      if (state.stato === 'da_conv' && s.stato) return false;
+      if (state.stato === 'approx') { if (!approssimativa(s)) return false; }
+      else if (state.stato === 'da_conv' && s.stato) return false;
       if (state.stato === 'convalidata') { if (!convalidata(s)) return false; }   // stesso criterio del flag nel DB
-      else if (state.stato && state.stato !== 'da_conv' && s.stato !== state.stato) return false;
+      else if (state.stato && state.stato !== 'da_conv' && state.stato !== 'approx' && s.stato !== state.stato) return false;
     }
     if (q && !s.txt.includes(q)) return false;
     return true;
@@ -940,17 +952,19 @@ function opzioniProvince() {
 
 function chips() {
   const conta = {}, sel = new Set(state.sel || []);
-  let conv = 0, tot = 0;
+  let conv = 0, tot = 0, approx = 0;
   SEDI.forEach(s => {
     if (state.reg && s.e.regione !== state.reg) return;
     if (state.prov && (s.e.sigla || 'XX') !== state.prov) return;
     if (scartata(s)) return;
     conta[s.e.tipo] = (conta[s.e.tipo] || 0) + 1; tot++;
     if (convalidata(s)) conv++;
+    if (approssimativa(s)) approx++;
   });
   $('chips').innerHTML = Object.keys(TIPI).filter(t => conta[t]).map(t =>
     `<span class="chip ${sel.has(t) ? 'on' : sel.size ? 'dim' : ''}" data-t="${t}" title="${sel.has(t) ? 'Clic: togli dalla selezione' : 'Clic: mostra solo questo tipo (altri clic ne aggiungono)'}"><span class="dot" style="background:${COL[t]}"></span>${TIPI[t]} <small>${conta[t]}</small></span>`).join('') +
     `<span class="sep"></span><span class="chip" data-conv="1" title="Mostra le sedi ancora da convalidare"><span class="st convalidata">✔ ${conv}/${tot}</span> <small>convalidate</small></span>` +
+    (approx ? `<span class="chip ${state.stato === 'approx' ? 'on' : ''}" data-approx="1" title="Sedi con posizione approssimativa (centro del comune): clic per vederle"><span class="st approx">≈ ${approx}</span> <small>posizioni approssimative</small></span>` : '') +
     `<span class="chip concl ${state.noConcl ? 'on' : ''}" data-concl="1" title="Nascondi le sedi dei Comandi già conclusi">🏁 ${nConclusi()} <small>Comandi conclusi · ✅ ${REGIONI.filter(regioneCompleta).length}/${REGIONI.length} regioni${state.noConcl ? ' · nascosti' : ''}</small></span>`;
   bottoneConcluso();
   if (REGIONI.length) opzioniRegioni();
@@ -968,7 +982,7 @@ function lista() {
   el.innerHTML = shown.slice(0, limit).map((s, i) =>
     `<div class="item ${aperta === s ? 'sel' : ''}" data-i="${i}"><span class="dot" style="background:${COL[s.e.tipo] || COL.altro}"></span>
       <div><div class="n">${esc(titolo(s.e))}</div><div class="s">${esc(TIPI[s.e.tipo])} · ${esc(luogo(s.e))}</div></div>
-      <span class="d">${state.me ? fmtKm(s.dist) + '<br>' : ''}${s.stato ? `<span class="st ${s.stato}">${s.stato === 'convalidata' || s.stato === 'nuova' ? '✔' : s.stato === 'da_correggere' ? '✎' : '✖'}</span>` : ''}</span></div>`).join('') +
+      <span class="d">${state.me ? fmtKm(s.dist) + '<br>' : ''}${approssimativa(s) ? '<span class="st approx" title="Posizione approssimativa">≈</span> ' : ''}${s.stato ? `<span class="st ${s.stato}">${s.stato === 'convalidata' || s.stato === 'nuova' ? '✔' : s.stato === 'da_correggere' ? '✎' : '✖'}</span>` : ''}</span></div>`).join('') +
     (shown.length > limit ? `<button class="btn more" id="more">Mostra altre ${Math.min(200, shown.length - limit)} di ${shown.length - limit}</button>` : '');
 }
 
@@ -1016,6 +1030,7 @@ $('stato').addEventListener('change', e => { state.stato = e.target.value; aggio
 $('chips').addEventListener('click', e => {
   const c = e.target.closest('.chip'); if (!c) return;
   if (c.dataset.conv) { state.stato = state.stato === 'da_conv' ? '' : 'da_conv'; $('stato').value = state.stato; aggiorna(false); return; }
+  if (c.dataset.approx) { state.stato = state.stato === 'approx' ? '' : 'approx'; $('stato').value = state.stato; aggiorna(false); return; }
   if (c.dataset.concl) { state.noConcl = !state.noConcl; aggiorna(false); return; }
   if (c.dataset.uff) { state.uff = !state.uff; disegnaUfficiali().then(() => aggiorna(false)); return; }
   if (!c.dataset.t) return;
