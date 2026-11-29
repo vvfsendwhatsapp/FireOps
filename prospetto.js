@@ -337,7 +337,7 @@ function ricomponi() {
   righe = tutte.filter(p => (turni[p.k] || {}).x !== '1');
   righe.forEach(p => { nomi[p.k] = {comando: p.comando, cognome: p.cognome, nome: p.nome}; p.od = (turni[p.k] || {}).od === '1'; });
 }
-/* ---- doppioni: stesso codice fiscale (certo) o stesso nome (da verificare) ----
+/* ---- doppioni: stesso codice fiscale (certo, blocca l'inserimento) o stesso nome (solo avviso: c'e' chi usa un alias) ----
    Gruppi per CF: sempre. Gruppi per nome: se c'e' almeno uno aggiunto a mano, oppure sono di PUMA nello stesso Comando;
    spariscono quando tutti sono segnati "persone diverse" (od). */
 function duplicati(elenco) {
@@ -1143,7 +1143,7 @@ function avvisoInserimento(form) {
   if (cf.length === 16 && !cfValido(cf)) righeAvv.push('⚠️ Codice fiscale non valido (controlla le lettere e i numeri).');
   if (r.cf.length) righeAvv.push('⛔ <b>Codice fiscale già presente:</b> ' + r.cf.map(p => esc(descriviPersona(p))).join('; ') + '. Non si può inserire due volte.');
   const soloNome = r.nome.filter(p => !r.cf.includes(p));
-  if (soloNome.length) righeAvv.push('⚠️ <b>Stesso nome già presente:</b> ' + soloNome.map(p => esc(descriviPersona(p))).join('; ') + '. Controlla che non sia la stessa persona.');
+  if (soloNome.length) righeAvv.push('⚠️ <b>Stesso nome già presente:</b> ' + soloNome.map(p => esc(descriviPersona(p))).join('; ') + '. Puoi salvare lo stesso: controlla solo che non sia la stessa persona (il blocco è solo sul codice fiscale).');
   box.innerHTML = righeAvv.join('<br>'); box.hidden = !righeAvv.length;
   box.classList.toggle('blocco', !!r.cf.length);
   cfIn.setCustomValidity(cf && (cf.length !== 16 || !cfValido(cf)) ? 'Codice fiscale non valido' : '');
@@ -1467,15 +1467,9 @@ function eventi() {
       if (!cf && (modMan === 'nuovo' || !(turni[modMan] || {}).cfh)) { alert('Inserisci il codice fiscale: serve a evitare i doppioni.'); return; }
       const ctl = controlloInserimento(n, cf, modMan === 'nuovo' ? '' : modMan);
       if (ctl.cf.length) { alert('⛔ Codice fiscale già presente:\n\n' + ctl.cf.map(descriviPersona).join('\n') + '\n\nNon si può inserire due volte la stessa persona.' + (ctl.cf.some(p => !p.manuale) ? ' È già su PUMA: modifica quella.' : '')); return; }
-      const omonimi = ctl.nome;
-      let od = false;
-      if (omonimi.length) {
-        if (!confirm('⚠️ Esiste già lo stesso nome:\n\n' + omonimi.map(descriviPersona).join('\n') + '\n\nSalvare comunque? (OK solo se è una persona DIVERSA)')) return;
-        od = true;
-      }
+      // stesso nome: solo avviso (c'e' chi usa un alias), il blocco e' solo sul codice fiscale
       const k = modMan === 'nuovo' ? chiaveManuale(n, com) : modMan;
-      salvaManuale(k, {n: titolo(n), q: String(fd.get('q') || ''), c: String(fd.get('c') || '').replace(/[^\d+ ]/g, '').trim(), com, t: String(fd.get('t') || ''), s: String(fd.get('s') || ''), corsi, cfh: cf ? hashCf(cf) : '', od});
-      if (od) segnaDiversi(omonimi.map(p => p.k));
+      salvaManuale(k, {n: titolo(n), q: String(fd.get('q') || ''), c: String(fd.get('c') || '').replace(/[^\d+ ]/g, '').trim(), com, t: String(fd.get('t') || ''), s: String(fd.get('s') || ''), corsi, cfh: cf ? hashCf(cf) : ''});
       modMan = null; disegna();
       return;
     }
