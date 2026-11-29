@@ -987,7 +987,7 @@
                                         Soccorso</button>
                                     <!-- Altre modalità: si sceglie dall'elenco e si calcola col tasto -->
 
-                                    <div class="coord-modalita-gruppo">
+                                    <div class="coord-modalita-gruppo" role="group" aria-label="Percorso con modalità a scelta">
                                         <select id="coord-modalita-percorso" class="coord-select-modalita"
                                             aria-label="Modalità di percorso">
                                             <option value="camion">🚒 Camion</option>
@@ -997,12 +997,13 @@
                                         </select>
                                         <!-- Misure del camion: le riempie percorso-camion-bis.js, visibili solo con "Camion" -->
                                         <div id="coord-camion-misure" class="coord-camion-misure"></div>
+                                        <button type="button" id="btn-coord-calcola-modalita"
+                                            class="btn-toggle-radar btn-coord-profilo-percorso coord-riga-cinque"
+                                            data-profilo="auto" disabled
+                                            data-info="CALCOLA&#10;Percorso con la modalità scelta nell'elenco:&#10;• Camion: mezzo VF fin dove arriva, evita sottopassi e limiti più bassi o stretti del camion&#10;• Autovettura: come il camion ma senza limiti di altezza e larghezza&#10;• A piedi: tutto a piedi su sentieri e piste&#10;• Linea diretta: distanza e azimut in linea d'aria">▶
+                                            Calcola</button>
                                     </div>
-                                    <button type="button" id="btn-coord-calcola-modalita"
-                                        class="btn-toggle-radar btn-coord-profilo-percorso coord-riga-cinque"
-                                        data-profilo="auto" disabled
-                                        data-info="CALCOLA&#10;Percorso con la modalità scelta nell'elenco:&#10;• Camion: mezzo VF fin dove arriva, evita sottopassi e limiti più bassi o stretti del camion&#10;• Autovettura: come il camion ma senza limiti di altezza e larghezza&#10;• A piedi: tutto a piedi su sentieri e piste&#10;• Linea diretta: distanza e azimut in linea d'aria">▶
-                                        Calcola</button>
+
                                     <button id="btn-coord-reparti-volo" class="btn-toggle-radar coord-riga-cinque"
                                         type="button" disabled>🚒 Sedi primo intervento</button>
 

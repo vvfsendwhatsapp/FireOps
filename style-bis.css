@@ -98,20 +98,42 @@
     background-position: right 10px center;
 }
 
-/* Convertitore: elenco modalità e misure del camion sono due caselle della
-   griglia come le altre (il contenitore non conta: display contents) */
+/* Convertitore: un riquadro unico con modalità, misure del camion e Calcola,
+   largo tre caselle della griglia */
 .coord-mappa-griglia > .coord-modalita-gruppo {
-    display: contents;
+    grid-column: span 12;
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+    min-width: 0;
+    padding: 4px;
+    border: 1px solid var(--primary-color);
+    border-radius: 8px;
+    box-sizing: border-box;
 }
-.coord-modalita-gruppo > .coord-select-modalita,
-.coord-modalita-gruppo > .coord-camion-misure {
-    grid-column: span 4;
+.coord-modalita-gruppo > * {
+    flex: 1 1 0;
     min-width: 0;
 }
+/* dentro il riquadro le misure non hanno un bordo loro */
+.coord-modalita-gruppo #camion-test {
+    border: 0;
+    padding: 0 4px;
+}
 @container (max-width: 480px) {
+    /* telefono: tutta la larghezza; elenco e Calcola sopra, misure sotto */
+    .coord-mappa-griglia > .coord-modalita-gruppo {
+        grid-column: span 2;
+        flex-wrap: wrap;
+    }
     .coord-modalita-gruppo > .coord-select-modalita,
+    .coord-modalita-gruppo > #btn-coord-calcola-modalita {
+        flex: 1 1 40%;
+    }
     .coord-modalita-gruppo > .coord-camion-misure {
-        grid-column: span 1;
+        flex: 1 1 100%;
+        order: 3;
+        min-height: 34px;
     }
 }
 
@@ -121,7 +143,12 @@
     grid-auto-rows: 1fr;
 }
 @container (max-width: 480px) {
+    /* telefono: Soccorso a tutta larghezza sopra il riquadro modalità; righe
+       alte quanto serve (il riquadro modalità è su due righe) */
+    .coord-mappa-griglia {
+        grid-auto-rows: auto;
+    }
     .coord-mappa-griglia > [data-profilo="soccorso"] {
-        grid-column: span 1;
+        grid-column: span 2;
     }
 }
