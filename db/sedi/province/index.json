@@ -3,8 +3,8 @@
   "sigla": "AG",
   "provincia": "Agrigento",
   "regione": "Sicilia",
-  "sedi": 15,
-  "convalidate": 0,
+  "sedi": 7,
+  "convalidate": 7,
   "file": "province/AG.geojson"
  },
  {
@@ -187,8 +187,8 @@
   "sigla": "CL",
   "provincia": "Caltanissetta",
   "regione": "Sicilia",
-  "sedi": 8,
-  "convalidate": 0,
+  "sedi": 5,
+  "convalidate": 5,
   "file": "province/CL.geojson"
  },
  {
@@ -220,7 +220,7 @@
   "provincia": "Cosenza",
   "regione": "Calabria",
   "sedi": 10,
-  "convalidate": 0,
+  "convalidate": 10,
   "file": "province/CS.geojson"
  },
  {
@@ -228,7 +228,7 @@
   "provincia": "Catania",
   "regione": "Sicilia",
   "sedi": 17,
-  "convalidate": 0,
+  "convalidate": 17,
   "file": "province/CT.geojson"
  },
  {
@@ -236,7 +236,7 @@
   "provincia": "Catanzaro",
   "regione": "Calabria",
   "sedi": 12,
-  "convalidate": 0,
+  "convalidate": 12,
   "file": "province/CZ.geojson"
  },
  {
@@ -244,7 +244,7 @@
   "provincia": "Enna",
   "regione": "Sicilia",
   "sedi": 7,
-  "convalidate": 0,
+  "convalidate": 7,
   "file": "province/EN.geojson"
  },
  {
@@ -291,8 +291,8 @@
   "sigla": "FR",
   "provincia": "Frosinone",
   "regione": "Lazio",
-  "sedi": 3,
-  "convalidate": 0,
+  "sedi": 4,
+  "convalidate": 4,
   "file": "province/FR.geojson"
  },
  {
@@ -379,15 +379,15 @@
   "sigla": "LT",
   "provincia": "Latina",
   "regione": "Lazio",
-  "sedi": 4,
-  "convalidate": 0,
+  "sedi": 5,
+  "convalidate": 5,
   "file": "province/LT.geojson"
  },
  {
   "sigla": "LU",
   "provincia": "Lucca",
   "regione": "Toscana",
-  "sedi": 5,
+  "sedi": 6,
   "convalidate": 5,
   "file": "province/LU.geojson"
  },
@@ -411,8 +411,8 @@
   "sigla": "ME",
   "provincia": "Messina",
   "regione": "Sicilia",
-  "sedi": 8,
-  "convalidate": 0,
+  "sedi": 15,
+  "convalidate": 15,
   "file": "province/ME.geojson"
  },
  {
@@ -491,8 +491,8 @@
   "sigla": "PA",
   "provincia": "Palermo",
   "regione": "Sicilia",
-  "sedi": 14,
-  "convalidate": 0,
+  "sedi": 22,
+  "convalidate": 19,
   "file": "province/PA.geojson"
  },
  {
@@ -539,7 +539,7 @@
   "sigla": "PN",
   "provincia": "Pordenone",
   "regione": "Friuli-Venezia Giulia",
-  "sedi": 5,
+  "sedi": 6,
   "convalidate": 5,
   "file": "province/PN.geojson"
  },
@@ -563,7 +563,7 @@
   "sigla": "PT",
   "provincia": "Pistoia",
   "regione": "Toscana",
-  "sedi": 4,
+  "sedi": 5,
   "convalidate": 4,
   "file": "province/PT.geojson"
  },
@@ -619,8 +619,8 @@
   "sigla": "RG",
   "provincia": "Ragusa",
   "regione": "Sicilia",
-  "sedi": 7,
-  "convalidate": 0,
+  "sedi": 5,
+  "convalidate": 5,
   "file": "province/RG.geojson"
  },
  {
@@ -628,15 +628,15 @@
   "provincia": "Rieti",
   "regione": "Lazio",
   "sedi": 3,
-  "convalidate": 0,
+  "convalidate": 3,
   "file": "province/RI.geojson"
  },
  {
   "sigla": "RM",
   "provincia": "Roma",
   "regione": "Lazio",
-  "sedi": 49,
-  "convalidate": 0,
+  "sedi": 47,
+  "convalidate": 37,
   "file": "province/RM.geojson"
  },
  {
@@ -691,8 +691,8 @@
   "sigla": "SR",
   "provincia": "Siracusa",
   "regione": "Sicilia",
-  "sedi": 13,
-  "convalidate": 0,
+  "sedi": 10,
+  "convalidate": 10,
   "file": "province/SR.geojson"
  },
  {
@@ -747,8 +747,8 @@
   "sigla": "TP",
   "provincia": "Trapani",
   "regione": "Sicilia",
-  "sedi": 8,
-  "convalidate": 0,
+  "sedi": 10,
+  "convalidate": 10,
   "file": "province/TP.geojson"
  },
  {
@@ -836,15 +836,15 @@
   "provincia": "Viterbo",
   "regione": "Lazio",
   "sedi": 5,
-  "convalidate": 0,
+  "convalidate": 5,
   "file": "province/VT.geojson"
  },
  {
   "sigla": "VV",
   "provincia": "Vibo Valentia",
   "regione": "Calabria",
-  "sedi": 9,
-  "convalidate": 0,
+  "sedi": 5,
+  "convalidate": 5,
   "file": "province/VV.geojson"
  }
 ]
