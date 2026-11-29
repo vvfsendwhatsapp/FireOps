@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SITAC da immagine · FireOps</title>
+  <!--
+    BIS: copia di sitac-immagine.html che la scheda 3 apre solo da
+    index-bis.html (sitac-foto.js). In più: tasto Ritaglia, e la grandezza
+    dei simboli che vale anche per i motivi lungo le linee, la punta del TP e
+    la freccia del vento. Per passarla in produzione: sostituisce
+    sitac-immagine.html, e in sitac-foto.js si toglie la scelta della -bis.
+  -->
+  <!--
+    SITAC da immagine. Sta dentro un <iframe> nella scheda 3 della
+    SITAC (sitac-foto.js), sul sito e nell'app Pro.
+    È una SECONDA SITAC completa, con tutti gli strumenti della tavola (frecce,
+    assi, linee, punti, mezzi, moduli, squadre, azioni, note, modifica, stampa),
+    ma al posto della mappa c'è una foto. Il markup si legge da index.html (o index-bis.html, vedi sitac-foto.js)
+    come fa app/sitac.html; sitac.js con NS.SITAC_IMMAGINE parte senza mappa e
+    con la carta già aperta. Restano fuori quello che ha senso solo su una carta
+    geografica: vento locale e pendenza dal web, coni di propagazione, sfondi,
+    esportazione GeoJSON/KML e SITAC 3D.
+    I dati dell'intervento (scheda 1) si leggono dalla pagina che la contiene.
+  -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.15.0/dist/leaflet-geoman.css">
+  <script>
+    var V = (function () { try { return parent.FIREOPS_VERSIONE; } catch (e) { return ""; } })() || String(Date.now());
+    document.write('<link rel="stylesheet" href="style.css?v=' + V + '">');
+    window.FireOps = { SITAC_IMMAGINE: true };
+  </script>
+  <style>
+    html, body { margin: 0 !important; padding: 0 !important; height: 100%; overflow: hidden; background: var(--surface-color, #1b1b1b); }
+    #si-barra { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; background: var(--dark-color, #111);
+      border-bottom: 1px solid var(--border-color, #333); }
+    #si-barra label, #si-barra button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; font-size: 13.5px; border-radius: 7px;
+      border: 1px solid var(--border-color, #444); background: var(--surface-color, #222); color: var(--text-main, #eee); cursor: pointer; }
+    #si-barra .prim { background: #1f7a3a; border-color: #2aa04d; color: #fff; font-weight: bold; }
+    #si-barra .si-scala { cursor: default; gap: 6px; }
+    #si-barra .si-scala input { width: 110px; accent-color: #ffd700; }
+    #si-barra .si-scala b { min-width: 40px; font-size: 12px; color: #ffd700; }
+    /* Grandezza dei simboli: "scale" si somma alla rotazione che il simbolo ha già */
+    #sitac-mappa .sitac-sim .sitac-glifo, #sitac-mappa .sitac-sim .sitac-disco, #sitac-mappa .sitac-etichetta { scale: var(--sim-scala, 1); }
+    #sitac-mappa .sitac-etichetta { transform-origin: left center; }
+    /* La stessa grandezza per i motivi lungo le linee (triangoli, denti, punte
+       delle frecce), la punta del TP e la freccia del vento. Si scala il
+       disegno DENTRO l'icona: sull'icona Leaflet ha già la sua traslazione,
+       e uno "scale" lì sposterebbe il segno lontano dalla linea. */
+    #sitac-mappa .sitac-deco > svg, #sitac-mappa .sitac-mn-tp svg, #sitac-mappa .sitac-mn-vento svg { scale: var(--sim-scala, 1); }
+    #sitac-mappa .sitac-badge { font-size: calc(11px * var(--sim-scala, 1)); }
+    #si-barra .pdf { background: #1e5aa8; border-color: #3b7bd1; color: #fff; font-weight: bold; }
+    #si-barra .pdf:disabled { opacity: .6; }
+    #si-barra button:disabled { opacity: .45; cursor: default; }
+    /* ---------- Ritaglio della foto ---------- */
+    #si-rit { position: fixed; inset: 0; z-index: 5000; background: #0b0b0b; display: flex; flex-direction: column; }
+    #si-rit[hidden] { display: none; }
+    .si-rit-testa { flex: 0 0 auto; padding: 8px 12px; color: #ddd; font-size: 13px; background: #111; border-bottom: 1px solid #333; }
+    .si-rit-testa b { color: #ffd700; }
+    .si-rit-palco { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 18px; touch-action: none; }
+    .si-rit-quadro { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .si-rit-quadro img { display: block; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
+    /* Il riquadro scelto: fuori, la foto si scurisce con l'ombra larga */
+    .si-rit-sel { position: absolute; box-sizing: border-box; border: 2px solid #ffd700; cursor: move; touch-action: none;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, .6); }
+    .si-rit-sel::before, .si-rit-sel::after { content: ""; position: absolute; pointer-events: none; border: 0 dashed rgba(255, 255, 255, .45); }
+    .si-rit-sel::before { inset: 0 33.33%; border-width: 0 1px; }
+    .si-rit-sel::after { inset: 33.33% 0; border-width: 1px 0; }
+    .si-rit-m { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; background: #ffd700; border: 2px solid #111;
+      border-radius: 50%; touch-action: none; z-index: 1; }
+    .si-rit-m[data-m="nw"] { left: 0; top: 0; cursor: nwse-resize; } .si-rit-m[data-m="ne"] { left: 100%; top: 0; cursor: nesw-resize; }
+    .si-rit-m[data-m="sw"] { left: 0; top: 100%; cursor: nesw-resize; } .si-rit-m[data-m="se"] { left: 100%; top: 100%; cursor: nwse-resize; }
+    .si-rit-m[data-m="n"] { left: 50%; top: 0; cursor: ns-resize; } .si-rit-m[data-m="s"] { left: 50%; top: 100%; cursor: ns-resize; }
+    .si-rit-m[data-m="w"] { left: 0; top: 50%; cursor: ew-resize; } .si-rit-m[data-m="e"] { left: 100%; top: 50%; cursor: ew-resize; }
+    .si-rit-barra { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+      background: #111; border-top: 1px solid #333; }
+    .si-rit-barra button { padding: 10px 16px; font-size: 14px; border-radius: 8px; border: 1px solid #444; background: #222; color: #eee; cursor: pointer; }
+    .si-rit-barra .prim { background: #1f7a3a; border-color: #2aa04d; color: #fff; font-weight: bold; }
+    .si-rit-barra button[hidden] { display: none; }
+    #si-barra .pericolo { border-color: #e53935; color: #ff6b6b; background: transparent; font-weight: bold; }
+    #si-barra .pericolo:hover { background: #e53935; color: #fff; }
+    #si-barra .nota { font-size: 12px; color: var(--text-muted, #999); }
+    /* La barra può andare su due righe (finestra stretta): la SITAC prende il resto */
+    body { display: flex; flex-direction: column; }
+    #si-barra { flex: 0 0 auto; }
+    #si-corpo { flex: 1 1 auto; min-height: 0; }
+    #si-corpo #sitac-aib { display: block !important; height: 100%; padding: 0 !important; margin: 0 !important; }
+    #si-corpo #sitac-app { height: 100% !important; min-height: 0 !important; border-radius: 0; border: 0; }
+    /* Solo la carta: niente linguette, niente intestazione della sezione */
+    #si-corpo .sitac-schede, #si-corpo .pagina-box-header, #si-corpo .sitac-pannello[data-scheda="dati"],
+    #si-corpo .sitac-pannello[data-scheda="foto"], #si-corpo .sitac-pannello[data-scheda="3d"] { display: none !important; }
+    /* Quello che su una foto non ha senso */
+    #sitac-bSfondo, #sitac-bGeojson, #sitac-bKml, #sitac-b3d, #sitac-bImporta, #sitac-bCentra,
+    .si-nascosto, .leaflet-control-scale, .fireops-sfondi, .sfondi-ctrl { display: none !important; }
+    /* Importa delle aree (GeoJSON da APR) e superficie in ettari: su una foto non hanno senso */
+    #si-corpo .sitac-imp, #si-corpo #sitac-superficie { display: none !important; }
+    #si-corpo .sitac-coppia { display: block !important; }
+    /* niente misure su una foto: la nota sui perimetri per superficie e perimetro non serve */
+    #si-corpo #sitac-superficie + .sitac-avviso { display: none !important; }
+    #sitac-mappa { background: #0c0c0c !important; }
+    #si-vuota { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 500;
+      pointer-events: none; color: #bbb; font-size: 15px; text-align: center; line-height: 1.6; }
+    #si-vuota[hidden] { display: none; }
+    #si-cam { position: fixed; inset: 0; z-index: 5000; background: #000; display: flex; flex-direction: column; }
+    #si-cam[hidden] { display: none; }
+    #si-cam video { flex: 1 1 auto; width: 100%; min-height: 0; object-fit: contain; background: #000; }
+    .si-cam-barra { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-around; padding: 14px 10px calc(14px + env(safe-area-inset-bottom)); background: #000; }
+    .si-cam-barra button { width: 52px; height: 52px; border-radius: 50%; border: 0; background: #333; color: #fff; font-size: 22px; cursor: pointer; }
+    .si-cam-barra .scatto { width: 74px; height: 74px; background: #fff; box-shadow: 0 0 0 5px rgba(255,255,255,.35); }
+    .si-cam-barra .scatto:active { transform: scale(.92); }
+    /* Sul telefono: barra in alto più bassa, carta più alta */
+    @media (max-width: 760px) {
+      #si-barra { padding: 5px 6px; gap: 5px; }
+      #si-barra label { padding: 6px 9px; font-size: 12.5px; }
+      #si-barra .nota { display: none; }
+      #sitac-app.sitac-mobile .sitac-mapwrap { height: calc(100dvh - 120px) !important; min-height: 280px; }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="si-barra">
+    <button type="button" class="prim" id="si-scatta">📷 Scatta foto</button>
+    <input type="file" id="si-file1" accept="image/*" capture="environment" hidden>
+    <label>🖼 Dalla galleria / file<input type="file" id="si-file2" accept="image/*" hidden></label>
+    <button type="button" id="si-ritaglia" title="Ritaglia la foto: il disegno resta al suo posto" disabled>✂️ Ritaglia</button>
+    <label class="si-scala" title="Grandezza dei simboli sulla foto (anche nel PDF)">🔍 Simboli
+      <input type="range" id="si-scala" min="0.5" max="3" step="0.1" value="1"><b id="si-scala-v">100%</b></label>
+    <button type="button" id="si-pdf" class="pdf" title="PDF con la foto disegnata e i dati del DOS">📄 PDF</button>
+    <button type="button" id="si-pulisci" class="pericolo" title="Cancella foto e disegno (chiede due volte)">🗑 Cancella tutto</button>
+    <span class="nota" id="si-nota">Tutti gli strumenti della SITAC, sulla foto. Si può anche incollare (Ctrl+V) o trascinare un'immagine.</span>
+  </div>
+  <!-- Fotocamera dentro la pagina: si scatta senza uscire dalla SITAC (anche nell'app) -->
+  <div id="si-cam" hidden>
+    <video id="si-video" playsinline muted autoplay></video>
+    <div class="si-cam-barra">
+      <button type="button" id="si-cam-no" title="Annulla">✕</button>
+      <button type="button" id="si-cam-ok" class="scatto" title="Scatta" aria-label="Scatta"></button>
+      <button type="button" id="si-cam-giro" title="Cambia fotocamera">🔄</button>
+    </div>
+  </div>
+  <!-- Ritaglio della foto: il riquadro giallo si trascina, gli angoli e i lati lo ridimensionano -->
+  <div id="si-rit" hidden>
+    <div class="si-rit-testa"><b>✂️ Ritaglia la foto</b> · trascina il riquadro giallo, tira gli angoli o i lati. Quello che è già disegnato resta al suo posto.</div>
+    <div class="si-rit-palco" id="si-rit-palco">
+      <div class="si-rit-quadro" id="si-rit-quadro">
+        <img id="si-rit-img" alt="">
+        <div class="si-rit-sel" id="si-rit-sel">
+          <i class="si-rit-m" data-m="nw"></i><i class="si-rit-m" data-m="n"></i><i class="si-rit-m" data-m="ne"></i>
+          <i class="si-rit-m" data-m="w"></i><i class="si-rit-m" data-m="e"></i>
+          <i class="si-rit-m" data-m="sw"></i><i class="si-rit-m" data-m="s"></i><i class="si-rit-m" data-m="se"></i>
+        </div>
+      </div>
+    </div>
+    <div class="si-rit-barra">
+      <button type="button" id="si-rit-no">✕ Annulla</button>
+      <button type="button" id="si-rit-intera" title="Torna alla foto come era stata caricata">↺ Foto intera</button>
+      <button type="button" id="si-rit-ok" class="prim">✓ Ritaglia</button>
+    </div>
+  </div>
+  <div id="si-corpo"><p style="padding:20px;color:#ddd">Caricamento…</p></div>
+
+  <script>
+  (function () {
+    "use strict";
+    var $ = function (id) { return document.getElementById(id); };
+    function script(src) {
+      return new Promise(function (ok, ko) {
+        var s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = function () { ko(new Error(src)); };
+        document.head.appendChild(s);
+      });
+    }
+    var CDN = [
+      "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
+      "https://unpkg.com/@geoman-io/leaflet-geoman-free@2.15.0/dist/leaflet-geoman.min.js",
+      "https://unpkg.com/leaflet-polylinedecorator@1.6.0/dist/leaflet.polylineDecorator.js"
+    ];
+    var LOCALI = ["radiotelefoni.js", "sitac-simboli.js", "sitac-vento.js", "sitac-rilievo.js", "sitac.js", "sitac-frequenze.js", "sitac-mobile.js"];
+    var istanza = null, foto = null, fotoNat = null;
+
+    /* Dati della scheda 1 dalla pagina che contiene questa: si copiano i valori, senza eventi */
+    var CAMPI = ["sitac-nIntervento", "sitac-qualifica", "sitac-nDos", "sitac-nominativo", "sitac-telefono", "sitac-posizione"];
+    function allinea() {
+      var pd; try { pd = parent.document; } catch (e) { return; }
+      if (!pd || pd === document) return;
+      CAMPI.forEach(function (id) { var a = pd.getElementById(id), b = document.getElementById(id); if (a && b && b.value !== a.value) b.value = a.value; });
+      var a = pd.getElementById("sitac-senzaScheda"), b = document.getElementById("sitac-senzaScheda");
+      if (a && b) b.checked = a.checked;
+      ["sitac-comando", "sitac-provincia"].forEach(function (id) { var x = pd.getElementById(id), y = document.getElementById(id); if (x && y) y.innerHTML = x.innerHTML; });
+    }
+
+    function nascondiPassi() {
+      /* Vento locale (p2) e coni di propagazione (p4): servono una carta geografica */
+      ["sitac-st2", "sitac-st4"].forEach(function (id) {
+        var t = document.getElementById(id), f = t && t.closest(".sitac-fisa"); if (f) f.classList.add("si-nascosto");
+      });
+    }
+
+    /* Il passo 10 qui ha solo la Stampa: niente "Importa ed esporta". La lingua
+       riscrive i titoli, quindi si rimette a ogni cambio. */
+    function soloStampa() {
+      var t = document.querySelector('#si-corpo .sitac-passo-tit[data-t="p10"]');
+      if (!t) return;
+      var giusto = function () { if (t.textContent !== "Stampa") t.textContent = "Stampa"; };
+      giusto();
+      new MutationObserver(giusto).observe(t, { childList: true, characterData: true, subtree: true });
+    }
+
+    /* La foto sulla carta, dentro i limiti b. La usano sia il caricamento sia il ritaglio. */
+    function posa(url, b, w, h) {
+      var map = istanza.map;
+      if (foto) map.removeLayer(foto);
+      foto = L.imageOverlay(url, b, { interactive: false, pmIgnore: true }).addTo(map);
+      FireOps.SITAC_IMMAGINE_BOUNDS = b;   // la stampa inquadra la foto intera
+      foto.bringToBack();
+      map.setMaxBounds(b.pad(0.5));
+      map.invalidateSize();
+      map.setMinZoom(0);
+      map.fitBounds(b);
+      /* Zoom bloccato: non si allontana oltre la foto intera (fuori non c'è niente) */
+      setTimeout(function () { map.invalidateSize(); map.fitBounds(b); map.setMinZoom(Math.min(map.getZoom(), map.getBoundsZoom(b))); }, 200);
+      fotoNat = { w: w, h: h };
+      $("si-vuota").hidden = true;
+      $("si-ritaglia").disabled = false;
+    }
+    /* La foto come è stata caricata, per tornarci con "Foto intera" dopo un ritaglio */
+    var originale = null, urlRitaglio = null;
+    function liberaUrl() {
+      [urlRitaglio, originale && originale.url].forEach(function (u) { if (u) URL.revokeObjectURL(u); });
+      urlRitaglio = null; originale = null;
+    }
+    function metti(file) {
+      if (!file || !/^image\//.test(file.type) || !istanza) return;
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var map = istanza.map, Z = 17, lato = 1400;
+        var k = lato / Math.max(im.width, im.height), w = im.width * k, h = im.height * k;
+        var c = map.project(L.latLng(42.5, 12.5), Z);
+        var b = L.latLngBounds(map.unproject(L.point(c.x - w / 2, c.y + h / 2), Z), map.unproject(L.point(c.x + w / 2, c.y - h / 2), Z));
+        var vecchi = [urlRitaglio, originale && originale.url];
+        originale = { url: url, b: b, w: im.width, h: im.height }; urlRitaglio = null;
+        posa(url, b, im.width, im.height);
+        setTimeout(function () { vecchi.forEach(function (u) { if (u) URL.revokeObjectURL(u); }); }, 1000);
+      };
+      im.src = url;
+    }
+
+    /* ---------------- Ritaglio ----------------
+       Si ritaglia la foto che è sulla carta (anche già ritagliata). La parte
+       tenuta prende sulla carta il posto esatto che aveva: il disegno resta
+       sopra le stesse cose della foto, e quello che finisce fuori resta dov'è
+       (a schermo sul fondo scuro, nel PDF tagliato via con la foto). */
+    var rit = null;
+    function riquadroInVista(el) {
+      /* Dentro la SITAC questa pagina è un riquadro più alto dello schermo del
+         telefono: lo si porta in cima e il ritaglio prende la parte visibile. */
+      try {
+        var fe = window.frameElement;
+        if (fe) {
+          fe.scrollIntoView({ block: "start" });
+          var h = Math.min(fe.getBoundingClientRect().height, parent.innerHeight);
+          el.style.bottom = "auto"; el.style.height = h + "px";
+        }
+      } catch (e) { /* pagina aperta da sola: occupa tutta la finestra */ }
+    }
+    function ritMisura() {
+      if (!rit) return;
+      var pal = $("si-rit-palco"), aw = pal.clientWidth - 36, ah = pal.clientHeight - 36;
+      rit.k = Math.max(0.01, Math.min(aw / rit.W, ah / rit.H));
+      var q = $("si-rit-quadro"); q.style.width = rit.W * rit.k + "px"; q.style.height = rit.H * rit.k + "px";
+      ritDisegna();
+    }
+    function ritDisegna() {
+      var r = rit, k = r.k, sel = $("si-rit-sel").style;
+      sel.left = r.x * k + "px"; sel.top = r.y * k + "px"; sel.width = r.w * k + "px"; sel.height = r.h * k + "px";
+    }
+    function apriRitaglio() {
+      if (!foto || !istanza) return;
+      var img = foto.getElement();
+      rit = { W: img.naturalWidth, H: img.naturalHeight, x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight, k: 1 };
+      $("si-rit-img").src = img.src;
+      $("si-rit-intera").hidden = !(originale && urlRitaglio);
+      $("si-rit").hidden = false;
+      riquadroInVista($("si-rit"));
+      requestAnimationFrame(ritMisura);
+    }
+    function chiudiRitaglio() { $("si-rit").hidden = true; rit = null; trascina = null; }
+    var trascina = null;
+    $("si-rit-quadro").addEventListener("pointerdown", function (e) {
+      if (!rit) return;
+      e.preventDefault();
+      var q = $("si-rit-quadro"), bq = q.getBoundingClientRect();
+      var mn = e.target.closest(".si-rit-m"), nx = (e.clientX - bq.left) / rit.k, ny = (e.clientY - bq.top) / rit.k;
+      trascina = { modo: mn ? mn.dataset.m : (e.target.closest(".si-rit-sel") ? "sposta" : "nuovo"),
+        cx: e.clientX, cy: e.clientY, r0: { x: rit.x, y: rit.y, w: rit.w, h: rit.h },
+        ax: Math.min(rit.W, Math.max(0, nx)), ay: Math.min(rit.H, Math.max(0, ny)) };
+      try { q.setPointerCapture(e.pointerId); } catch (x) {}
+    });
+    $("si-rit-quadro").addEventListener("pointermove", function (e) {
+      if (!trascina || !rit) return;
+      var t = trascina, r0 = t.r0, W = rit.W, H = rit.H, MIN = 24 / rit.k;
+      var dx = (e.clientX - t.cx) / rit.k, dy = (e.clientY - t.cy) / rit.k;
+      var lim = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
+      var x = r0.x, y = r0.y, w = r0.w, h = r0.h;
+      if (t.modo === "sposta") { x = lim(r0.x + dx, 0, W - r0.w); y = lim(r0.y + dy, 0, H - r0.h); }
+      else if (t.modo === "nuovo") {
+        var bx = lim(t.ax + dx, 0, W), by = lim(t.ay + dy, 0, H);
+        x = Math.min(t.ax, bx); y = Math.min(t.ay, by); w = Math.abs(bx - t.ax); h = Math.abs(by - t.ay);
+        if (w < MIN || h < MIN) return;   // un tocco senza trascinare non cancella il riquadro
+      } else {
+        if (t.modo.indexOf("n") >= 0) { y = lim(r0.y + dy, 0, r0.y + r0.h - MIN); h = r0.y + r0.h - y; }
+        if (t.modo.indexOf("s") >= 0) { h = lim(r0.h + dy, MIN, H - r0.y); }
+        if (t.modo.indexOf("w") >= 0) { x = lim(r0.x + dx, 0, r0.x + r0.w - MIN); w = r0.x + r0.w - x; }
+        if (t.modo.indexOf("e") >= 0) { w = lim(r0.w + dx, MIN, W - r0.x); }
+      }
+      rit.x = x; rit.y = y; rit.w = w; rit.h = h;
+      ritDisegna();
+    });
+    ["pointerup", "pointercancel"].forEach(function (ev) { $("si-rit-quadro").addEventListener(ev, function () { trascina = null; }); });
+    function applicaRitaglio() {
+      if (!rit || !foto) return chiudiRitaglio();
+      var r = rit, x = Math.round(r.x), y = Math.round(r.y), w = Math.round(r.w), h = Math.round(r.h);
+      if (x <= 0 && y <= 0 && w >= r.W && h >= r.H) return chiudiRitaglio();   // niente da tagliare
+      var img = foto.getElement(), cv = document.createElement("canvas");
+      cv.width = w; cv.height = h;
+      cv.getContext("2d").drawImage(img, x, y, w, h, 0, 0, w, h);
+      var W = r.W, H = r.H;
+      $("si-rit-ok").disabled = true;
+      cv.toBlob(function (bl) {
+        $("si-rit-ok").disabled = false;
+        if (!bl) { alert("Ritaglio non riuscito."); return; }
+        var map = istanza.map, Z = 17, b = FireOps.SITAC_IMMAGINE_BOUNDS;
+        var nw = map.project(b.getNorthWest(), Z), se = map.project(b.getSouthEast(), Z);
+        var sx = (se.x - nw.x) / W, sy = (se.y - nw.y) / H;
+        var b2 = L.latLngBounds(map.unproject(L.point(nw.x + x * sx, nw.y + (y + h) * sy), Z),
+                                map.unproject(L.point(nw.x + (x + w) * sx, nw.y + y * sy), Z));
+        var vecchio = urlRitaglio; urlRitaglio = URL.createObjectURL(bl);
+        posa(urlRitaglio, b2, w, h);
+        if (vecchio) setTimeout(function () { URL.revokeObjectURL(vecchio); }, 1000);
+        chiudiRitaglio();
+      }, "image/jpeg", 0.95);
+    }
+    function fotoIntera() {
+      if (!originale) return chiudiRitaglio();
+      var vecchio = urlRitaglio; urlRitaglio = null;
+      posa(originale.url, originale.b, originale.w, originale.h);
+      if (vecchio) setTimeout(function () { URL.revokeObjectURL(vecchio); }, 1000);
+      chiudiRitaglio();
+    }
+    $("si-ritaglia").onclick = apriRitaglio;
+    $("si-rit-no").onclick = chiudiRitaglio;
+    $("si-rit-ok").onclick = applicaRitaglio;
+    $("si-rit-intera").onclick = fotoIntera;
+    window.addEventListener("resize", function () { if (rit) ritMisura(); });
+    /* Fotocamera: prima quella nella pagina (getUserMedia), se il telefono o il
+       browser non la concede si apre quella del sistema con il file input. */
+    var flusso = null, fronte = false;
+    function fermaCam() { if (flusso) { flusso.getTracks().forEach(function (t) { t.stop(); }); flusso = null; } $("si-cam").hidden = true; }
+    function apriCam() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $("si-file1").click(); return; }
+      navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: fronte ? "user" : { ideal: "environment" },
+        width: { ideal: 1920 }, height: { ideal: 1440 } } })
+        .then(function (st) {
+          fermaCam(); flusso = st; $("si-video").srcObject = st; $("si-cam").hidden = false;
+          /* Dentro la SITAC questa pagina è un riquadro più alto dello schermo del telefono:
+             lo si porta in cima e la fotocamera prende solo la parte visibile, così il
+             tasto di scatto non finisce sotto il bordo. */
+          try {
+            var fe = window.frameElement;
+            if (fe) {
+              fe.scrollIntoView({ block: "start" });
+              var h = Math.min(fe.getBoundingClientRect().height, parent.innerHeight);
+              $("si-cam").style.bottom = "auto"; $("si-cam").style.height = h + "px";
+            }
+          } catch (e) { /* pagina aperta da sola: occupa tutta la finestra */ }
+          var v = $("si-video"); if (v.play) v.play().catch(function () {});
+        })
+        .catch(function () { fermaCam(); $("si-file1").click(); });
+    }
+    $("si-scatta").onclick = apriCam;
+    /* Cancella tutto: lo stesso di "Cancella tutto" al passo Modifica, con la doppia conferma di sitac.js */
+    $("si-pulisci").onclick = function () { var b = document.getElementById("sitac-bPulisci"); if (b) b.click(); };
+    /* ---------------- PDF: foto disegnata, grande, e i dati del DOS ----------------
+       Fatto qui con jsPDF e non con la stampa del browser: nell'app la finestra di
+       stampa non c'è o non funziona. Il disegno si ricompone su un canvas alla
+       risoluzione della foto, sempre intera: lo zoom a schermo non conta. */
+    function carica(src) {
+      return new Promise(function (ok, ko) { var x = document.createElement("script"); x.src = src; x.onload = ok; x.onerror = ko; document.head.appendChild(x); });
+    }
+    function libPdf() {
+      if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve();
+      return carica("jspdf.umd.min.js").catch(function () { return carica("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"); });
+    }
+    function valore(id) { var x = document.getElementById(id); if (!x) return ""; return String(("value" in x ? x.value : x.textContent) || "").trim().replace(/^—$/, ""); }
+    function datiDos() {
+      var senza = document.getElementById("sitac-senzaScheda");
+      var dos = valore("sitac-nDos");
+      return [
+        ["Intervento", senza && senza.checked ? "senza scheda" : valore("sitac-nIntervento")],
+        ["DOS", dos ? "VF " + dos : ""],
+        ["Qualifica e nominativo", [valore("sitac-qualifica"), valore("sitac-nominativo")].filter(Boolean).join(" ")],
+        ["Telefono", valore("sitac-telefono")],
+        ["Posizione DOS", valore("sitac-posizione")],
+        ["Comando", valore("sitac-comando")],
+        ["Frequenze", window.FireOpsSitacFrequenze ? window.FireOpsSitacFrequenze.testo().join("  ·  ") : ""]
+      ].filter(function (r) { return r[1]; });
+    }
+    function svgInImmagine(svg) {
+      return new Promise(function (ok) {
+        var cl = svg.cloneNode(true);
+        cl.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        /* Un SVG senza misure (la punta del TP ha solo il viewBox) diventa
+           un'immagine 300x150, e stirata nel suo quadrato esce schiacciata */
+        if (!cl.getAttribute("width") && svg.clientWidth) cl.setAttribute("width", svg.clientWidth);
+        if (!cl.getAttribute("height") && svg.clientHeight) cl.setAttribute("height", svg.clientHeight);
+        var src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(cl));
+        var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = src;
+      });
+    }
+    /* La foto con tutto quello che c'è sopra, disegnato di nuovo su un canvas grande come la foto */
+    function componi() {
+      var map = istanza.map, b = FireOps.SITAC_IMMAGINE_BOUNDS, img = foto.getElement();
+      var Wn = img.naturalWidth, Hn = img.naturalHeight, Z = 17;
+      var nw = map.project(b.getNorthWest(), Z), se = map.project(b.getSouthEast(), Z);
+      var kx = Wn / (se.x - nw.x), ky = Hn / (se.y - nw.y);
+      var px = function (ll) { var q = map.project(ll, Z); return [(q.x - nw.x) * kx, (q.y - nw.y) * ky]; };
+      /* simboli e spessori grandi come si vedono con la foto intera a schermo */
+      var a0 = map.latLngToContainerPoint(b.getNorthWest()), a1 = map.latLngToContainerPoint(b.getSouthEast());
+      var f = Math.max(1, Wn / Math.max(1, a1.x - a0.x));
+      var cv = document.createElement("canvas"); cv.width = Wn; cv.height = Hn;
+      var g = cv.getContext("2d");
+      g.drawImage(img, 0, 0, Wn, Hn);
+      var strati = [];
+      map.eachLayer(function (l) { if (l !== foto && !l._url) strati.push(l); });
+      strati.sort(function (a, c) { return L.stamp(a) - L.stamp(c); });
+      /* 1) tracciati e aree */
+      strati.forEach(function (l) {
+        if (!(l instanceof L.Path) || !l._map) return;
+        var o = l.options;
+        if (o.stroke === false && !o.fill) return;
+        g.save();
+        g.lineCap = o.lineCap || "round"; g.lineJoin = o.lineJoin || "round";
+        g.beginPath();
+        if (l instanceof L.CircleMarker) {
+          var c0 = px(l.getLatLng()); g.arc(c0[0], c0[1], (l.getRadius ? l.getRadius() : 5) * f, 0, Math.PI * 2);
+        } else {
+          var poli = l instanceof L.Polygon;
+          var giro = function (arr) {
+            if (!arr.length) return;
+            if (arr[0] && arr[0].lat === undefined) { arr.forEach(giro); return; }
+            arr.forEach(function (ll, i) { var p = px(ll); if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); });
+            if (poli) g.closePath();
+          };
+          giro(l.getLatLngs());
+        }
+        if (o.fill) { g.globalAlpha = o.fillOpacity == null ? 0.2 : o.fillOpacity; g.fillStyle = o.fillColor || o.color; g.fill(o.fillRule || "evenodd"); }
+        if (o.stroke !== false && o.weight) {
+          g.globalAlpha = o.opacity == null ? 1 : o.opacity;
+          g.strokeStyle = o.color || "#3388ff"; g.lineWidth = o.weight * f;
+          if (o.dashArray) g.setLineDash(String(o.dashArray).split(/[ ,]+/).map(function (x) { return (+x || 0) * f; }));
+          g.stroke();
+        }
+        g.restore();
+      });
+      /* 2) simboli: si prende l'SVG che è già a schermo, con la sua rotazione */
+      var lavori = [];
+      strati.forEach(function (l) {
+        if (!(l instanceof L.Marker) || !l._icon || !l._map) return;
+        var ic = l._icon, opz = (l.options.icon && l.options.icon.options) || {};
+        var w = ic.offsetWidth, h = ic.offsetHeight;
+        var an = opz.iconAnchor ? L.point(opz.iconAnchor) : L.point(w / 2, h / 2);
+        var p = px(l.getLatLng()), ox = p[0] - an.x * f, oy = p[1] - an.y * f;
+        /* I motivi lungo le linee li gira l'icona stessa (PolylineDecorator),
+           attorno al punto d'ancoraggio: senza, nel PDF escono tutti dritti. */
+        var rIc = /rotateZ?\(([-\d.]+)deg\)/.exec(ic.style.transform || "");
+        var tor = /([-\d.]+)px\s+([-\d.]+)px/.exec(ic.style.transformOrigin || "");
+        var perno = tor ? [+tor[1], +tor[2]] : [an.x, an.y];
+        var S = scalaDi(ic);
+        var svg = ic.querySelector("svg");
+        if (svg) {
+          var cont = svg.parentElement === ic ? svg : svg.parentElement;
+          var bx = cont.offsetLeft || 0, by = cont.offsetTop || 0, bw = cont.offsetWidth || svg.clientWidth, bh = cont.offsetHeight || svg.clientHeight;
+          var m = /rotate\(([-\d.]+)deg\)/.exec(cont.style.transform || "");
+          var disco = ic.querySelector(".sitac-disco"), conDisco = disco && getComputedStyle(disco).display !== "none";
+          lavori.push(svgInImmagine(svg).then(function (im) {
+            return function () {
+              if (conDisco) { g.save(); g.fillStyle = "rgba(255,255,255,.82)"; g.beginPath(); g.arc(ox + w / 2 * f, oy + h / 2 * f, w * 0.42 * f * S, 0, Math.PI * 2); g.fill(); g.restore(); }
+              if (!im) return;
+              g.save();
+              g.translate(ox + perno[0] * f, oy + perno[1] * f);
+              if (rIc) g.rotate(+rIc[1] * Math.PI / 180);
+              g.translate((bx + bw / 2 - perno[0]) * f, (by + bh / 2 - perno[1]) * f);
+              if (m) g.rotate(+m[1] * Math.PI / 180);
+              g.drawImage(im, -bw / 2 * f * S, -bh / 2 * f * S, bw * f * S, bh * f * S); g.restore();
+            };
+          }));
+        } else if ((ic.textContent || "").trim()) {
+          /* la dimensione del carattere a schermo comprende già la scala dei badge; le etichette la prendono da "scale" */
+          var testo = ic.textContent.trim(), cs = getComputedStyle(ic), fs = (parseFloat(cs.fontSize) || 12) * f * (ic.classList.contains("sitac-etichetta") ? scalaSim : 1);
+          lavori.push(Promise.resolve(function () {
+            g.save(); g.font = "bold " + fs + "px Arial, sans-serif"; g.textBaseline = "top";
+            g.lineWidth = fs / 4; g.strokeStyle = "#000"; g.fillStyle = cs.color || "#fff";
+            g.strokeText(testo, ox + 4 * f, oy); g.fillText(testo, ox + 4 * f, oy); g.restore();
+          }));
+        }
+      });
+      return Promise.all(lavori).then(function (fn) { fn.forEach(function (x) { x(); }); return cv; });
+    }
+    /* Quanto si ingrandisce nel PDF il disegno di un'icona: lo stesso che a schermo */
+    function scalaDi(ic) {
+      var c = ic.classList;
+      return (c.contains("sitac-sim") || c.contains("sitac-deco") || c.contains("sitac-mn-tp") || c.contains("sitac-mn-vento")) ? scalaSim : 1;
+    }
+    function esportaPdf() {
+      if (!foto || !istanza) { alert("Prima scatta o carica una foto."); return; }
+      var btn = $("si-pdf");
+      btn.disabled = true; btn.textContent = "⏳ Preparo il PDF…";
+      var fine = function () { btn.disabled = false; btn.textContent = "📄 PDF"; };
+      /* Si inquadra la foto intera prima di comporre: le punte delle frecce e i motivi
+         delle linee Leaflet li calcola per lo zoom a schermo, e devono essere quelli
+         della foto intera. Dopo, la vista torna com'era. */
+      var map = istanza.map, prima = { c: map.getCenter(), z: map.getZoom() };
+      libPdf().then(function () {
+        map.fitBounds(FireOps.SITAC_IMMAGINE_BOUNDS, { animate: false });
+        return new Promise(function (ok) { setTimeout(ok, 350); });
+      }).then(componi).then(function (cv) {
+        map.setView(prima.c, prima.z, { animate: false });
+        fine();
+        var J = window.jspdf.jsPDF, orizz = cv.width >= cv.height;
+        var doc = new J({ orientation: orizz ? "landscape" : "portrait", unit: "mm", format: "a4" });
+        var W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), m = 8;
+        var righe = datiDos();
+        var ora = new Intl.DateTimeFormat("it-IT", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Rome" }).format(new Date());
+        doc.setFont("helvetica", "bold"); doc.setFontSize(13);
+        doc.text("SITAC da immagine", m, m + 4);
+        doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+        doc.text(ora, W - m, m + 4, { align: "right" });
+        var testaH = 8, datiH = 8 + Math.ceil(righe.length / 2) * 6;
+        var aw = W - 2 * m, ah = H - 2 * m - testaH - datiH - 3;
+        var k = Math.min(aw / cv.width, ah / cv.height), iw = cv.width * k, ih = cv.height * k;
+        doc.addImage(cv.toDataURL("image/jpeg", 0.9), "JPEG", m + (aw - iw) / 2, m + testaH, iw, ih);
+        var y0 = m + testaH + ih + 4;
+        doc.setDrawColor(200, 0, 0); doc.setLineWidth(0.6); doc.line(m, y0, W - m, y0);
+        doc.setFontSize(10); doc.setFont("helvetica", "bold");
+        doc.text("Direttore delle operazioni di spegnimento", m, y0 + 5);
+        doc.setFontSize(9);
+        righe.forEach(function (rg, i) {
+          var col = i % 2, riga = Math.floor(i / 2), xx = m + col * (aw / 2), yy = y0 + 11 + riga * 6;
+          doc.setFont("helvetica", "bold"); doc.text(rg[0] + ":", xx, yy);
+          doc.setFont("helvetica", "normal");
+          doc.text(doc.splitTextToSize(rg[1], aw / 2 - 42)[0], xx + 40, yy);
+        });
+        doc.setFontSize(7); doc.setTextColor(120);
+        doc.text("Immagine non georeferenziata: nessuna misura. FireOps VVF", m, H - 4);
+        var nome = "SITAC-immagine" + (valore("sitac-nIntervento") ? "_" + valore("sitac-nIntervento") : "") + "_" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "") + ".pdf";
+        var blob = doc.output("blob"), file = new File([blob], nome, { type: "application/pdf" });
+        var tocco = matchMedia("(pointer:coarse)").matches;
+        if (tocco && navigator.canShare && navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: nome }).catch(function () { scaricaFile(blob, nome); });
+        } else scaricaFile(blob, nome);
+      }).catch(function (e) {
+        try { map.setView(prima.c, prima.z, { animate: false }); } catch (x) {}
+        fine();
+        alert("PDF non riuscito: " + (e && e.message ? e.message : e) + (navigator.onLine ? "" : "\nAl primo uso serve la rete."));
+      });
+    }
+    function scaricaFile(blob, nome) {
+      var u = URL.createObjectURL(blob), a = document.createElement("a");
+      a.href = u; a.download = nome; document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(u); a.remove(); }, 4000);
+    }
+    $("si-pdf").onclick = esportaPdf;
+    /* Grandezza dei simboli: si ricorda, vale a schermo e nel PDF */
+    var scalaSim = 1;
+    function impostaScala(v) {
+      scalaSim = Math.min(3, Math.max(0.5, +v || 1));
+      document.documentElement.style.setProperty("--sim-scala", scalaSim);
+      $("si-scala").value = scalaSim; $("si-scala-v").textContent = Math.round(scalaSim * 100) + "%";
+      try { localStorage.setItem("fireops_sitac_img_scala", scalaSim); } catch (e) {}
+    }
+    $("si-scala").oninput = function (e) { impostaScala(e.target.value); };
+    try { impostaScala(localStorage.getItem("fireops_sitac_img_scala") || 1); } catch (e) { impostaScala(1); }
+    document.addEventListener("fireops:sitac-pulita", function () {
+      if (foto && istanza) { istanza.map.removeLayer(foto); foto = null; }
+      FireOps.SITAC_IMMAGINE_BOUNDS = null;
+      try { istanza.map.setMaxBounds(null); istanza.map.setMinZoom(0); } catch (e) {}
+      fotoNat = null;
+      liberaUrl();
+      $("si-ritaglia").disabled = true;
+      if (rit) chiudiRitaglio();
+      var v = $("si-vuota"); if (v) v.hidden = false;
+    });
+    $("si-cam-no").onclick = fermaCam;
+    $("si-cam-giro").onclick = function () { fronte = !fronte; apriCam(); };
+    $("si-cam-ok").onclick = function () {
+      var v = $("si-video"); if (!v.videoWidth) return;
+      var c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
+      c.getContext("2d").drawImage(v, 0, 0);
+      c.toBlob(function (b) { fermaCam(); if (b) metti(new File([b], "foto.jpg", { type: "image/jpeg" })); }, "image/jpeg", 0.92);
+    };
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !$("si-cam").hidden) fermaCam();
+      if (e.key === "Escape" && !$("si-rit").hidden) chiudiRitaglio();
+    });
+    $("si-file1").onchange = function (e) { metti(e.target.files[0]); e.target.value = ""; };
+    $("si-file2").onchange = function (e) { metti(e.target.files[0]); e.target.value = ""; };
+    document.addEventListener("paste", function (e) {
+      var it = [].slice.call((e.clipboardData || {}).items || []).find(function (x) { return /^image\//.test(x.type); });
+      if (it) { e.preventDefault(); metti(it.getAsFile()); }
+    });
+    document.addEventListener("dragover", function (e) { e.preventDefault(); });
+    document.addEventListener("drop", function (e) { e.preventDefault(); metti(e.dataTransfer.files[0]); });
+    window.FireOpsSitacImmagine = { componi: function () { return componi(); }, metti: metti, ridisegna: function () { allinea(); if (istanza) istanza.ridisegna(); } };
+
+    fetch(((function () { try { return parent.FireOpsSitacMarkup; } catch (e) { return ""; } })() || "index.html") + "?v=" + V).then(function (r) { return r.text(); }).then(function (t) {
+      var sez = new DOMParser().parseFromString(t, "text/html").getElementById("sitac-aib");
+      if (!sez) throw new Error("sezione SITAC non trovata");
+      $("si-corpo").innerHTML = "";
+      $("si-corpo").appendChild(document.importNode(sez, true));
+      /* La foto della scheda 3 non serve qui dentro */
+      var f = document.querySelector('#si-corpo [data-scheda="foto"]'); if (f) f.innerHTML = "";
+    })
+      .then(function () { return CDN.reduce(function (p, s) { return p.then(function () { return script(s); }); }, Promise.resolve()); })
+      .then(function () { return LOCALI.reduce(function (p, s) { return p.then(function () { return script(s + "?v=" + V); }); }, Promise.resolve()); })
+      .then(function () {
+        allinea();
+        istanza = FireOps.Sitac.init();
+        if (!istanza) throw new Error("SITAC non avviata");
+        nascondiPassi();
+        soloStampa();
+        var v = document.createElement("div"); v.id = "si-vuota";
+        v.innerHTML = "Scatta o carica una foto qui sopra:<br>poi usa gli strumenti della SITAC a sinistra.";
+        $("sitac-mappa").appendChild(v);
+        setTimeout(function () { istanza.ridisegna(); }, 100);
+        window.addEventListener("resize", function () { istanza.ridisegna(); });
+        setInterval(allinea, 3000);
+      })
+      .catch(function (e) {
+        $("si-corpo").innerHTML = '<p style="padding:20px;color:#ddd">⚠️ La SITAC da immagine non si è caricata (' + String(e.message || e) + ').</p>';
+      });
+  })();
+  </script>
+</body>
+
+</html>
