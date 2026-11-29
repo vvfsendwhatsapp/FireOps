@@ -169,34 +169,43 @@
     margin-bottom: 10px;   /* staccato dalla prima riga di pulsanti della mappa */
 }
 
-/* ---- Convertitore: righello (coordinate, distanza, area) ---- */
-.righello-ctrl {
+/* ---- Convertitore: righello (coordinate, distanza, area) ----
+   Stessi colori del selettore sfondi (fireops-sfondi.js): fondo #1b1f24 */
+.leaflet-bar.righello-ctrl {
     display: flex;
-    background: #fff;
+    background: #1b1f24;
+    border: 0;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .45);
+    overflow: hidden;
 }
-.righello-ctrl a {
-    width: 30px;
-    height: 30px;
-    line-height: 30px;
+.leaflet-bar.righello-ctrl a,
+.leaflet-bar.righello-ctrl a:hover {
+    width: 36px;
+    height: 36px;
+    line-height: 36px;
     text-align: center;
-    font-size: 16px;
+    font-size: 17px;
     text-decoration: none;
-    color: #121212;
+    color: #fff;
+    background: #1b1f24;
+    border: 0;
+    border-radius: 0;
+}
+.leaflet-bar.righello-ctrl a:hover {
+    background: #262b31;
 }
 .righello-ctrl .righello-menu {
     display: none;
-    border-left: 1px solid #ccc;
+    border-left: 1px solid #3a414a;
 }
 .righello-ctrl.aperto .righello-menu {
     display: flex;
 }
-.righello-ctrl .righello-menu a {
-    border-bottom: 0;
-    border-right: 1px solid #ddd;
-}
-.righello-ctrl a.attivo,
-.righello-ctrl.aperto .righello-apri {
-    background: #ffd700;
+.leaflet-bar.righello-ctrl a.attivo,
+.leaflet-bar.righello-ctrl.in-misura .righello-apri {
+    background: #c8102e;
+    color: #fff;
 }
 /* mentre si misura i clic passano alla carta, anche sopra marker e sedi */
 #coord-mappa.coord-cur-misura,

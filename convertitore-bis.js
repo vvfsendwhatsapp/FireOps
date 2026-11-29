@@ -3864,6 +3864,15 @@ function disegnaGraficoAltimetria(geojson) {
         posaTarget(lat, lon, { spostamento: true });
     });
 
+    // Selettore sfondi (fireops-sfondi.js) di tutte le carte della BIS: il
+    // pannello aperto si richiude da solo quando il mouse esce dal suo bordo
+    document.addEventListener("mouseout", ev => {
+        const pannello = ev.target.closest && ev.target.closest(".fos.aperto");
+        if (!pannello) return;
+        if (ev.relatedTarget && pannello.contains(ev.relatedTarget)) return;
+        pannello.classList.remove("aperto");
+    });
+
     function creaRighello() {
         if (!coordMappaLeaflet || controlloRighello) return;
         const Controllo = L.Control.extend({
@@ -3881,6 +3890,9 @@ function disegnaGraficoAltimetria(geojson) {
                     </div>`;
                 L.DomEvent.disableClickPropagation(box);
                 L.DomEvent.disableScrollPropagation(box);
+                // Uscendo col mouse il menu si richiude, come il selettore
+                // sfondi; non mentre si misura (servono ↶ e ✕)
+                box.addEventListener("mouseleave", () => { if (!misuraAttiva) box.classList.remove("aperto"); });
                 box.addEventListener("click", ev => {
                     const a = ev.target.closest("a");
                     if (!a) return;
