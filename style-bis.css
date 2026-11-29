@@ -338,3 +338,36 @@
     line-height: 36px;
     box-sizing: border-box;
 }
+
+/* Hover dei tasti della barra: si schiarisce di poco, resta scuro
+   (batte il #f4f4f4 di ".leaflet-bar a:hover" di leaflet.css) */
+#coord-mappa .leaflet-bar.righello-ctrl a:hover,
+#coord-mappa .leaflet-bar.leaflet-control-zoom a:hover,
+#coord-mappa .fos .fos-btn:hover {
+    background: #2f353d;
+    color: #fff;
+}
+#coord-mappa .leaflet-bar.righello-ctrl a.attivo:hover { background: #a50d26; }
+
+/* Pannello sfondi aperto: un unico riquadro che scende fino in fondo e
+   comprende la barra dei tasti (che resta sopra, cliccabile) */
+/* ogni controllo Leaflet ha z-index 800: zoom e righello sopra il pannello
+   (che vive dentro il controllo sfondi), il pulsante sfondi sopra il suo pannello */
+#coord-mappa .leaflet-bottom.leaflet-left > .leaflet-control-zoom,
+#coord-mappa .leaflet-bottom.leaflet-left > .righello-ctrl {
+    position: relative;
+    z-index: 802;
+}
+#coord-mappa .fos .fos-btn {
+    position: relative;
+    z-index: 2;
+}
+#coord-mappa .fos.aperto .fos-pan {
+    z-index: 1;
+    bottom: -6px;
+    left: -6px;
+    padding-bottom: 50px;        /* spazio per la barra dei tasti */
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .45);
+    border: 1px solid #3a414a;
+}
