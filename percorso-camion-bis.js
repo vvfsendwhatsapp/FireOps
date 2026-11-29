@@ -21,6 +21,7 @@
   const OVERPASS = 'https://overpass-api.de/api/interpreter';
   let pref = {attivo: true, altezza: 3.5, larghezza: 2.55};
   try { Object.assign(pref, JSON.parse(localStorage.getItem(PREF) || '{}')); } catch (e) {}
+  pref.attivo = true;   // camion o autovettura: lo decide l'elenco del convertitore
   const salva = () => { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch (e) {} };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
@@ -41,13 +42,15 @@
         #camion-test .nota{flex:1 1 100%;font-size:11px;opacity:.75}
       </style>
       <span class="tag">TEST</span>
-      <label><input type="checkbox" id="camion-attivo"> 🚒 Camion</label>
+      <label style="display:none"><input type="checkbox" id="camion-attivo"> 🚒 Camion</label>
+      <span>🚒 Camion</span>
       <label>Altezza <input type="number" id="camion-h" min="1.5" max="5" step="0.05"> m</label>
       <label>Larghezza <input type="number" id="camion-w" min="1.5" max="4" step="0.05"> m</label>
-      <div class="nota">Soccorso / Solo mezzo: segnala sottopassi e limiti sul percorso; con "Camion" evita quelli più bassi o stretti del mezzo.</div>`;
+      <div class="nota">Il percorso evita sottopassi e limiti più bassi o più stretti del camion (vale anche per "Soccorso").</div>`;
     box.appendChild(d);
     const cb = d.querySelector('#camion-attivo'), h = d.querySelector('#camion-h'), w = d.querySelector('#camion-w');
-    cb.checked = !!pref.attivo; h.value = pref.altezza; w.value = pref.larghezza;
+    pref.attivo = true;   // camion o autovettura si scelgono dall'elenco del convertitore
+    cb.checked = true; h.value = pref.altezza; w.value = pref.larghezza;
     const aggiorna = () => { h.disabled = w.disabled = !cb.checked; };
     aggiorna();
     cb.onchange = () => { pref.attivo = cb.checked; salva(); aggiorna(); };

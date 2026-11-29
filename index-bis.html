@@ -985,33 +985,31 @@
                                         data-profilo="soccorso" disabled
                                         data-info="PERCORSO DI SOCCORSO&#10;• Mezzo VF fin dove arriva: ignora i divieti di accesso, supera sbarre e cancelli, percorre le piste forestali&#10;• Poi a piedi fino al target (tempo secondo DIN 33466)&#10;&#10;Sulla carta: linea piena = mezzo, puntinata = a piedi, 🥾 = punto di cambio, 🚧 = sbarre">🚒
                                         Soccorso</button>
-                                    <button type="button"
+                                    <!-- Altre modalità: si sceglie dall'elenco e si calcola col tasto -->
+                                    <select id="coord-modalita-percorso" class="coord-riga-cinque coord-select-modalita"
+                                        aria-label="Modalità di percorso">
+                                        <option value="camion">🚒 Camion</option>
+                                        <option value="autovettura">🚗 Autovettura</option>
+                                        <option value="piedi">🥾 A piedi</option>
+                                        <option value="linea-diretta">📏 Linea diretta</option>
+                                    </select>
+                                    <button type="button" id="btn-coord-calcola-modalita"
                                         class="btn-toggle-radar btn-coord-profilo-percorso coord-riga-cinque"
                                         data-profilo="auto" disabled
-                                        data-info="SOLO MEZZO&#10;Mezzo VF fin dove arriva, sbarre e divieti superati.&#10;Se non raggiunge il target, mostra dove si ferma.">🚒
-                                        Solo mezzo</button>
-                                    <button type="button"
-                                        class="btn-toggle-radar btn-coord-profilo-percorso coord-riga-cinque"
-                                        data-profilo="piedi" disabled
-                                        data-info="SOLO PIEDI&#10;Tutto a piedi dalla squadra al target, su sentieri e piste.">🥾
-                                        Solo piedi</button>
-                                    <button type="button"
-                                        class="btn-toggle-radar btn-coord-profilo-percorso coord-riga-cinque"
-                                        data-profilo="linea-diretta" disabled
-                                        data-info="LINEA DIRETTA&#10;Distanza e azimut in linea d'aria.">📏 Linea
-                                        diretta</button>
+                                        data-info="CALCOLA&#10;Percorso con la modalità scelta nell'elenco:&#10;• Camion: mezzo VF fin dove arriva, evita sottopassi e limiti più bassi o stretti del camion&#10;• Autovettura: come il camion ma senza limiti di altezza e larghezza&#10;• A piedi: tutto a piedi su sentieri e piste&#10;• Linea diretta: distanza e azimut in linea d'aria">▶
+                                        Calcola</button>
                                     <button id="btn-coord-reparti-volo" class="btn-toggle-radar coord-riga-cinque"
                                         type="button" disabled>🚒 Sedi primo intervento</button>
 
                                     <button id="btn-coord-sedi-vvf" class="btn-toggle-radar coord-riga-cinque" type="button"
                                         title="Mostra o nasconde sulla mappa tutte le sedi VVF del DB">🏠 Sedi VVF</button>
-                                    <button id="btn-coord-annulla-percorso" class="btn-toggle-radar coord-riga-cinque" type="button"
+                                    <button id="btn-coord-annulla-percorso" class="btn-toggle-radar" type="button"
                                         title="Annulla percorso" disabled>❌ Annulla</button>
-                                    <button id="btn-coord-scarica-kml" class="btn-toggle-radar coord-riga-cinque" type="button"
+                                    <button id="btn-coord-scarica-kml" class="btn-toggle-radar" type="button"
                                         title="Esporta percorso KML" disabled>💾 KML</button>
-                                    <button id="btn-coord-scarica-gpx" class="btn-toggle-radar coord-riga-cinque" type="button"
+                                    <button id="btn-coord-scarica-gpx" class="btn-toggle-radar" type="button"
                                         title="Esporta percorso GPX" disabled>🛰️ GPX</button>
-                                    <button id="btn-coord-tema" class="btn-toggle-radar coord-riga-cinque" type="button">☀️ Tema
+                                    <button id="btn-coord-tema" class="btn-toggle-radar" type="button">☀️ Tema
                                         Chiaro</button>
                                 </div>
                             </div>

@@ -70,3 +70,30 @@
 .modal-content .spi-in-corso {
     font-style: italic;
 }
+
+/* Convertitore: misure del camion solo con "Camion" scelto nell'elenco */
+.coord-mappa-pulsantiera:not(.camion-visibile) #camion-test {
+    display: none !important;
+}
+
+/* Elenco a comparsa delle modalità, nello stile dei pulsanti della griglia */
+.coord-mappa-griglia .coord-select-modalita {
+    width: 100%;
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: var(--dark-color);
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+}
+.coord-mappa-griglia .coord-select-modalita {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 28px;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' fill='none' stroke='%23ffd700' stroke-width='2'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+}

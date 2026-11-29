@@ -1673,6 +1673,12 @@ function iconaFrecciaDirezione(colore, azimutGradi) {
             });
             osservatoreDimensione.observe(contenitore);
         }
+
+        // Sedi VVF accese di default (a fine giro: il codice del livello sta
+        // più in basso nel file)
+        setTimeout(() => {
+            try { if (!layerTutteSedi) commutaTutteLeSedi(); } catch (err) { console.warn("Sedi VVF di default:", err); }
+        }, 0);
     }
 
     assicuraMappaCoordInizializzata();
@@ -2040,7 +2046,7 @@ function attivaProfiloPercorso(profilo) {
         return;
     }
     if (elInfoPercorso) elInfoPercorso.textContent =
-        `${ETICHETTE_PROFILO_PERCORSO[profilo]}: clicca sulla mappa la posizione della squadra VF.`;
+        `${profilo === "auto" ? titoloMezzo() : ETICHETTE_PROFILO_PERCORSO[profilo]}: clicca sulla mappa la posizione della squadra VF.`;
 }
 
 aggiornaStatoBottonePercorso();
@@ -2483,6 +2489,12 @@ assign initialcost =
        window.FireOps.PercorsoCamion non esiste e il percorso resta quello di sempre. */
     const camion = () => (window.FireOps && window.FireOps.PercorsoCamion) || null;
 
+    // Mezzo dell'elenco a comparsa: "camion" (controllo sottopassi e misure)
+    // o "autovettura" (nessun limite di altezza/larghezza). "Soccorso" usa
+    // sempre il camion.
+    let veicoloScelto = "camion";
+    const titoloMezzo = () => (veicoloScelto === "camion" ? "🚒 Camion" : "🚗 Autovettura");
+
     // Sbarre e cancelli attraversati, dalla tabella "messages" di BRouter
     // (coordinate in milionesimi di grado)
     function sbarreDalPercorso(proprieta) {
@@ -2535,7 +2547,7 @@ assign initialcost =
     // Calcolo puro, senza disegnare: lo usano sia il percorso sulla carta sia
     // l'elenco delle Sedi di primo intervento, così i tempi sono identici.
     // Tratto col mezzo da P ad A, con il controllo camion (sottopassi) della modalità test
-    async function trattoMezzo(latP, lonP, latA, lonA) {
+    async function trattoMezzo(latP, lonP, latA, lonA, usaCamion = true) {
         let auto = null;
         try {
             auto = await percorsoAutoSoccorso(`${lonP},${latP}|${lonA},${latA}`);
@@ -2546,7 +2558,7 @@ assign initialcost =
         // Ostacoli per il camion lungo il tratto; quelli che il mezzo non passa
         // (altezza/larghezza) si evitano ricalcolando con zone vietate (nogos)
         let controlloCamion = null;
-        if (camion()) {
+        if (usaCamion && camion()) {
             try {
                 const ris = await camion().controlla(coordinatePercorso(auto.geojson), async nogos =>
                     percorsoAutoSoccorso(`${lonP},${latP}|${lonA},${latA}`, nogos));
@@ -2633,7 +2645,9 @@ assign initialcost =
         const conPiedi = modalita !== "auto";
 
         // 1 — Col mezzo, verso il target
-        let { auto, controlloCamion } = conMezzo ? await trattoMezzo(latP, lonP, latT, lonT) : { auto: null, controlloCamion: null };
+        const usaCamion = modalita === "soccorso" || veicoloScelto === "camion";
+        let { auto, controlloCamion } = conMezzo ? await trattoMezzo(latP, lonP, latT, lonT, usaCamion) : { auto: null, controlloCamion: null };
+        let avanzato = false;   // il mezzo è andato oltre il primo punto di cambio (step 3)
         let fineAuto = fineDelTratto(auto, latP, lonP);
         let restanteM = distanzaKmHaversine(fineAuto.lat, fineAuto.lon, latT, lonT) * 1000;
 
@@ -2649,7 +2663,7 @@ assign initialcost =
             const totalePrima = minutiMezzo(auto) + minutiPiedi(gPiedi);
             for (const punto of puntiAvanzamentoMezzo(gPiedi)) {
                 if (distanzaKmHaversine(punto.lat, punto.lon, fineAuto.lat, fineAuto.lon) * 1000 < SOGLIA_TRATTO_PIEDI_M) continue;
-                const nuovo = await trattoMezzo(latP, lonP, punto.lat, punto.lon);
+                const nuovo = await trattoMezzo(latP, lonP, punto.lat, punto.lon, usaCamion);
                 if (!nuovo.auto) continue;
                 const nuovaFine = fineDelTratto(nuovo.auto, latP, lonP);
                 const nuovoResto = distanzaKmHaversine(nuovaFine.lat, nuovaFine.lon, latT, lonT) * 1000;
@@ -2657,7 +2671,7 @@ assign initialcost =
                 if (nuovoResto > SOGLIA_TRATTO_PIEDI_M && !nuoviPiedi) continue;
                 const totaleDopo = minutiMezzo(nuovo.auto) + minutiPiedi(nuoviPiedi);
                 if (lunghezzaM(nuoviPiedi) < lunghezzaM(gPiedi) && totaleDopo <= totalePrima) {
-                    auto = nuovo.auto; controlloCamion = nuovo.controlloCamion;
+                    auto = nuovo.auto; controlloCamion = nuovo.controlloCamion; avanzato = true;
                     fineAuto = nuovaFine; restanteM = nuovoResto; gPiedi = nuoviPiedi;
                     break;
                 }
@@ -2694,7 +2708,7 @@ assign initialcost =
         const minTotale = minAuto + minPiedi + (haCambio ? TEMPO_CAMBIO_MEZZO_MIN : 0);
 
         return {
-            conMezzo, auto, controlloCamion, coordAuto, propAuto, fineAuto, restanteM,
+            conMezzo, auto, controlloCamion, avanzato, coordAuto, propAuto, fineAuto, restanteM,
             coordPiedi, propPiedi, haCambio, fermoPrima, sbarre,
             kmAuto, kmPiedi, minAuto, minPiedi, minTotale,
         };
@@ -2723,7 +2737,7 @@ assign initialcost =
         if (!coordAuto.length && !coordPiedi.length) {
             ultimoGeojsonPercorso = null;
             aggiornaOverlayPercorso(null, {
-                titolo: TITOLI_MODALITA[modalita],
+                titolo: modalita === "auto" ? titoloMezzo() : TITOLI_MODALITA[modalita],
                 azimut, distanzaAriaKm, quotaPartenza: quote.partenza, quotaArrivo: quote.arrivo,
                 avviso: "⚠️ Percorso non calcolabile" + (ultimoErroreBRouter
                     ? `. BRouter: ${testoSicuro(ultimoErroreBRouter)}`
@@ -2791,24 +2805,26 @@ assign initialcost =
         else if (conMezzo && !coordAuto.length) avviso = "⚠️ Tratto col mezzo non calcolabile: solo a piedi.";
         else if (fermoPrima) avviso = `⚠️ Il mezzo si ferma a ${Math.round(restanteM)} m dal target (in linea d'aria).`;
 
-        // Confronto con l'elenco: solo in "Solo mezzo", che è lo stesso calcolo
-        // (in "Soccorso" c'è in più il tratto a piedi, la differenza è voluta)
+        // Confronto con l'elenco (che calcola solo il mezzo): si confronta il
+        // tratto col mezzo più l'uscita; il tratto a piedi non conta
         const atteso = tempoAttesoDaElenco;
-        if (modalita === "auto" && atteso && Math.abs(atteso.lat - latP) < 1e-7 && Math.abs(atteso.lon - lonP) < 1e-7) {
-            const trovato = r.minTotale + minUscita;
+        if ((modalita === "auto" || modalita === "soccorso") && atteso
+            && Math.abs(atteso.lat - latP) < 1e-7 && Math.abs(atteso.lon - lonP) < 1e-7) {
+            const trovato = minAuto + minUscita;
             if (trovato !== atteso.minuti) {
                 const evitati = (controlloCamion && controlloCamion.evitati) ? controlloCamion.evitati.length : 0;
-                const motivo = evitati
-                    ? `il camion evita ${evitati} sottopass${evitati === 1 ? "o" : "i"}/limit${evitati === 1 ? "e" : "i"} di altezza o larghezza`
-                    : "percorso ricalcolato diversamente";
+                const motivi = [];
+                if (r.avanzato) motivi.push("il mezzo prosegue su strada asfaltata più vicino al target");
+                if (evitati) motivi.push(`il camion evita ${evitati} sottopass${evitati === 1 ? "o" : "i"}/limit${evitati === 1 ? "e" : "i"} di altezza o larghezza`);
+                if (!motivi.length) motivi.push("percorso ricalcolato diversamente");
                 const diff = `${trovato > atteso.minuti ? "+" : ""}${trovato - atteso.minuti} min`;
-                const testo = `⚠️ Tempo diverso dall'elenco: ${testoDurata(trovato)} invece di ${testoDurata(atteso.minuti)} (${diff}): ${motivo}.`;
+                const testo = `⚠️ Mezzo: ${testoDurata(trovato)} invece di ${testoDurata(atteso.minuti)} dell'elenco (${diff}): ${motivi.join("; ")}.`;
                 avviso = avviso ? `${avviso}<br>${testo}` : testo;
             }
         }
 
         aggiornaOverlayPercorso(null, {
-            titolo: TITOLI_MODALITA[modalita],
+            titolo: modalita === "auto" ? titoloMezzo() : TITOLI_MODALITA[modalita],
             azimut, distanzaAriaKm,
             quotaPartenza: quote.partenza,
             quotaArrivo: quote.arrivo,
@@ -3240,17 +3256,6 @@ function disegnaGraficoAltimetria(geojson) {
 
     const azimutTesto = az => `Az ${String(Math.round(az) % 360).padStart(3, "0")}°`;
 
-    // "uscita 5 min + mezzo 18 min + a piedi 4 min": le stesse voci del riquadro sulla carta
-    function scomposizioneTempi(voce) {
-        const t = voce.tempi;
-        if (t.stimato) return `${testoDurata(t.minutiPercorso)} stimati` + (voce.ritardo ? ` + ${voce.ritardo} uscita` : "");
-        const parti = [];
-        if (voce.ritardo) parti.push(`uscita ${voce.ritardo} min`);
-        parti.push(`mezzo ${testoDurata(t.minAuto)}`);
-        if (t.minPiedi) parti.push(`a piedi ${testoDurata(t.minPiedi)} (${t.kmPiedi.toFixed(2)} km)`);
-        return parti.join(" + ");
-    }
-
     function rigaSede(voce, i) {
         const t = voce.tempi;
         const dettagli = [etichettaTipoSede(voce.sede.tipo)];
@@ -3259,7 +3264,6 @@ function disegnaGraficoAltimetria(geojson) {
             ? `${distanzaDoppia(t.distanzaStradaKm, 1)} su strada`
             : "strada n.d.");
         dettagli.push(`${distanzaDoppia(voce.sede.distanzaAriaKm, 1)} in aria`);
-        dettagli.push(scomposizioneTempi(voce));
         if (t.sbarre) dettagli.push(`${t.sbarre} sbarr${t.sbarre === 1 ? "a" : "e"}`);
         if (t.restoPiediM && !t.minPiedi) dettagli.push(`mezzo a ${Math.round(t.restoPiediM)} m dal target`);
         if (t.stimato) dettagli.push(`<span class="spi-stima">tempo stimato: BRouter non ha risposto</span>`);
@@ -3480,7 +3484,7 @@ function disegnaGraficoAltimetria(geojson) {
         apriModaleRepartiVolo(`
             <p class="pagina-nota">Target: ${latT.toFixed(6)}, ${lonT.toFixed(6)}. Clicca una sede per tracciarne
             il percorso di soccorso, un Reparto Volo per la rotta in linea d'aria.</p>
-            <h3 class="spi-titolo">🚒 Sedi VVF più vicine — percorso di soccorso</h3>
+            <h3 class="spi-titolo">🚒 Sedi VVF più vicine — tempo del mezzo</h3>
             <div id="spi-sedi"><p class="pagina-nota">Caricamento sedi…</p></div>
             <h3 class="spi-titolo">🚁 Reparti Volo — elicottero ${ELI_MODELLO}</h3>
             <div id="spi-volo"><p class="pagina-nota">Caricamento Reparti Volo…</p></div>
@@ -3602,7 +3606,7 @@ function disegnaGraficoAltimetria(geojson) {
         if (voce) {
             const t = voce.tempi;
             righe.push(`<hr style="border:none;border-top:1px solid #333;margin:6px 0;">`
-                + `🚒 Arrivo ${t.stimato ? "stimato ~" : "circa "}${testoDurata(voce.totale)} (${scomposizioneTempi(voce)})`);
+                + `🚒 Arrivo ${t.stimato ? "stimato ~" : "circa "}${testoDurata(voce.totale)}`);
             righe.push(`${t.distanzaStradaKm !== null ? t.distanzaStradaKm.toFixed(1) + " km su strada · " : ""}`
                 + `${sede.distanzaAriaKm.toFixed(1)} km in aria · ${azimutTesto(voce.azimut)}`);
         }
@@ -3646,12 +3650,11 @@ function disegnaGraficoAltimetria(geojson) {
         layerSediPrimo = null;
     }
 
-    // Clic su una sede nell'elenco: percorso "Solo mezzo" dalla sede, lo
-    // stesso calcolo dell'elenco. Premendo poi "Soccorso" si ricalcola con
-    // il tratto a piedi dalla stessa sede (l'uscita resta).
+    // Clic su una sede nell'elenco: percorso di soccorso dalla sede (mezzo
+    // fin dove arriva, poi a piedi), con l'uscita della sede
     function tracciaPercorsoDaSede(voce) {
         if (!coordinateTargetCorrenti || !voce) return;
-        profiloPercorsoAttivo = "auto";
+        profiloPercorsoAttivo = "soccorso";
         modalitaPercorsoAttiva = true;
         puntoInAttesa = null;
         evidenziaProfiloPercorso();
@@ -3720,6 +3723,24 @@ function disegnaGraficoAltimetria(geojson) {
     }
 
     if (btnSediVvf) btnSediVvf.addEventListener("click", commutaTutteLeSedi);
+
+    // Elenco a comparsa delle modalità + tasto Calcola. Il tasto porta in
+    // data-profilo la modalità del motore ("auto", "piedi", "linea-diretta"):
+    // lo legge il listener comune dei pulsanti di percorso. Le misure del
+    // camion si vedono solo con "Camion" scelto.
+    const selectModalita = document.getElementById("coord-modalita-percorso");
+    const btnCalcolaModalita = document.getElementById("btn-coord-calcola-modalita");
+    const PROFILO_DA_SCELTA = { camion: "auto", autovettura: "auto", piedi: "piedi", "linea-diretta": "linea-diretta" };
+    function applicaSceltaModalita() {
+        const scelta = selectModalita ? selectModalita.value : "camion";
+        if (scelta === "camion" || scelta === "autovettura") veicoloScelto = scelta;
+        if (btnCalcolaModalita) btnCalcolaModalita.dataset.profilo = PROFILO_DA_SCELTA[scelta] || "auto";
+        const pulsantiera = document.querySelector("#coord-tab-content-mappa .coord-mappa-pulsantiera");
+        if (pulsantiera) pulsantiera.classList.toggle("camion-visibile", scelta === "camion");
+        evidenziaProfiloPercorso();
+    }
+    if (selectModalita) selectModalita.addEventListener("change", applicaSceltaModalita);
+    applicaSceltaModalita();
 
     if (btnRepartiVolo) {
         btnRepartiVolo.addEventListener("click", mostraSediPrimoIntervento);
