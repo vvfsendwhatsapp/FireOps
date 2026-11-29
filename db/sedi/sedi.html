@@ -691,7 +691,7 @@ function apriScheda(s) {
   aperta = s; spostando = false;
   s.m.setIcon(icona(s));
   const e = s.e, c = COL[e.tipo] || COL.altro, utente = ls.get(UTENTE, '');
-  const nuova = s.p.osm_type === 'nuova' && !s.storia.length;
+  const nuova = !!s.bozza && !s.storia.length;   // solo la sede appena aggiunta in questo browser, non quelle gia' nel DB
   const storia = s.storia.slice().reverse().slice(0, 6).map(h =>
     `<li>${esc(fmtData(h.timestamp))} – <b>${esc(h.utente || '?')}</b>: ${esc(STATI[h.stato] || h.stato)}${h.note ? ' · ' + esc(h.note) : ''}</li>`).join('');
   const opt = (obj, v) => Object.entries(obj).map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(t)}</option>`).join('');
@@ -773,8 +773,9 @@ function statiScheda(s, nuova) {
 }
 
 function nomeIniziale(s) {
-  nomeManuale = !!(s.corr && s.corr.nome);
-  return nomeManuale ? s.corr.nome : nomeAuto(s.e.tipo, s.e.comune, s.e.regione);
+  // nome scritto a mano: dall'ultima correzione o, se non ce ne sono, dal DB (nome_manuale)
+  nomeManuale = s.corr ? !!s.corr.nome : +s.p.nome_manuale === 1 && !!s.p.nome;
+  return nomeManuale ? (s.corr ? s.corr.nome : s.p.nome) : nomeAuto(s.e.tipo, s.e.comune, s.e.regione);
 }
 function regioneForm() {
   const sg = $('f_sigla') && $('f_sigla').value;
@@ -808,7 +809,7 @@ function chiudiScheda(silenziosa) {
   chiudiGeo();
   if (s) {
     s.m.dragging && s.m.dragging.disable();
-    if (s.p.osm_type === 'nuova' && !s.storia.length) {   // nuova mai salvata: la tolgo
+    if (s.bozza && !s.storia.length) {   // aggiunta qui e mai salvata: la tolgo (le sedi nuove del DB restano)
       cluster.removeLayer(s.m); SEDI = SEDI.filter(x => x !== s); PER_CHIAVE.delete(s.chiave);
     } else { applica(s); }
   }
@@ -1082,6 +1083,7 @@ function nuovaSedeIn(lat, lon, ind) {
   map.getContainer().classList.remove('adding');
   const c = {chiave: 'nuova/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), lat, lon};
   const s = sedeNuova(c);
+  s.bozza = true;
   if (ind && ind.sigla && PROV[ind.sigla]) Object.assign(s.p, {sigla: ind.sigla, provincia: PROV[ind.sigla].provincia, regione: PROV[ind.sigla].regione});
   applica(s);
   cluster.addLayer(s.m);
