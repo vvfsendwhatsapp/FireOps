@@ -324,3 +324,17 @@
     box-shadow: none;
     border-radius: 8px 8px 8px 0;
 }
+
+/* Tasti della barra tutti alti 36 px: l'id serve a battere
+   ".leaflet-touch .leaflet-bar a" (30 px) di leaflet.css, caricato dopo */
+#coord-mappa .leaflet-bottom.leaflet-left {
+    align-items: stretch;
+}
+#coord-mappa .leaflet-bar.righello-ctrl a,
+#coord-mappa .leaflet-bar.leaflet-control-zoom a,
+#coord-mappa .fos .fos-btn {
+    width: 36px;
+    height: 36px;
+    line-height: 36px;
+    box-sizing: border-box;
+}
