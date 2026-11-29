@@ -2705,6 +2705,11 @@ assign initialcost =
     // da qualsiasi altro punto la squadra è già fuori e l'uscita è 0.
     let uscitaPartenza = null;   // { lat, lon, minuti } oppure null
 
+    // Tempo che l'elenco Sedi di primo intervento ha dato per la sede da cui
+    // si traccia il percorso: se la carta (che controlla anche i sottopassi
+    // del camion) trova un tempo diverso, il riquadro lo segnala
+    let tempoAttesoDaElenco = null;   // { lat, lon, minuti } oppure null
+
     async function calcolaPercorsoSoccorso(latP, lonP, latT, lonT, azimut, distanzaAriaKm, promessaQuote, modalita = "soccorso") {
         ultimoErroreBRouter = "";
         const uscita = (uscitaPartenza && Math.abs(uscitaPartenza.lat - latP) < 1e-7
@@ -2784,6 +2789,22 @@ assign initialcost =
         if (auto && !auto.profiloSoccorso) avviso = "⚠️ Profilo mezzo VF non disponibile: calcolato come auto civile (sbarre e divieti rispettati).";
         else if (conMezzo && !coordAuto.length) avviso = "⚠️ Tratto col mezzo non calcolabile: solo a piedi.";
         else if (fermoPrima) avviso = `⚠️ Il mezzo si ferma a ${Math.round(restanteM)} m dal target (in linea d'aria).`;
+
+        // Confronto con l'elenco: solo in "Solo mezzo", che è lo stesso calcolo
+        // (in "Soccorso" c'è in più il tratto a piedi, la differenza è voluta)
+        const atteso = tempoAttesoDaElenco;
+        if (modalita === "auto" && atteso && Math.abs(atteso.lat - latP) < 1e-7 && Math.abs(atteso.lon - lonP) < 1e-7) {
+            const trovato = r.minTotale + minUscita;
+            if (trovato !== atteso.minuti) {
+                const evitati = (controlloCamion && controlloCamion.evitati) ? controlloCamion.evitati.length : 0;
+                const motivo = evitati
+                    ? `il camion evita ${evitati} sottopass${evitati === 1 ? "o" : "i"}/limit${evitati === 1 ? "e" : "i"} di altezza o larghezza`
+                    : "percorso ricalcolato diversamente";
+                const diff = `${trovato > atteso.minuti ? "+" : ""}${trovato - atteso.minuti} min`;
+                const testo = `⚠️ Tempo diverso dall'elenco: ${testoDurata(trovato)} invece di ${testoDurata(atteso.minuti)} (${diff}): ${motivo}.`;
+                avviso = avviso ? `${avviso}<br>${testo}` : testo;
+            }
+        }
 
         aggiornaOverlayPercorso(null, {
             titolo: TITOLI_MODALITA[modalita],
@@ -3595,6 +3616,7 @@ function disegnaGraficoAltimetria(geojson) {
         if (contenitoreControlliPercorsoAttivo) contenitoreControlliPercorsoAttivo.classList.add("visibile");
         popupPuntoPartenza = popupSede(voce.sede, voce);
         uscitaPartenza = { lat: voce.sede.lat, lon: voce.sede.lon, minuti: minutiUscita(voce.sede.tipo) };
+        tempoAttesoDaElenco = voce.tempi.stimato ? null : { lat: voce.sede.lat, lon: voce.sede.lon, minuti: voce.totale };
         chiudiModaleRepartiVolo();
         impostaSchedaColonnaAttiva("mappa");
         calcolaEDisegnaPercorso(voce.sede.lat, voce.sede.lon);
