@@ -73,7 +73,7 @@
 
 /* Convertitore: misure del camion solo con "Camion" scelto nell'elenco */
 .coord-mappa-pulsantiera:not(.camion-visibile) #camion-test {
-    display: none !important;
+    visibility: hidden;   /* la casella resta: la griglia non si sposta */
 }
 
 /* Elenco a comparsa delle modalità, nello stile dei pulsanti della griglia */

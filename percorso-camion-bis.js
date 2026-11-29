@@ -27,33 +27,31 @@
 
   /* ------------------------------------------------------------ pannello */
   function pannello() {
-    const box = document.querySelector('#coord-tab-content-mappa .coord-mappa-pulsantiera');
+    // Nel convertitore BIS le misure stanno in una casella della griglia dei
+    // pulsanti (#coord-camion-misure); altrimenti riquadro sotto la pulsantiera
+    const casella = document.getElementById('coord-camion-misure');
+    const box = casella || document.querySelector('#coord-tab-content-mappa .coord-mappa-pulsantiera');
     if (!box || document.getElementById('camion-test')) return;
     const d = document.createElement('div');
     d.id = 'camion-test';
+    d.title = 'Misure del camion: il percorso evita sottopassi e limiti più bassi o più stretti (vale anche per "Soccorso")';
     d.innerHTML = `
       <style>
-        #camion-test{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:8px 0 2px;padding:8px 10px;
-          border:1px dashed #e0a800;border-radius:8px;font-size:13px}
-        #camion-test .tag{background:#e0a800;color:#121212;font-weight:700;font-size:10px;padding:2px 6px;border-radius:99px;letter-spacing:.04em}
-        #camion-test label{display:flex;align-items:center;gap:6px;white-space:nowrap}
-        #camion-test input[type=number]{width:72px;padding:5px 6px;border-radius:6px;border:1px solid #555;background:transparent;color:inherit}
-        #camion-test input:disabled{opacity:.4}
-        #camion-test .nota{flex:1 1 100%;font-size:11px;opacity:.75}
+        #camion-test{display:flex;align-items:center;gap:6px;height:100%;padding:4px 6px;min-width:0;
+          border:1px dashed #e0a800;border-radius:6px;font-size:11px;box-sizing:border-box;overflow:hidden}
+        #camion-test label{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:3px;white-space:nowrap;margin:0;font-size:11px}
+        #camion-test input[type=number]{flex:1 1 auto;width:100%;min-width:0;padding:4px 3px;margin:0;border-radius:6px;
+          border:1px solid #555;background:transparent;color:inherit;font-size:12px;-moz-appearance:textfield}
+        #camion-test input[type=number]::-webkit-inner-spin-button,#camion-test input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
       </style>
-      <span class="tag">TEST</span>
-      <label style="display:none"><input type="checkbox" id="camion-attivo"> 🚒 Camion</label>
-      <span>🚒 Camion</span>
-      <label>Altezza <input type="number" id="camion-h" min="1.5" max="5" step="0.05"> m</label>
-      <label>Larghezza <input type="number" id="camion-w" min="1.5" max="4" step="0.05"> m</label>
-      <div class="nota">Il percorso evita sottopassi e limiti più bassi o più stretti del camion (vale anche per "Soccorso").</div>`;
+      <input type="checkbox" id="camion-attivo" hidden>
+      <label>H <input type="number" id="camion-h" min="1.5" max="5" step="0.05"> m</label>
+      <label>L <input type="number" id="camion-w" min="1.5" max="4" step="0.05"> m</label>`;
     box.appendChild(d);
     const cb = d.querySelector('#camion-attivo'), h = d.querySelector('#camion-h'), w = d.querySelector('#camion-w');
     pref.attivo = true;   // camion o autovettura si scelgono dall'elenco del convertitore
     cb.checked = true; h.value = pref.altezza; w.value = pref.larghezza;
-    const aggiorna = () => { h.disabled = w.disabled = !cb.checked; };
-    aggiorna();
-    cb.onchange = () => { pref.attivo = cb.checked; salva(); aggiorna(); };
+    h.title = 'Altezza del camion (m)'; w.title = 'Larghezza del camion (m)';
     h.onchange = () => { const v = parseFloat(String(h.value).replace(',', '.')); if (v > 0) { pref.altezza = v; salva(); } else h.value = pref.altezza; };
     w.onchange = () => { const v = parseFloat(String(w.value).replace(',', '.')); if (v > 0) { pref.larghezza = v; salva(); } else w.value = pref.larghezza; };
   }
