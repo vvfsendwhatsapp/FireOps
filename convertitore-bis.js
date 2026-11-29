@@ -3769,7 +3769,9 @@ function disegnaGraficoAltimetria(geojson) {
                 + voceCopia("DMM", formattaDMM(lat, lng))
                 + voceCopia("DMS", formattaDMS(lat, lng))
                 + voceCopia("UTM", formattaUTMTesto(lat, lng))
-                + voceCopia("SO115", `${formattaSO115Lon(lng)} ${formattaSO115Lat(lat)}`);
+                + voceCopia("SO115", `${formattaSO115Lon(lng)} ${formattaSO115Lat(lat)}`)
+                + `<button type="button" class="righello-centra" data-lat="${lat}" data-lon="${lng}"
+                     title="Usa questo punto come target dell'intervento">🎯 Centra qui</button>`;
         }
         if (misuraAttiva === "distanza" && p.length >= 2) {
             const km = lunghezzaKm(p, false);
@@ -3802,7 +3804,7 @@ function disegnaGraficoAltimetria(geojson) {
         if (misuraAttiva === "area" && p.length >= 2) L.polygon(p, { ...stile, fillColor: "#ffd700", fillOpacity: 0.15 }).addTo(misuraLivello);
         p.forEach(ll => L.circleMarker(ll, { radius: 4, color: "#121212", weight: 1, fillColor: "#ffd700", fillOpacity: 1, interactive: false }).addTo(misuraLivello));
         if (p.length) {
-            L.popup({ closeButton: false, autoClose: false, closeOnClick: false, autoPan: false, className: "righello-popup", offset: [0, -6] })
+            L.popup({ closeButton: false, autoClose: false, closeOnClick: false, autoPan: true, autoPanPadding: [20, 20], className: "righello-popup", offset: [0, -6] })
                 .setLatLng(p[p.length - 1]).setContent(contenutoMisura()).addTo(misuraLivello);
         }
     }
@@ -3847,6 +3849,20 @@ function disegnaGraficoAltimetria(geojson) {
         disegnaMisura();
         return true;
     }
+
+    // "Centra qui": il punto misurato diventa il target (come un clic in
+    // "Scelta su mappa"); il righello si chiude e si resta sulla carta
+    document.addEventListener("click", ev => {
+        const b = ev.target.closest("#coord-mappa .righello-centra");
+        if (!b) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const lat = parseFloat(b.dataset.lat), lon = parseFloat(b.dataset.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+        if (controlloRighello) controlloRighello.getContainer().classList.remove("aperto");
+        chiudiMisura();
+        posaTarget(lat, lon, { spostamento: true });
+    });
 
     function creaRighello() {
         if (!coordMappaLeaflet || controlloRighello) return;
