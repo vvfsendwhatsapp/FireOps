@@ -26,7 +26,9 @@ function monta(box){
   f.allow = 'camera; fullscreen';   // fotocamera dentro la pagina (Scatta foto)
   f.title = 'SITAC da immagine';
   box.appendChild(f);
-  fetch(radice() + 'sitac-immagine.html?v=' + encodeURIComponent(window.FIREOPS_VERSIONE || ''))
+  /* BIS: la copia con il ritaglio e la scala estesa ai motivi delle linee */
+  const pagina = window.FireOpsSitacMarkup === 'index-bis.html' ? 'sitac-immagine-bis.html' : 'sitac-immagine.html';
+  fetch(radice() + pagina + '?v=' + encodeURIComponent(window.FIREOPS_VERSIONE || ''))
     .then(r => r.text())
     .then(t => { f.srcdoc = t.replace(/<head>/i, '<head><base href="' + radice() + '">'); })
     .catch(() => { box.innerHTML = '<p style="padding:20px">⚠️ SITAC da immagine non disponibile senza rete al primo uso.</p>'; delete box.dataset.pronto; });
