@@ -3719,6 +3719,14 @@ function disegnaGraficoAltimetria(geojson) {
 
     if (btnSediVvf) btnSediVvf.addEventListener("click", commutaTutteLeSedi);
 
+    // "Scelta su mappa": si sceglie il punto guardando le sedi, quindi il
+    // livello Sedi VVF si accende (se era stato spento)
+    function accendiSediVvf() { if (!layerTutteSedi) commutaTutteLeSedi(); }
+    if (selectFormato) {
+        selectFormato.addEventListener("change", () => { if (selectFormato.value === "mappa") accendiSediVvf(); });
+        if (selectFormato.value === "mappa") setTimeout(accendiSediVvf, 0);
+    }
+
     // Elenco a comparsa delle modalità + tasto Calcola. Il tasto porta in
     // data-profilo la modalità del motore ("auto", "piedi", "linea-diretta"):
     // lo legge il listener comune dei pulsanti di percorso. Le misure del
