@@ -9345,14 +9345,14 @@ body.pros-pop-aperto { overflow: hidden; }
 #pros-app .pros-rop-voce { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 0; font-size: 15px; }
 #pros-app .pros-rop-voce .q { font-weight: 700; color: #8a6200; }
 #pros-app .pros-rop-voce .t { font-size: 12.5px; color: #5a6778; }
-#pros-app .pros-rop-tel { font-weight: 800; font-size: 16px; color: #0b5a1f; text-decoration: none; background: #d8f3df; border: 1px solid #2e9d4a; border-radius: 16px; padding: 3px 12px; font-family: ui-monospace, Menlo, monospace; }
+#pros-app .pros-rop-tel { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 15px; }
 /* Riquadro ROP anche nella finestra SP */
 .pros-pop .pros-rop { margin: 10px 0 14px; padding: 10px 12px; border: 2px solid #b8860b; border-radius: 10px; background: #fff7dc; color: #1d2733; }
 .pros-pop .pros-rop-tit { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #6b4f00; margin-bottom: 6px; }
 .pros-pop .pros-rop-voce { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 0; font-size: 15px; }
 .pros-pop .pros-rop-voce .q { font-weight: 700; color: #8a6200; }
 .pros-pop .pros-rop-voce .t { font-size: 12.5px; color: #5a6778; }
-.pros-pop .pros-rop-tel { font-weight: 800; font-size: 16px; color: #0b5a1f; text-decoration: none; background: #d8f3df; border: 1px solid #2e9d4a; border-radius: 16px; padding: 3px 12px; font-family: ui-monospace, Menlo, monospace; }
+.pros-pop .pros-rop-tel { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 15px; }
 /* Cornetta più discreta: disco bianco, cornetta rossa (nascosto) o verde (in vista) */
 .pros-cornetta { background: #fff !important; border: 1.5px solid #c3ccd6; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); width: 26px; height: 26px; }
 .pros-cornetta.off { color: #d32f2f; }

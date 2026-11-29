@@ -127,7 +127,12 @@ let modMan = null;         // gestione: chiave del nominativo manuale in modific
 let carico = {stato: 'vuoto', errore: '', ora: null};
 let turni = leggi(LS_TURNI, {});
 // il settore APR ora si chiama SAPR: i ruoli gia' salvati sotto "APR" passano a "SAPR"
-function ruoliSapr(r) { if (r && typeof r === 'object' && r.APR && !r.SAPR) { r.SAPR = r.APR; delete r.APR; } return r; }
+function ruoliSapr(r) {
+  if (!r || typeof r !== 'object') return r;
+  if (r.APR && !r.SAPR) { r.SAPR = r.APR; delete r.APR; }
+  Object.keys(r).forEach(k => { if (k.startsWith('c:')) { const n = 'c:' + corsoSapr(k.slice(2)); if (n !== k) { if (!r[n]) r[n] = r[k]; delete r[k]; } } });
+  return r;
+}
 Object.values(turni).forEach(v => { if (v) ruoliSapr(v.r); });
 let coda = leggi(LS_CODA, []);                // [chiave, ...]
 let sync = {stato: '', errore: '', ora: null};
@@ -173,6 +178,7 @@ const f = Object.assign({comando: '', data: '', fascia: fasciaAdesso(), corso: '
   leggi(LS_FILTRI, {}), {data: dataAdesso(), fascia: fasciaAdesso()});
 delete f.corsi; delete f.tutti;   // filtri della prima versione (piu' corsi insieme)
 f.stato = '';   // il filtro per stato della prima versione non c'e' piu'
+if (f.corso) f.corso = corsoSapr(f.corso);   // corso scelto quando si chiamava ancora APR
 
 /* ============================== UTILITA' ============================== */
 
@@ -216,8 +222,10 @@ function dividiCorsi(s) {
     if ((ch === ',' || ch === ';') && liv === 0) { if (c.trim()) out.push(c.trim()); c = ''; } else c += ch;
   }
   if (c.trim()) out.push(c.trim());
-  return out.map(x => x.replace(/\s+/g, ' ')).filter(c => !corsoEscluso(c));
+  return out.map(x => corsoSapr(x.replace(/\s+/g, ' '))).filter(c => !corsoEscluso(c));
 }
+// i corsi "APR ..." si chiamano "SAPR ..." (Sistemi Aeromobili a Pilotaggio Remoto)
+function corsoSapr(c) { return String(c).replace(/^\s*APR\b/i, 'SAPR').replace(/\(\s*Aeromobili a Pilotaggio Remoto\s*\)/i, '(Sistemi Aeromobili a Pilotaggio Remoto)'); }
 // corsi di PUMA da non usare nel prospetto (non si mostrano e non si filtrano)
 const CORSI_ESCLUSI = ['saf1a'];
 function corsoEscluso(c) { const n = norm(c); return CORSI_ESCLUSI.some(x => n.includes(x)); }
@@ -283,7 +291,7 @@ async function carica() {
  *   m: '1' (attivo) / '0' (eliminato) · n: nominativo · com: comando · q: qualifica · c: cellulare · corsi: [..]
  * e viaggia sul foglio come le altre voci (vince la modifica piu' recente).
  */
-function corsiDaTesto(v) { return (Array.isArray(v) ? v : String(v || '').split('|').map(x => x.trim()).filter(Boolean)).filter(c => !corsoEscluso(c)); }
+function corsiDaTesto(v) { return (Array.isArray(v) ? v : String(v || '').split('|').map(x => x.trim()).filter(Boolean)).map(corsoSapr).filter(c => !corsoEscluso(c)); }
 function ricomponi() {
   const man = Object.entries(turni).filter(([, v]) => v && v.m === '1').map(([k, v]) => ({
     k, manuale: true, cognome: v.n || '', nome: '', cell: v.c || '', qual: String(v.q || '').toUpperCase(), comando: v.com || '', corsi: corsiDaTesto(v.corsi)
@@ -348,7 +356,7 @@ async function scaricaTurni() {
         if (v.cx) turni[k].cx = corsiDaTesto(v.cx);
         if (v.qx) turni[k].qx = String(v.qx).toUpperCase();
         if (v.x === '1') turni[k].x = '1';
-        if (v.ct) turni[k].ct = String(v.ct).split('|').map(x => x.trim()).filter(Boolean);
+        if (v.ct) turni[k].ct = String(v.ct).split('|').map(x => corsoSapr(x.trim())).filter(Boolean);
         if (v.m === '1' || v.m === '0') Object.assign(turni[k], {m: v.m, n: v.n || '', com: v.com || '', q: v.q || '', c: v.c || '', corsi: corsiDaTesto(v.corsi)});
         cambi++;
       }
@@ -1076,7 +1084,7 @@ function titoliRichiamo(T) {
   };
 }
 function htmlRop(base) {
-/* Il ROP del settore del corso scelto, sempre in cima con il suo numero in chiaro */
+/* Il ROP del settore del corso scelto, sempre in cima; il numero dietro la cornetta rossa/verde come gli altri */
   const settoreR = settoreDi(f.corso);
   const rop = settoreR ? ordina(base.filter(p => !nonOperativo(p, settoreR) && ruoliDi(p, settoreR, f.corso).includes('ROP'))) : [];
   return !f.corso ? '' : `<div class="pros-rop">
@@ -1084,7 +1092,7 @@ function htmlRop(base) {
     ${rop.length ? rop.map(p => { const t = turni[p.k] || {};
       return `<div class="pros-rop-voce"><span class="q">${esc(p.qual)}</span> <b>${esc(p.cognome)}</b> ${esc(p.nome)}
         <span class="t">${esc(t.t ? NOME_TURNO(t.t) + (t.s ? ' · salto ' + t.s : '') : 'turno non impostato')}</span>
-        ${p.cell ? `<a class="pros-rop-tel" href="tel:${esc(p.cell)}">📞 ${esc(p.cell)}</a> <button type="button" class="pros-mini" data-copia="${esc(p.cell)}" title="Copia il numero">📋</button>` : '<span class="pros-nota">numero non presente</span>'}</div>`; }).join('')
+        ${p.cell ? `<span class="pros-rop-tel">${htmlTel(p, true)}</span>` : '<span class="pros-nota">numero non presente</span>'}</div>`; }).join('')
       : '<div class="pros-nota">Nessun ROP assegnato per questo settore (scheda 🔒 Gestione personale → ✏️ Ruoli).</div>'}
   </div>`;
 }
