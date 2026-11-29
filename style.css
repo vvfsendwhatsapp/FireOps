@@ -9450,3 +9450,17 @@ body.pros-pop-aperto { overflow: hidden; }
 #pros-app .pros-rimossi li { margin: 3px 0; }
 .pros-abil-pop .pros-mini.danger { border-color: #e2a3a3; color: #b3261e; padding: 0 6px; }
 .pros-abil-tolti { margin: 10px 16px 14px; font-size: 12.5px; color: #6b3a3a; }
+/* Prospetto: doppioni */
+#pros-app .pros-doppioni { border-left: 4px solid #e65100; background: #fff4e5; }
+#pros-app .pros-doppio-gr { margin-top: 8px; padding: 6px 8px; border-radius: 6px; background: #fff; border: 1px solid #f0c48a; }
+#pros-app .pros-doppio-gr.cf { border-color: #e2a3a3; background: #fff6f6; }
+#pros-app .pros-doppio-tit { font-weight: 700; font-size: 12.5px; margin-bottom: 4px; }
+#pros-app .pros-doppio-gr ul { margin: 0 0 6px; padding-left: 4px; list-style: none; }
+#pros-app .pros-doppio-gr li { margin: 4px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+#pros-app .pros-orig { font-size: 10.5px; font-weight: 700; border-radius: 4px; padding: 1px 5px; }
+#pros-app .pros-orig.puma { background: #dfe9f7; color: #1b4f8f; }
+#pros-app .pros-orig.man { background: #efe4f7; color: #6a2c91; }
+#pros-app .pros-doppio { cursor: help; }
+#pros-app .pros-man-avviso { margin: 6px 0; padding: 7px 10px; border-radius: 6px; background: #fff4e5; border: 1px solid #f0c48a; color: #6b3b00; font-size: 12.5px; line-height: 1.5; }
+#pros-app .pros-man-avviso.blocco { background: #fdecea; border-color: #e2a3a3; color: #8a1c13; }
+#pros-app .pros-cf-nota { margin: 2px 0 4px; }

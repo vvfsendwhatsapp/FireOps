@@ -195,6 +195,30 @@ function dataAdesso() { return oraRoma() < 8 ? new Date(Date.now() - 864e5).toLo
 function salvaFiltri() { scrivi(LS_FILTRI, {comando: f.comando, corso: f.corso, qual: f.qual, stato: f.stato, scheda: f.scheda, ordine: f.ordine, vista: f.vista, gSett: f.gSett}); }
 // chiave della persona: cognome|nome|comando (niente cellulare: la chiave finisce sul foglio)
 function chiave(p) { return norm(p.cognome).slice(0, 60) + '|' + norm(p.nome).slice(0, 60) + '|' + normComando(p.comando).slice(0, 60); }
+/* ---- codice fiscale: si controlla e se ne tiene solo l'impronta (hash), mai il codice ---- */
+function cfPulito(cf) { return String(cf || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function cfValido(cf) {
+  cf = cfPulito(cf);
+  if (!/^[A-Z]{6}[0-9LMNPQRSTUV]{2}[ABCDEHLMPRST][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z]$/.test(cf)) return false;
+  const DISP = [1, 0, 5, 7, 9, 13, 15, 17, 19, 21, 2, 4, 18, 20, 11, 3, 6, 8, 12, 14, 16, 10, 22, 25, 24, 23];
+  let t = 0;
+  for (let i = 0; i < 15; i++) {
+    const c = cf[i], v = /\d/.test(c) ? +c : c.charCodeAt(0) - 65;
+    t += i % 2 === 0 ? DISP[v] : v;
+  }
+  return String.fromCharCode(65 + t % 26) === cf[15];
+}
+function hashCf(cf) {
+  cf = cfPulito(cf);
+  if (!cf) return '';
+  let h1 = 0xdeadbeef ^ 31, h2 = 0x41c6ce57 ^ 31;
+  for (const ch of 'fireops|' + cf) { const c = ch.charCodeAt(0); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+}
+// nome per il confronto dei doppioni: parole normalizzate in ordine alfabetico ("Mario Rossi" = "Rossi Mario")
+function nomeConfronto(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z]+/).filter(Boolean).sort().join(' '); }
 function titolo(s) { return String(s || '').trim().toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()); }
 
 // CSV con virgolette (formato gviz)
@@ -269,7 +293,10 @@ async function carica() {
       const p = {cognome: titolo(nominativo), nome: '', cell: celPer.get(id) || String(c[4] || '').replace(/[^\d+]/g, ''),
         qual: (c[3] || '').trim().toUpperCase(), qualPuma: (c[3] || '').trim().toUpperCase(), comando: (c[2] || '').trim().replace(/\s+/g, ' '), corsi: dividiCorsi(c[5])};
       p.corsiPuma = p.corsi;
+      p.cfh = hashCf(cf);
       p.k = chiave(p);
+      // stesso nome e stesso Comando ma codice fiscale diverso: omonimo (o CF sbagliato su PUMA) -> chiave a parte, si segnala nei doppioni
+      if (mappa.has(p.k) && p.cfh && mappa.get(p.k).cfh !== p.cfh) { const [a, , c3] = p.k.split('|'); p.k = a + '|o' + p.cfh.slice(0, 8) + '|' + c3; }
       if (!mappa.has(p.k)) mappa.set(p.k, p);
     });
     righePuma = Array.from(mappa.values());
@@ -294,7 +321,7 @@ async function carica() {
 function corsiDaTesto(v) { return (Array.isArray(v) ? v : String(v || '').split('|').map(x => x.trim()).filter(Boolean)).map(corsoSapr).filter(c => !corsoEscluso(c)); }
 function ricomponi() {
   const man = Object.entries(turni).filter(([, v]) => v && v.m === '1').map(([k, v]) => ({
-    k, manuale: true, cognome: v.n || '', nome: '', cell: v.c || '', qual: String(v.q || '').toUpperCase(), comando: v.com || '', corsi: corsiDaTesto(v.corsi)
+    k, manuale: true, cognome: v.n || '', nome: '', cell: v.c || '', qual: String(v.q || '').toUpperCase(), comando: v.com || '', corsi: corsiDaTesto(v.corsi), cfh: v.cfh || ''
   }));
   const pumaK = new Set(righePuma.map(p => p.k));
   // corsi aggiunti a mano dalla Gestione personale: si sommano a quelli di PUMA
@@ -308,8 +335,61 @@ function ricomponi() {
   // persone rimosse a mano dal prospetto: fuori da tutte le schede, si possono ripristinare dalla Gestione
   rimossi = tutte.filter(p => (turni[p.k] || {}).x === '1');
   righe = tutte.filter(p => (turni[p.k] || {}).x !== '1');
-  righe.forEach(p => { nomi[p.k] = {comando: p.comando, cognome: p.cognome, nome: p.nome}; });
+  righe.forEach(p => { nomi[p.k] = {comando: p.comando, cognome: p.cognome, nome: p.nome}; p.od = (turni[p.k] || {}).od === '1'; });
 }
+/* ---- doppioni: stesso codice fiscale (certo) o stesso nome (da verificare) ----
+   Gruppi per CF: sempre. Gruppi per nome: se c'e' almeno uno aggiunto a mano, oppure sono di PUMA nello stesso Comando;
+   spariscono quando tutti sono segnati "persone diverse" (od). */
+function duplicati(elenco) {
+  const l = elenco || righe, gruppi = [], giaCf = new Set();
+  const perCf = new Map();
+  l.forEach(p => { if (p.cfh) { if (!perCf.has(p.cfh)) perCf.set(p.cfh, []); perCf.get(p.cfh).push(p); } });
+  perCf.forEach(g => { if (g.length > 1) { gruppi.push({tipo: 'cf', persone: g}); g.forEach(p => giaCf.add(p.k)); } });
+  const perNome = new Map();
+  l.forEach(p => { const n = nomeConfronto(p.cognome + ' ' + p.nome); if (!n) return; if (!perNome.has(n)) perNome.set(n, []); perNome.get(n).push(p); });
+  perNome.forEach(g => {
+    if (g.length < 2 || g.every(p => giaCf.has(p.k))) return;
+    if (g.every(p => p.od)) return;
+    const conMano = g.some(p => p.manuale), stessoCmd = new Set(g.map(p => normComando(p.comando))).size < g.length;
+    if (conMano || stessoCmd) gruppi.push({tipo: 'nome', persone: g});
+  });
+  return gruppi;
+}
+// tutti i doppioni del personale che si sta guardando (Comando o Direzione scelti)
+function duplicatiQui() {
+  const qui = p => !f.comando || (eDirezione(f.comando) ? comandiDellaDirezione(f.comando.slice(PRE_DIR.length)).has(normComando(p.comando)) : normComando(p.comando) === normComando(f.comando));
+  return duplicati().filter(g => g.persone.some(p => qui(p)));
+}
+// chi aggiunto a mano confluisce in una persona di PUMA: turno, salto, ruoli e corsi in piu' passano a PUMA, poi si elimina
+function unisciAPuma(kMan, kPuma) {
+  const m = turni[kMan] || {}, pu = righe.find(x => x.k === kPuma);
+  if (!pu || !puoModificare(kMan) || !puoModificare(kPuma)) return false;
+  const dest = Object.assign({t: '', s: ''}, turni[kPuma]);
+  if (!dest.t && m.t) { dest.t = m.t; dest.s = m.s || ''; }
+  if (m.r && Object.keys(m.r).length) { dest.r = Object.assign({}, m.r, dest.r || {}); }
+  const extra = corsiDaTesto(m.corsi).filter(c => !(pu.corsiPuma || []).includes(c));
+  if (extra.length) dest.cx = Array.from(new Set(corsiDaTesto(dest.cx).concat(extra)));
+  dest.ts = Date.now();
+  turni[kPuma] = dest; metti(kPuma);
+  turni[kMan] = Object.assign({}, m, {m: '0', t: '', s: '', ts: Date.now()}); metti(kMan);
+  scrivi(LS_TURNI, turni); ricomponi(); programmaInvio();
+  return true;
+}
+// "sono persone diverse": nessuno del gruppo viene piu' segnalato (finche' non arriva un altro con lo stesso nome)
+function segnaDiversi(chiavi) {
+  chiavi.filter(puoModificare).forEach(k => { turni[k] = Object.assign({t: '', s: ''}, turni[k], {od: '1', ts: Date.now()}); metti(k); });
+  scrivi(LS_TURNI, turni); ricomponi(); programmaInvio();
+}
+// controllo mentre si inserisce a mano: chi c'e' gia' con lo stesso CF o lo stesso nome
+function controlloInserimento(nome, cf, kEscludi) {
+  const h = cf ? hashCf(cf) : '', n = nomeConfronto(nome);
+  const tutti = righe.concat(rimossi).filter(p => p.k !== kEscludi);
+  return {
+    cf: h ? tutti.filter(p => p.cfh === h) : [],
+    nome: n ? tutti.filter(p => nomeConfronto(p.cognome + ' ' + p.nome) === n) : []
+  };
+}
+const descriviPersona = p => `${p.qual ? p.qual + ' ' : ''}${p.cognome}${p.nome ? ' ' + p.nome : ''} · ${p.comando || '—'} · ${p.manuale ? 'aggiunto a mano' : 'PUMA'}${rimossi.includes(p) ? ' (tolto dal prospetto)' : ''}`;
 function chiaveManuale(nominativo, comando) {
   return norm(nominativo).slice(0, 50) + '|m' + Date.now().toString(36) + '|' + normComando(comando).slice(0, 60);
 }
@@ -319,6 +399,9 @@ function salvaManuale(k, d) {
   turni[k] = {t: d.t || '', s: SENZA_SALTO(d.t) ? '' : (d.s || ''), ts: Date.now(), m: '1',
     n: d.n, com: d.com, q: d.q, c: d.c, corsi: d.corsi};
   if (prima.r) turni[k].r = prima.r;
+  const cfh = d.cfh || prima.cfh; if (cfh) turni[k].cfh = cfh;
+  if (d.od || prima.od === '1') turni[k].od = '1';
+  if (prima.x === '1') turni[k].x = '1';
   if (prima.m === '1' && prima.t === turni[k].t && prima.s === turni[k].s) { /* solo anagrafica */ }
   scrivi(LS_TURNI, turni); metti(k); ricomponi(); programmaInvio();
   return true;
@@ -356,6 +439,8 @@ async function scaricaTurni() {
         if (v.cx) turni[k].cx = corsiDaTesto(v.cx);
         if (v.qx) turni[k].qx = String(v.qx).toUpperCase();
         if (v.x === '1') turni[k].x = '1';
+        if (v.cfh) turni[k].cfh = String(v.cfh);
+        if (v.od === '1') turni[k].od = '1';
         if (v.ct) turni[k].ct = String(v.ct).split('|').map(x => corsoSapr(x.trim())).filter(Boolean);
         if (v.m === '1' || v.m === '0') Object.assign(turni[k], {m: v.m, n: v.n || '', com: v.com || '', q: v.q || '', c: v.c || '', corsi: corsiDaTesto(v.corsi)});
         cambi++;
@@ -502,7 +587,7 @@ async function invia() {
     const chiavi = tutte.slice(0, 500);
     const voci = chiavi.map(k => {
       const v = turni[k] || {t: '', s: '', ts: Date.now()}, n = nomi[k] || {};
-      const voce = {k, comando: n.comando || v.com || '', cognome: n.cognome || v.n || '', nome: n.nome || '', t: v.t || '', s: v.s || '', ts: v.ts || Date.now(), r: v.r || {}, cx: corsiDaTesto(v.cx), qx: v.qx || '', x: v.x === '1' ? '1' : '', ct: Array.isArray(v.ct) ? v.ct : []};
+      const voce = {k, comando: n.comando || v.com || '', cognome: n.cognome || v.n || '', nome: n.nome || '', t: v.t || '', s: v.s || '', ts: v.ts || Date.now(), r: v.r || {}, cx: corsiDaTesto(v.cx), qx: v.qx || '', x: v.x === '1' ? '1' : '', ct: Array.isArray(v.ct) ? v.ct : [], cfh: v.cfh || '', od: v.od === '1' ? '1' : ''};
       if (v.m === '1' || v.m === '0') Object.assign(voce, {m: v.m, comando: v.com || '', cognome: v.n || '', q: v.q || '', c: v.c || '', corsi: Array.from(new Set(corsiDaTesto(v.corsi).concat(corsiDaTesto(v.cx))))});
       return voce;
     });
@@ -838,6 +923,8 @@ function htmlGestione(corsiDisp, qualDisp, base, stati) {
   const cmdN = normComando(f.comando);
   const rimossiQui = rimossi.filter(p => !f.comando || (eDirezione(f.comando) ? comandiDellaDirezione(f.comando.slice(PRE_DIR.length)).has(normComando(p.comando)) : normComando(p.comando) === cmdN));
   const tuttiCorsi = Array.from(new Set(righe.flatMap(p => p.corsi))).sort((a, b) => a.localeCompare(b, 'it'));
+  const doppi = duplicatiQui(), inDoppio = new Map();
+  doppi.forEach(g => g.persone.forEach(p => inDoppio.set(p.k, g.tipo === 'cf' || inDoppio.get(p.k) === true ? true : 'nome')));
   return `
   <div class="pros-avviso">Personale e corsi arrivano da PUMA; <b>turno e salto turno</b> non sono su PUMA: si impostano qui e si salvano sul foglio Google (DB_Turni_Personale), così li ritrovano tutti i PC.</div>
   ${lucchetto}
@@ -861,6 +948,7 @@ function htmlGestione(corsiDisp, qualDisp, base, stati) {
     <button type="button" class="pros-btn pri" id="pros-man-nuovo"${dis}>➕ Aggiungi nominativo</button>
     ${rimossiQui.length ? `<button type="button" class="pros-btn${f.vediRimossi ? ' on' : ''}" id="pros-rimossi">♻️ Rimossi (${rimossiQui.length})</button>` : ''}
   </div>
+  ${htmlDoppioni(doppi, aperto)}
   ${f.vediRimossi && rimossiQui.length ? `<div class="pros-box pros-rimossi"><b>Persone tolte dal prospetto</b> <span class="pros-nota">— non compaiono in Prospetto, Richiamo e finestra SP</span>
     <ul>${rimossiQui.map(p => `<li><span class="q">${esc(p.qual)}</span> <b>${esc(p.cognome)}</b> ${esc(p.nome)}${p.manuale ? ' <span class="pros-man">✍️</span>' : ''}${aperto ? ` <button type="button" class="pros-mini" data-ripristina="${esc(p.k)}">↩ Ripristina</button>` : ''}</li>`).join('')}</ul></div>` : ''}
   ${aperto && modMan ? htmlFormManuale(tuttiCorsi) : ''}
@@ -870,7 +958,7 @@ function htmlGestione(corsiDisp, qualDisp, base, stati) {
     <tbody>${elenco.map(p => {
       const t = turni[p.k] || {};
       return `<tr data-k="${esc(p.k)}" class="${t.t === 'NO' ? 'st-no' : t.t ? '' : 'st-nd'}${modRuoli === p.k ? ' aperta' : ''}">
-        <td data-l="Personale"><b>${esc(p.cognome)}</b> ${esc(p.nome)}${p.manuale ? ` <span class="pros-man">✍️ aggiunto a mano</span>${aperto ? ` <button type="button" class="pros-mini" data-man-mod="${esc(p.k)}" title="Modifica">✏️</button> <button type="button" class="pros-mini danger" data-man-del="${esc(p.k)}" title="Elimina">🗑️</button>` : ''}` : ''}${f.comando && !eDirezione(f.comando) ? '' : `<div class="pros-com">${esc(p.comando)}</div>`}</td>
+        <td data-l="Personale">${inDoppio.has(p.k) ? `<span class="pros-doppio${inDoppio.get(p.k) === true ? ' certo' : ''}" title="${inDoppio.get(p.k) === true ? 'Stesso codice fiscale di un altro nominativo' : 'Stesso nome di un altro nominativo'}: vedi «Possibili doppioni»">⚠️</span> ` : ''}<b>${esc(p.cognome)}</b> ${esc(p.nome)}${p.manuale ? ` <span class="pros-man">✍️ aggiunto a mano</span>${aperto ? ` <button type="button" class="pros-mini" data-man-mod="${esc(p.k)}" title="Modifica">✏️</button> <button type="button" class="pros-mini danger" data-man-del="${esc(p.k)}" title="Elimina">🗑️</button>` : ''}` : ''}${f.comando && !eDirezione(f.comando) ? '' : `<div class="pros-com">${esc(p.comando)}</div>`}</td>
         <td data-l="Qualifica">${aperto ? `<select data-qual="1" title="${p.qualPuma && p.qual !== p.qualPuma ? 'Su PUMA: ' + esc(p.qualPuma) : 'Qualifica'}">${Array.from(new Set(QUAL_MAN.concat(p.qual ? [p.qual] : []))).map(q => `<option${q === p.qual ? ' selected' : ''}>${esc(q)}</option>`).join('')}</select>${p.qualPuma && p.qual !== p.qualPuma ? `<div class="pros-com">PUMA: ${esc(p.qualPuma)}</div>` : ''}` : esc(p.qual)}</td>
         <td data-l="Corsi">${p.corsi.length || (p.ct || []).length ? `<button type="button" class="pros-abil${f.corso && p.corsi.includes(f.corso) ? ' on' : ''}" data-abil="${esc(p.k)}" title="Vedi i corsi">🎓 <b>${p.corsi.length}</b> ${p.corsi.length === 1 ? 'corso' : 'corsi'}</button>` : '<span class="pros-nota">—</span>'}</td>
         <td data-l="Telefono" class="pros-col-tel">${p.cell ? `<a class="pros-tel-num" href="tel:${esc(p.cell)}">${esc(p.cell)}</a>` : '<span class="pros-nota">—</span>'}</td>
@@ -974,7 +1062,7 @@ function cambiaCorsoGriglia(k, corso, si) {
   if (p.manuale) {
     const v = turni[k] || {}, l = corsiDaTesto(v.corsi);
     const nuovi = si ? Array.from(new Set(l.concat([corso]))) : l.filter(c => c !== corso);
-    salvaManuale(k, {n: v.n, q: v.q, c: v.c, com: v.com, t: v.t, s: v.s, corsi: nuovi});
+    salvaManuale(k, {n: v.n, q: v.q, c: v.c, com: v.com, t: v.t, s: v.s, corsi: nuovi});   // CF e altro restano
   } else {
     const v = turni[k] || {}, cx = corsiDaTesto(v.cx), ct = Array.isArray(v.ct) ? v.ct : [];
     const diPuma = (p.corsiPuma || []).includes(corso);
@@ -1028,6 +1116,39 @@ function htmlRigaRuoli(p) {
 }
 // modulo per aggiungere (o modificare) un nominativo che non e' su PUMA
 const QUAL_MAN = ['VF', 'VE', 'VESC', 'VC', 'CS', 'CSE', 'CR', 'IA', 'DS', 'D'];
+function htmlDoppioni(doppi, aperto) {
+  if (!doppi.length) return '';
+  const riga = (p, g) => {
+    const t = turni[p.k] || {}, pu = g.persone.filter(x => !x.manuale);
+    const puo = aperto && puoModificare(p.k);
+    const azioni = !puo ? '' : p.manuale
+      ? (pu.length ? pu.map(x => `<button type="button" class="pros-mini pri" data-unisci="${esc(p.k)}" data-in="${esc(x.k)}" title="Turno, salto, ruoli e corsi in più passano a quello di PUMA; questo si elimina">🔗 Unisci a PUMA${pu.length > 1 ? ' (' + esc(x.comando) + ')' : ''}</button>`).join(' ') : '')
+        + ` <button type="button" class="pros-mini danger" data-man-del="${esc(p.k)}">🗑️ Elimina</button>`
+      : `<button type="button" class="pros-mini danger" data-rimuovi="${esc(p.k)}">🗑️ Togli</button>`;
+    return `<li><span class="pros-orig ${p.manuale ? 'man' : 'puma'}">${p.manuale ? '✍️ a mano' : 'PUMA'}</span> <span class="q">${esc(p.qual)}</span> <b>${esc(p.cognome)}</b> ${esc(p.nome)}
+      <span class="pros-nota">${esc(p.comando)}${t.t ? ' · turno ' + esc(NOME_TURNO(t.t)) + (t.s ? ' salto ' + esc(t.s) : '') : ''}${p.corsi.length ? ' · ' + p.corsi.length + ' corsi' : ''}${p.cfh ? '' : ' · senza CF'}</span> ${azioni}</li>`;
+  };
+  return `<div class="pros-box pros-doppioni"><b>⚠️ Possibili doppioni (${doppi.length})</b> <span class="pros-nota">— ${aperto ? 'risolvi: unisci chi è aggiunto a mano alla persona di PUMA, elimina o togli il doppione, oppure conferma che sono persone diverse' : '🔒 sblocca il Comando per risolverli'}</span>
+    ${doppi.map(g => `<div class="pros-doppio-gr ${g.tipo}"><div class="pros-doppio-tit">${g.tipo === 'cf' ? '🔴 Stesso codice fiscale — è sicuramente la stessa persona' : '🟠 Stesso nome — verifica se è la stessa persona'}</div>
+      <ul>${g.persone.map(p => riga(p, g)).join('')}</ul>
+      ${aperto && g.tipo === 'nome' ? `<button type="button" class="pros-mini" data-diversi="${esc(g.persone.map(p => p.k).join('\n'))}">✓ Sono persone diverse</button>` : ''}</div>`).join('')}
+  </div>`;
+}
+// avviso immediato mentre si scrive nel modulo "Nuovo nominativo"
+function avvisoInserimento(form) {
+  const box = form.querySelector('#pros-man-avviso'); if (!box) return {cf: [], nome: []};
+  const nome = form.querySelector('[name=n]').value, cfIn = form.querySelector('[name=cf]'), cf = cfPulito(cfIn.value);
+  const r = controlloInserimento(nome, cf.length === 16 ? cf : '', modMan === 'nuovo' ? '' : modMan);
+  const righeAvv = [];
+  if (cf.length === 16 && !cfValido(cf)) righeAvv.push('⚠️ Codice fiscale non valido (controlla le lettere e i numeri).');
+  if (r.cf.length) righeAvv.push('⛔ <b>Codice fiscale già presente:</b> ' + r.cf.map(p => esc(descriviPersona(p))).join('; ') + '. Non si può inserire due volte.');
+  const soloNome = r.nome.filter(p => !r.cf.includes(p));
+  if (soloNome.length) righeAvv.push('⚠️ <b>Stesso nome già presente:</b> ' + soloNome.map(p => esc(descriviPersona(p))).join('; ') + '. Controlla che non sia la stessa persona.');
+  box.innerHTML = righeAvv.join('<br>'); box.hidden = !righeAvv.length;
+  box.classList.toggle('blocco', !!r.cf.length);
+  cfIn.setCustomValidity(cf && (cf.length !== 16 || !cfValido(cf)) ? 'Codice fiscale non valido' : '');
+  return r;
+}
 function htmlFormManuale(tuttiCorsi) {
   const v = modMan !== 'nuovo' && turni[modMan] ? turni[modMan] : {};
   const com = v.com || f.comando || comandoDefault() || '';
@@ -1037,12 +1158,15 @@ function htmlFormManuale(tuttiCorsi) {
     <h4>${modMan === 'nuovo' ? '➕ Nuovo nominativo' : '✏️ Modifica nominativo'} <small>(per chi non è su PUMA)</small></h4>
     <div class="pros-campi">
       <label>Cognome e nome <input type="text" name="n" required maxlength="80" value="${esc(v.n || '')}" placeholder="Rossi Mario"></label>
+      <label>Codice fiscale <input type="text" name="cf" maxlength="16" autocapitalize="characters" spellcheck="false"${modMan === 'nuovo' || !v.cfh ? ' required' : ''} placeholder="${v.cfh ? 'già registrato · lascia vuoto' : 'RSSMRA80A01H501U'}" style="text-transform:uppercase"></label>
       <label>Qualifica <select name="q">${QUAL_MAN.map(q => `<option${q === String(v.q || 'VF').toUpperCase() ? ' selected' : ''}>${q}</option>`).join('')}</select></label>
       <label>Cellulare <input type="tel" name="c" maxlength="20" value="${esc(v.c || '')}" placeholder="333 1234567"></label>
       <label>Comando <select name="com">${Array.from(new Set(comandi().concat(com ? [com] : []))).filter(c => pwdPer(normComando(c))).sort((a, b) => a.localeCompare(b, 'it')).map(c => `<option${c === com ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
       <label>Turno <select name="t"><option value="">—</option>${TURNI.map(x => `<option value="${x}"${x === v.t ? ' selected' : ''}>${x === 'NO' ? 'N.O. – Non operativo' : NOME_TURNO(x)}</option>`).join('')}</select></label>
       <label>Salto <select name="s"><option value="">—</option>${SALTI.map(x => `<option${x === String(v.s || '') ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
     </div>
+    <p class="pros-nota pros-cf-nota">🔐 Il codice fiscale non viene salvato: se ne tiene solo un'impronta cifrata per riconoscere i doppioni (anche con PUMA).</p>
+    <div id="pros-man-avviso" class="pros-man-avviso" role="alert" hidden></div>
     <div class="pros-lab">Corsi</div>
     <div class="pros-man-corsi">${tuttiCorsi.concat(extra).map(c => `<label class="pros-chk"><input type="checkbox" name="corso" value="${esc(c)}"${scelti.has(c) ? ' checked' : ''}> ${esc(c)}</label>`).join('')}</div>
     <label class="pros-man-altro">Altro corso non in elenco <input type="text" name="altro" maxlength="120" placeholder="es. TAS2 (Topografia Applicata al Soccorso)"></label>
@@ -1198,6 +1322,12 @@ function eventi() {
       if (p && confirm('Togliere ' + p.cognome + ' ' + p.nome + ' dal prospetto?\nNon comparirà più in Prospetto, Richiamo e finestra SP. Si può ripristinare da "♻️ Rimossi".')) { impostaEscluso(p.k, true); disegna(); }
       return;
     }
+    if (b.dataset.unisci) {
+      const m = turni[b.dataset.unisci] || {}, pu = righe.find(x => x.k === b.dataset.in);
+      if (pu && confirm('Unire «' + (m.n || '') + '» (aggiunto a mano) a «' + pu.cognome + '» di PUMA?\nTurno, salto, ruoli e corsi in più passano a quello di PUMA; quello a mano viene eliminato.')) { unisciAPuma(b.dataset.unisci, b.dataset.in); disegna(); }
+      return;
+    }
+    if (b.dataset.diversi) { segnaDiversi(b.dataset.diversi.split('\n')); disegna(); return; }
     if (b.dataset.ripristina) { impostaEscluso(b.dataset.ripristina, false); disegna(); return; }
     if (b.id === 'pros-rimossi') { f.vediRimossi = !f.vediRimossi; disegna(); return; }
     if (b.dataset.gc !== undefined) {
@@ -1332,8 +1462,20 @@ function eventi() {
       const corsi = fd.getAll('corso').map(String);
       String(fd.get('altro') || '').split(/[,;]/).map(x => x.trim()).filter(Boolean).forEach(x => { if (!corsi.includes(x)) corsi.push(x); });
       const com = String(fd.get('com') || '');
+      const cf = cfPulito(fd.get('cf'));
+      if (cf && !cfValido(cf)) { alert('Il codice fiscale ' + cf + ' non è valido.'); return; }
+      if (!cf && (modMan === 'nuovo' || !(turni[modMan] || {}).cfh)) { alert('Inserisci il codice fiscale: serve a evitare i doppioni.'); return; }
+      const ctl = controlloInserimento(n, cf, modMan === 'nuovo' ? '' : modMan);
+      if (ctl.cf.length) { alert('⛔ Codice fiscale già presente:\n\n' + ctl.cf.map(descriviPersona).join('\n') + '\n\nNon si può inserire due volte la stessa persona.' + (ctl.cf.some(p => !p.manuale) ? ' È già su PUMA: modifica quella.' : '')); return; }
+      const omonimi = ctl.nome;
+      let od = false;
+      if (omonimi.length) {
+        if (!confirm('⚠️ Esiste già lo stesso nome:\n\n' + omonimi.map(descriviPersona).join('\n') + '\n\nSalvare comunque? (OK solo se è una persona DIVERSA)')) return;
+        od = true;
+      }
       const k = modMan === 'nuovo' ? chiaveManuale(n, com) : modMan;
-      salvaManuale(k, {n: titolo(n), q: String(fd.get('q') || ''), c: String(fd.get('c') || '').replace(/[^\d+ ]/g, '').trim(), com, t: String(fd.get('t') || ''), s: String(fd.get('s') || ''), corsi});
+      salvaManuale(k, {n: titolo(n), q: String(fd.get('q') || ''), c: String(fd.get('c') || '').replace(/[^\d+ ]/g, '').trim(), com, t: String(fd.get('t') || ''), s: String(fd.get('s') || ''), corsi, cfh: cf ? hashCf(cf) : '', od});
+      if (od) segnaDiversi(omonimi.map(p => p.k));
       modMan = null; disegna();
       return;
     }
@@ -1342,6 +1484,7 @@ function eventi() {
     const x = root.querySelector('#pros-pwd'); sblocca(x ? x.value : '');
   });
   root.addEventListener('input', e => {
+    if (e.target.closest && e.target.closest('#pros-man-form') && /^(n|cf)$/.test(e.target.name || '')) { avvisoInserimento(e.target.closest('#pros-man-form')); return; }
     if (e.target.id === 'pros-cfg-filtro' && cfg) {
       cfg.filtro = e.target.value; const pos = e.target.selectionStart;
       disegna(); const x = root.querySelector('#pros-cfg-filtro'); if (x) { x.focus(); x.setSelectionRange(pos, pos); }
