@@ -34,6 +34,10 @@ header h1 b{color:#ff5a6e;font-weight:600}
 #sync{font-size:12px;padding:3px 8px;border-radius:99px;border:0;cursor:pointer;background:#ffffff1f;color:#fff;white-space:nowrap}
 #sync.pend{background:var(--warn);color:#1d2228}
 #sync.err{background:var(--accent)}
+#aggdb{font-size:12px;padding:3px 8px;border-radius:99px;border:0;cursor:pointer;background:#ffffff1f;color:#fff;white-space:nowrap}
+#aggdb.run{background:var(--warn);color:#1d2228}
+#aggdb.err{background:var(--accent)}
+@media (max-width:760px){ #aggdb .lbl{display:none} }
 
 .bar{background:var(--panel);border-bottom:1px solid var(--line);padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .bar input[type=search]{flex:1 1 180px;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
@@ -175,6 +179,7 @@ footer{font-size:11px;color:var(--muted);padding:4px 12px;background:var(--panel
   <h1>FireOps VVF - <b>Sedi</b></h1>
   <span id="count">…</span>
   <button id="sync" title="Stato salvataggio correzioni">…</button>
+  <button id="aggdb" title="Rigenera il DB delle sedi con le correzioni del foglio (GitHub Actions)">🔄 Aggiorna DB</button>
 </header>
 
 <div class="bar">
@@ -1383,6 +1388,55 @@ Promise.all([scarica().then(async r => {
   $('list').innerHTML = `<div class="empty">Impossibile caricare <code>${esc(DATA_URL)}</code><br>${esc(e.message)}<br><br>Se apri il file direttamente dal PC (file://) il browser blocca il caricamento: usa la pagina pubblicata su GitHub Pages.</div>`;
   vista('list');
 });
+})();
+
+// ---------------------------------------------------------------- aggiorna DB
+// Il DB letto dal convertitore (db/sedi/*.geojson) si rigenera con la GitHub
+// Action "Aggiorna DB sedi VVF" (OSM + correzioni del foglio). Una pagina
+// pubblica non puo' lanciarla da sola (servirebbe un token nel codice): il
+// tasto apre la pagina dell'Action, dove si preme "Run workflow". Accanto
+// mostra lo stato dell'ultimo aggiornamento, letto dall'API pubblica GitHub.
+(function () {
+  const REPO = 'vvfsendwhatsapp/FireOps', WF = 'sedi-vvf.yml';
+  const b = document.getElementById('aggdb');
+  // fuori dal blocco principale della pagina: avviso in proprio, sullo stesso riquadro #msg
+  const avviso = (t, ms) => { const m = document.getElementById('msg'); if (!m) return; m.textContent = t; m.style.display = 'block'; clearTimeout(avviso.h); avviso.h = setTimeout(() => m.style.display = 'none', ms); };
+  if (!b) return;
+  let giro = null;
+  const ora = d => new Date(d).toLocaleString('it-IT', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
+  async function stato() {
+    try {
+      const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${WF}/runs?per_page=1`, {cache: 'no-cache'});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const run = ((await r.json()).workflow_runs || [])[0];
+      b.classList.remove('run', 'err');
+      if (!run) { b.textContent = '🔄 Aggiorna DB'; return; }
+      if (run.status !== 'completed') {
+        b.classList.add('run');
+        b.innerHTML = '⏳<span class="lbl"> DB in aggiornamento…</span>';
+        b.title = `Avviato ${ora(run.run_started_at || run.created_at)}: ci mette circa 20 minuti. Clic per seguirlo su GitHub.`;
+        if (!giro) giro = setInterval(stato, 60000);
+        return;
+      }
+      if (giro) { clearInterval(giro); giro = null; avviso('DB sedi aggiornato: ricarica la pagina per vederlo', 6000); }
+      if (run.conclusion === 'success') {
+        b.innerHTML = `🔄<span class="lbl"> Aggiorna DB ·</span> ${ora(run.updated_at).replace(',', '')}`;
+        b.title = `Ultimo aggiornamento del DB: ${ora(run.updated_at)}. Clic per rigenerarlo con le correzioni del foglio (circa 20 minuti).`;
+      } else {
+        b.classList.add('err');
+        b.textContent = '⚠ Aggiorna DB';
+        b.title = `Ultimo aggiornamento non riuscito (${run.conclusion}, ${ora(run.updated_at)}). Clic per rilanciarlo.`;
+      }
+    } catch (e) {
+      b.textContent = '🔄 Aggiorna DB';   // API non raggiungibile: il tasto funziona lo stesso
+    }
+  }
+  b.addEventListener('click', () => {
+    window.open(`https://github.com/${REPO}/actions/workflows/${WF}`, '_blank', 'noopener');
+    avviso('Su GitHub premi "Run workflow" e poi il tasto verde: in circa 20 minuti il DB è aggiornato', 8000);
+    if (!giro) giro = setInterval(stato, 60000);   // da qui si vede quando parte e quando finisce
+  });
+  stato();
 })();
 </script>
 </body>
