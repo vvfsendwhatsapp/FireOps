@@ -1641,6 +1641,8 @@ function iconaFrecciaDirezione(colore, azimutGradi) {
         if (!contenitore || typeof L === "undefined") return;
 
         coordMappaLeaflet = L.map("coord-mappa").setView([41.9, 12.5], 6);
+        // In basso a sinistra, in fila: sfondi · zoom · righello (vedi style-bis.css)
+        coordMappaLeaflet.zoomControl.setPosition("bottomleft");
         /* Selettore sfondi condiviso di FireOps (sfondo + uno in trasparenza
            sopra); il vecchio selettore a destra resta solo come ripiego */
         if (window.FireOpsSfondi) {
@@ -3876,7 +3878,7 @@ function disegnaGraficoAltimetria(geojson) {
     function creaRighello() {
         if (!coordMappaLeaflet || controlloRighello) return;
         const Controllo = L.Control.extend({
-            options: { position: "topleft" },
+            options: { position: "bottomleft" },
             onAdd() {
                 const box = L.DomUtil.create("div", "leaflet-bar righello-ctrl");
                 box.innerHTML = `

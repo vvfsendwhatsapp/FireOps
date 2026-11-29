@@ -247,3 +247,52 @@
     font-weight: bold;
     cursor: pointer;
 }
+
+/* ---- Convertitore: in basso a sinistra, in fila, sfondi · + − · righello.
+   Il pannello degli sfondi si apre SOPRA la fila, senza coprire zoom e righello. ---- */
+#coord-mappa .leaflet-bottom.leaflet-left {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-end;
+}
+#coord-mappa .leaflet-bottom.leaflet-left .fos { order: 1; position: relative; }
+#coord-mappa .leaflet-bottom.leaflet-left .leaflet-control-zoom { order: 2; }
+#coord-mappa .leaflet-bottom.leaflet-left .righello-ctrl { order: 3; }
+#coord-mappa .leaflet-bottom.leaflet-left > .leaflet-control {
+    margin-right: 0;
+}
+/* zoom orizzontale, alto quanto gli altri pulsanti */
+#coord-mappa .leaflet-control-zoom {
+    display: flex;
+    border: 0;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .45);
+}
+#coord-mappa .leaflet-control-zoom a {
+    width: 36px;
+    height: 36px;
+    line-height: 36px;
+    font-size: 20px;
+    border: 0;
+    border-radius: 0;
+    background: #1b1f24;
+    color: #fff;
+}
+#coord-mappa .leaflet-control-zoom a:hover { background: #262b31; }
+#coord-mappa .leaflet-control-zoom a + a { border-left: 1px solid #3a414a; }
+#coord-mappa .leaflet-control-zoom a.leaflet-disabled { color: #666; background: #1b1f24; }
+/* pannello sfondi: il pulsante resta, il pannello sale sopra la fila */
+#coord-mappa .fos.aperto .fos-btn { display: block; }
+#coord-mappa .fos.aperto .fos-pan {
+    position: absolute;
+    left: 0;
+    bottom: 44px;
+    background: #1b1f24;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .45);
+}
+#coord-mappa .leaflet-bar.righello-ctrl,
+#coord-mappa .leaflet-bar.leaflet-control-zoom {
+    border: 0 !important;
+}
