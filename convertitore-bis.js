@@ -1655,6 +1655,7 @@ function iconaFrecciaDirezione(colore, azimutGradi) {
         }
 
         coordMappaLeaflet.on("click", (e) => {
+            if (clicMisura(e)) return;   // righello attivo: il clic è suo
             if (puntoInAttesa === "partenza" && coordinateTargetCorrenti) {
                 popupPuntoPartenza = null;
                 puntoInAttesa = null;
@@ -1679,6 +1680,7 @@ function iconaFrecciaDirezione(colore, azimutGradi) {
         // più in basso nel file)
         setTimeout(() => {
             try { if (!layerTutteSedi) commutaTutteLeSedi(); } catch (err) { console.warn("Sedi VVF di default:", err); }
+            try { creaRighello(); } catch (err) { console.warn("Righello:", err); }
         }, 0);
     }
 
@@ -3725,6 +3727,162 @@ function disegnaGraficoAltimetria(geojson) {
     }
 
     if (btnSediVvf) btnSediVvf.addEventListener("click", commutaTutteLeSedi);
+
+    // ==========================================================
+    // RIGHELLO (solo BIS): misura sulla carta di coordinate, distanza e
+    // area. Controllo 📐 sotto lo zoom; mentre si misura i clic sulla carta
+    // servono solo al righello (non posano target né squadra). Ogni valore
+    // nel popup si copia con un clic (data-copia, listener comune della carta).
+    // ==========================================================
+    let misuraAttiva = null;          // null | "punto" | "distanza" | "area"
+    let misuraPunti = [];
+    let misuraLivello = null;
+    let controlloRighello = null;
+
+    function areaGeodeticaM2(punti) {
+        // poligono sulla sfera (formula di Chamberlain-Duquette), esatta per le misure di campo
+        if (punti.length < 3) return 0;
+        const R = 6378137, rad = Math.PI / 180;
+        let s = 0;
+        for (let i = 0; i < punti.length; i++) {
+            const a = punti[i], b = punti[(i + 1) % punti.length];
+            s += (b.lng - a.lng) * rad * (2 + Math.sin(a.lat * rad) + Math.sin(b.lat * rad));
+        }
+        return Math.abs(s * R * R / 2);
+    }
+    function lunghezzaKm(punti, chiusa) {
+        let km = 0;
+        for (let i = 1; i < punti.length; i++) km += distanzaKmHaversine(punti[i - 1].lat, punti[i - 1].lng, punti[i].lat, punti[i].lng);
+        if (chiusa && punti.length > 2) km += distanzaKmHaversine(punti[punti.length - 1].lat, punti[punti.length - 1].lng, punti[0].lat, punti[0].lng);
+        return km;
+    }
+    const numIt = (n, dec) => n.toLocaleString("it-IT", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    const voceCopia = (etichetta, testo) =>
+        `<div class="righello-voce"><span class="righello-et">${etichetta}</span> <span class="cliccabile-copia" data-copia="${testoSicuro(testo).replace(/"/g, "&quot;")}" title="Clicca per copiare">${testoSicuro(testo)}</span></div>`;
+
+    function contenutoMisura() {
+        const p = misuraPunti;
+        if (misuraAttiva === "punto" && p.length) {
+            const { lat, lng } = p[p.length - 1];
+            return `<strong>📍 Coordinate</strong>`
+                + voceCopia("DD", formattaDD(lat, lng))
+                + voceCopia("DMM", formattaDMM(lat, lng))
+                + voceCopia("DMS", formattaDMS(lat, lng))
+                + voceCopia("UTM", formattaUTMTesto(lat, lng))
+                + voceCopia("SO115", `${formattaSO115Lon(lng)} ${formattaSO115Lat(lat)}`);
+        }
+        if (misuraAttiva === "distanza" && p.length >= 2) {
+            const km = lunghezzaKm(p, false);
+            const ultimo = distanzaKmHaversine(p[p.length - 2].lat, p[p.length - 2].lng, p[p.length - 1].lat, p[p.length - 1].lng);
+            const az = calcolaAzimut(p[p.length - 2].lat, p[p.length - 2].lng, p[p.length - 1].lat, p[p.length - 1].lng);
+            return `<strong>📏 Distanza</strong> <small>(${p.length} punti)</small>`
+                + voceCopia("Totale", km < 1 ? `${numIt(km * 1000, 0)} m` : `${numIt(km, 3)} km`)
+                + voceCopia("Miglia naut.", `${numIt(km * 1000 / 1852, 3)} NM`)
+                + voceCopia("Ultimo tratto", `${numIt(ultimo * 1000, 0)} m — Az ${String(Math.round(az) % 360).padStart(3, "0")}°`);
+        }
+        if (misuraAttiva === "area" && p.length >= 3) {
+            const m2 = areaGeodeticaM2(p);
+            return `<strong>⬠ Area</strong> <small>(${p.length} vertici)</small>`
+                + voceCopia("m²", `${numIt(m2, 0)} m²`)
+                + voceCopia("Ettari", `${numIt(m2 / 10000, 4)} ha`)
+                + voceCopia("km²", `${numIt(m2 / 1e6, 4)} km²`)
+                + voceCopia("Perimetro", `${numIt(lunghezzaKm(p, true) * 1000, 0)} m`);
+        }
+        const guida = { punto: "Clicca un punto sulla carta", distanza: "Clicca i punti del tracciato (almeno 2)", area: "Clicca i vertici dell'area (almeno 3)" };
+        return `<em>${guida[misuraAttiva] || ""}</em>`;
+    }
+
+    function disegnaMisura() {
+        if (!coordMappaLeaflet) return;
+        if (misuraLivello) misuraLivello.clearLayers();
+        else misuraLivello = L.layerGroup().addTo(coordMappaLeaflet);
+        const p = misuraPunti;
+        const stile = { color: "#ffd700", weight: 3, opacity: 0.95, dashArray: "6 5", interactive: false };
+        if (misuraAttiva === "distanza" && p.length >= 2) L.polyline(p, stile).addTo(misuraLivello);
+        if (misuraAttiva === "area" && p.length >= 2) L.polygon(p, { ...stile, fillColor: "#ffd700", fillOpacity: 0.15 }).addTo(misuraLivello);
+        p.forEach(ll => L.circleMarker(ll, { radius: 4, color: "#121212", weight: 1, fillColor: "#ffd700", fillOpacity: 1, interactive: false }).addTo(misuraLivello));
+        if (p.length) {
+            L.popup({ closeButton: false, autoClose: false, closeOnClick: false, autoPan: false, className: "righello-popup", offset: [0, -6] })
+                .setLatLng(p[p.length - 1]).setContent(contenutoMisura()).addTo(misuraLivello);
+        }
+    }
+
+    function aggiornaControlloRighello() {
+        if (!controlloRighello) return;
+        const box = controlloRighello.getContainer();
+        box.querySelectorAll("[data-misura]").forEach(b => b.classList.toggle("attivo", b.dataset.misura === misuraAttiva));
+        box.classList.toggle("in-misura", !!misuraAttiva);
+        const c = document.getElementById("coord-mappa");
+        if (c) c.classList.toggle("coord-cur-misura", !!misuraAttiva);
+        if (coordMappaLeaflet) {
+            if (misuraAttiva) coordMappaLeaflet.doubleClickZoom.disable();
+            else coordMappaLeaflet.doubleClickZoom.enable();
+        }
+    }
+
+    function avviaMisura(tipo) {
+        // stesso tipo premuto di nuovo = si esce
+        if (misuraAttiva === tipo) { chiudiMisura(); return; }
+        misuraAttiva = tipo;
+        misuraPunti = [];
+        puntoInAttesa = null; aggiornaCursoreMappa();   // il righello ha la precedenza sui mirini
+        if (coordMappaLeaflet) coordMappaLeaflet.closePopup();
+        disegnaMisura();
+        aggiornaControlloRighello();
+    }
+
+    function chiudiMisura() {
+        misuraAttiva = null;
+        misuraPunti = [];
+        if (misuraLivello) misuraLivello.clearLayers();
+        aggiornaControlloRighello();
+        // in "Scelta su mappa" senza target torna pronto il mirino rosso
+        if (selectFormato && selectFormato.value === "mappa" && !coordinateTargetCorrenti) armaPosa("target");
+    }
+
+    function clicMisura(e) {
+        if (!misuraAttiva) return false;
+        if (misuraAttiva === "punto") misuraPunti = [e.latlng];
+        else misuraPunti.push(e.latlng);
+        disegnaMisura();
+        return true;
+    }
+
+    function creaRighello() {
+        if (!coordMappaLeaflet || controlloRighello) return;
+        const Controllo = L.Control.extend({
+            options: { position: "topleft" },
+            onAdd() {
+                const box = L.DomUtil.create("div", "leaflet-bar righello-ctrl");
+                box.innerHTML = `
+                    <a href="#" class="righello-apri" title="Righello: coordinate, distanza, area">📐</a>
+                    <div class="righello-menu">
+                        <a href="#" data-misura="punto" title="Coordinate di un punto">📍</a>
+                        <a href="#" data-misura="distanza" title="Distanza">📏</a>
+                        <a href="#" data-misura="area" title="Area">⬠</a>
+                        <a href="#" data-azione="indietro" title="Togli l'ultimo punto">↶</a>
+                        <a href="#" data-azione="chiudi" title="Chiudi righello">✕</a>
+                    </div>`;
+                L.DomEvent.disableClickPropagation(box);
+                L.DomEvent.disableScrollPropagation(box);
+                box.addEventListener("click", ev => {
+                    const a = ev.target.closest("a");
+                    if (!a) return;
+                    ev.preventDefault();
+                    if (a.classList.contains("righello-apri")) {
+                        box.classList.toggle("aperto");
+                        if (!box.classList.contains("aperto")) chiudiMisura();
+                        return;
+                    }
+                    if (a.dataset.misura) { avviaMisura(a.dataset.misura); return; }
+                    if (a.dataset.azione === "indietro") { misuraPunti.pop(); disegnaMisura(); return; }
+                    if (a.dataset.azione === "chiudi") { box.classList.remove("aperto"); chiudiMisura(); }
+                });
+                return box;
+            },
+        });
+        controlloRighello = new Controllo().addTo(coordMappaLeaflet);
+    }
 
     // "Scelta su mappa": si sceglie il punto guardando le sedi, quindi il
     // livello Sedi VVF si accende (se era stato spento)

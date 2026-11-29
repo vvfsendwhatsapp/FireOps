@@ -168,3 +168,61 @@
 .pannello-fullscreen .coord-tab-bar .btn-fullscreen-pagina {
     margin-bottom: 10px;   /* staccato dalla prima riga di pulsanti della mappa */
 }
+
+/* ---- Convertitore: righello (coordinate, distanza, area) ---- */
+.righello-ctrl {
+    display: flex;
+    background: #fff;
+}
+.righello-ctrl a {
+    width: 30px;
+    height: 30px;
+    line-height: 30px;
+    text-align: center;
+    font-size: 16px;
+    text-decoration: none;
+    color: #121212;
+}
+.righello-ctrl .righello-menu {
+    display: none;
+    border-left: 1px solid #ccc;
+}
+.righello-ctrl.aperto .righello-menu {
+    display: flex;
+}
+.righello-ctrl .righello-menu a {
+    border-bottom: 0;
+    border-right: 1px solid #ddd;
+}
+.righello-ctrl a.attivo,
+.righello-ctrl.aperto .righello-apri {
+    background: #ffd700;
+}
+/* mentre si misura i clic passano alla carta, anche sopra marker e sedi */
+#coord-mappa.coord-cur-misura,
+#coord-mappa.coord-cur-misura .leaflet-grab {
+    cursor: crosshair;
+}
+#coord-mappa.coord-cur-misura .leaflet-marker-pane,
+#coord-mappa.coord-cur-misura .leaflet-overlay-pane {
+    pointer-events: none;
+}
+#coord-mappa.coord-cur-misura .leaflet-marker-pane * ,
+#coord-mappa.coord-cur-misura .leaflet-overlay-pane * {
+    pointer-events: none !important;
+}
+.righello-popup .leaflet-popup-content {
+    margin: 8px 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    min-width: 250px;
+}
+.righello-popup .righello-et {
+    display: inline-block;
+    min-width: 78px;
+    color: #666;
+}
+.righello-popup .cliccabile-copia {
+    cursor: pointer;
+    font-weight: bold;
+}
