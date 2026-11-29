@@ -31,7 +31,8 @@
  * ATTENZIONE: come i turni, questi dati si leggono senza password da chi conosce l'indirizzo della Web App.
  */
 const TP_FOGLIO_ = "DB_Turni_Personale";
-const TP_INT_ = ["Chiave", "Comando", "Cognome", "Nome", "Turno", "Salto", "Aggiornato", "Manuale", "Qualifica", "Cellulare", "Corsi", "Ruoli"];
+const TP_INT_ = ["Chiave", "Comando", "Cognome", "Nome", "Turno", "Salto", "Aggiornato", "Manuale", "Qualifica", "Cellulare", "Corsi", "Ruoli", "Escluso", "CorsiTolti"];
+// Escluso = "1": persona tolta dal prospetto (anche se e' su PUMA). CorsiTolti: corsi di PUMA tolti a mano ("a | b").
 // ruoli per settore (colonna Ruoli, JSON {"SAF": ["MAG", "ROP"], "NBCR": ["NO"]})
 const TP_SETTORI_ = ["SAF", "SSA", "USAR", "TPSS", "OSO", "TAS", "CFBT", "NBCR", "APR", "K9", "PT", "MMT", "PN"];
 const TP_RUOLI_ = ["FUN", "ROP", "MAG", "RDT", "MAGT", "NO"];   // funzionario di settore, ROP, magazziniere generale, responsabile di turno, mag. di turno, non operativo
@@ -59,13 +60,13 @@ function tpFoglio_() {
     sh = ss.insertSheet(TP_FOGLIO_);
     sh.appendRow(TP_INT_);
     sh.setFrozenRows(1);
-    sh.getRange("A:F").setNumberFormat("@"); sh.getRange("H:L").setNumberFormat("@");   // tutto testo: il salto "4" non diventa un numero
+    sh.getRange("A:F").setNumberFormat("@"); sh.getRange("H:N").setNumberFormat("@");   // tutto testo: il salto "4" non diventa un numero
   }
   // foglio creato con la prima versione (7 colonne): si allunga l'intestazione
   const n = sh.getLastColumn();
   if (n < TP_INT_.length) {
     sh.getRange(1, 1, 1, TP_INT_.length).setValues([TP_INT_]);
-    sh.getRange("H:L").setNumberFormat("@");   // cellulare e ruoli come testo
+    sh.getRange("H:N").setNumberFormat("@");   // cellulare, ruoli, escluso e corsi tolti come testo
   }
   return sh;
 }
@@ -110,6 +111,8 @@ function turniPersonaleGet_(q) {
       if (r[8]) v.qx = r[8];     // ... e nella colonna Qualifica la qualifica corretta a mano
     }
     if (r[11]) { try { v.r = JSON.parse(r[11]); } catch (e) { /* cella rovinata: si ignora */ } }
+    if (r[12] === "1") v.x = "1";
+    if (r[13]) v.ct = r[13];
     turni[k] = v;
   }
   return {ok: true, turni: turni, ora: Date.now()};
@@ -201,7 +204,8 @@ function turniPersonalePost_(p) {
       const valori = [k, tpTesto_(v.comando, 80), tpTesto_(v.cognome, 80), tpTesto_(v.nome, 60), t, s, ts, man,
         man ? tpTesto_(v.q, 20) : tpTesto_(v.qx || "", 20), man ? tpTesto_(String(v.c || "").replace(/[^\d+ ]/g, ""), 20) : "",
         man ? tpTesto_(Array.isArray(v.corsi) ? v.corsi.join(" | ") : v.corsi, 1500) : tpTesto_(Array.isArray(v.cx) ? v.cx.join(" | ") : (v.cx || ""), 1500),
-        tpRuoli_(v.r)];
+        tpRuoli_(v.r), v.x === "1" ? "1" : "",
+        tpTesto_(Array.isArray(v.ct) ? v.ct.join(" | ") : (v.ct || ""), 1500)];
       const n = riga[k];
       if (n) {
         if (Number(dati[n - 1][6]) >= ts) { ignorati++; return; }   // sul foglio c'e' gia' una modifica piu' recente

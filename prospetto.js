@@ -121,7 +121,8 @@ const NOMI_STATO = {servizio: 'In servizio', salto: 'Salto turno', libero: 'Libe
 let root = null;
 let nRegistrazioni = 0;     // righe lette da PUMA (una persona puo' essersi registrata piu' volte)
 let righePuma = [];        // personale letto da PUMA (deduplicato)
-let righe = [];            // PUMA + nominativi aggiunti a mano (vedi ricomponi)
+let righe = [];
+let rimossi = [];          // persone tolte a mano dal prospetto (turni[k].x = '1')            // PUMA + nominativi aggiunti a mano (vedi ricomponi)
 let modMan = null;         // gestione: chiave del nominativo manuale in modifica, 'nuovo' per uno nuovo
 let carico = {stato: 'vuoto', errore: '', ora: null};
 let turni = leggi(LS_TURNI, {});
@@ -287,9 +288,15 @@ function ricomponi() {
   const pumaK = new Set(righePuma.map(p => p.k));
   // corsi aggiunti a mano dalla Gestione personale: si sommano a quelli di PUMA
   righePuma.forEach(p => { const qx = (turni[p.k] || {}).qx; p.qual = qx || p.qualPuma || p.qual; });
-  righePuma.forEach(p => { const cx = corsiDaTesto((turni[p.k] || {}).cx); p.corsi = cx.length ? Array.from(new Set((p.corsiPuma || p.corsi).concat(cx))) : (p.corsiPuma || p.corsi); p.cx = cx; });
+  righePuma.forEach(p => {
+    const v = turni[p.k] || {}, cx = corsiDaTesto(v.cx), ct = new Set(Array.isArray(v.ct) ? v.ct : []);
+    p.corsi = Array.from(new Set((p.corsiPuma || p.corsi).filter(c => !ct.has(c)).concat(cx))); p.cx = cx; p.ct = Array.from(ct);
+  });
   man.forEach(p => { const cx = corsiDaTesto((turni[p.k] || {}).cx); if (cx.length) p.corsi = Array.from(new Set(p.corsi.concat(cx))); p.cx = cx; });
-  righe = righePuma.concat(man.filter(p => !pumaK.has(p.k)));
+  const tutte = righePuma.concat(man.filter(p => !pumaK.has(p.k)));
+  // persone rimosse a mano dal prospetto: fuori da tutte le schede, si possono ripristinare dalla Gestione
+  rimossi = tutte.filter(p => (turni[p.k] || {}).x === '1');
+  righe = tutte.filter(p => (turni[p.k] || {}).x !== '1');
   righe.forEach(p => { nomi[p.k] = {comando: p.comando, cognome: p.cognome, nome: p.nome}; });
 }
 function chiaveManuale(nominativo, comando) {
@@ -337,6 +344,8 @@ async function scaricaTurni() {
         if (v.r && typeof v.r === 'object' && Object.keys(v.r).length) turni[k].r = v.r;
         if (v.cx) turni[k].cx = corsiDaTesto(v.cx);
         if (v.qx) turni[k].qx = String(v.qx).toUpperCase();
+        if (v.x === '1') turni[k].x = '1';
+        if (v.ct) turni[k].ct = String(v.ct).split('|').map(x => x.trim()).filter(Boolean);
         if (v.m === '1' || v.m === '0') Object.assign(turni[k], {m: v.m, n: v.n || '', com: v.com || '', q: v.q || '', c: v.c || '', corsi: corsiDaTesto(v.corsi)});
         cambi++;
       }
@@ -444,6 +453,8 @@ function mostraAbilitazioni(k) {
   });
   const ordine = SETTORI.map(x => x[0]).concat(['ALTRO']).filter(s => perSett.has(s));
   const aMano = new Set(p.cx || []);
+  const puo = puoModificare(k);
+  const tolti = (p.ct || []).filter(c => (p.corsiPuma || []).includes(c));
   const box = document.createElement('div');
   box.id = 'pros-abil-pop';
   box.className = 'pros-abil-pop';
@@ -452,9 +463,16 @@ function mostraAbilitazioni(k) {
       <div class="pros-nota">${esc(p.comando)} · ${p.corsi.length} ${p.corsi.length === 1 ? 'corso' : 'corsi'}</div></div>
       <button type="button" class="pros-mini" data-abil-chiudi="1">✕ Chiudi</button></div>
     <div class="pros-abil-elenco">${ordine.map(s => `<div class="pros-abil-sett"><h4><span>${esc(s === 'ALTRO' ? 'Altri corsi' : (NOME_SETTORE[s] || s))}</span><em>${perSett.get(s).length}</em></h4><ul>${perSett.get(s).map(c =>
-      `<li class="${c === f.corso ? 'on' : ''}">${esc(c)}${aMano.has(c) ? ' <span class="pros-nota">✍️ aggiunto a mano</span>' : ''}</li>`).join('')}</ul></div>`).join('')}</div>
+      `<li class="${c === f.corso ? 'on' : ''}">${esc(c)}${aMano.has(c) ? ' <span class="pros-nota">✍️ aggiunto a mano</span>' : ''}${puo ? ` <button type="button" class="pros-mini danger" data-togli-corso="${esc(c)}" title="Togli il corso">✕</button>` : ''}</li>`).join('')}</ul></div>`).join('')}</div>
+    ${tolti.length ? `<div class="pros-abil-tolti"><b>Corsi di PUMA tolti a mano:</b> ${tolti.map(c => `<span>${esc(c)}${puo ? ` <button type="button" class="pros-mini" data-rimetti-corso="${esc(c)}">↩</button>` : ''}</span>`).join(' · ')}</div>` : ''}
+    ${puo ? '' : '<p class="pros-nota">🔒 Sblocca il Comando per togliere corsi.</p>'}
   </div>`;
-  box.addEventListener('click', e => { if (e.target === box || e.target.closest('[data-abil-chiudi]')) box.remove(); });
+  box.addEventListener('click', e => {
+    if (e.target === box || e.target.closest('[data-abil-chiudi]')) { box.remove(); return; }
+    const t = e.target.closest('[data-togli-corso]'), r = e.target.closest('[data-rimetti-corso]');
+    if (t && confirm('Togliere il corso "' + t.dataset.togliCorso + '" a ' + p.cognome + '?')) { cambiaCorsoGriglia(k, t.dataset.togliCorso, false); disegna(); mostraAbilitazioni(k); }
+    if (r) { cambiaCorsoGriglia(k, r.dataset.rimettiCorso, true); disegna(); mostraAbilitazioni(k); }
+  });
   document.body.appendChild(box);
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { const x = document.getElementById('pros-abil-pop'); if (x) x.remove(); } });
@@ -473,7 +491,7 @@ async function invia() {
     const chiavi = tutte.slice(0, 500);
     const voci = chiavi.map(k => {
       const v = turni[k] || {t: '', s: '', ts: Date.now()}, n = nomi[k] || {};
-      const voce = {k, comando: n.comando || v.com || '', cognome: n.cognome || v.n || '', nome: n.nome || '', t: v.t || '', s: v.s || '', ts: v.ts || Date.now(), r: v.r || {}, cx: corsiDaTesto(v.cx), qx: v.qx || ''};
+      const voce = {k, comando: n.comando || v.com || '', cognome: n.cognome || v.n || '', nome: n.nome || '', t: v.t || '', s: v.s || '', ts: v.ts || Date.now(), r: v.r || {}, cx: corsiDaTesto(v.cx), qx: v.qx || '', x: v.x === '1' ? '1' : '', ct: Array.isArray(v.ct) ? v.ct : []};
       if (v.m === '1' || v.m === '0') Object.assign(voce, {m: v.m, comando: v.com || '', cognome: v.n || '', q: v.q || '', c: v.c || '', corsi: Array.from(new Set(corsiDaTesto(v.corsi).concat(corsiDaTesto(v.cx))))});
       return voce;
     });
@@ -508,6 +526,20 @@ function impostaQualifica(k, q) {
   else if (p && q === p.qualPuma) delete v.qx;
   else v.qx = q;
   turni[k] = v;
+  scrivi(LS_TURNI, turni); metti(k); ricomponi(); programmaInvio();
+}
+// togliere / rimettere una persona nel prospetto (anche chi e' su PUMA)
+function impostaEscluso(k, si) {
+  if (!puoModificare(k)) return;
+  const v = Object.assign({t: '', s: ''}, turni[k], {ts: Date.now()});
+  if (si) v.x = '1'; else delete v.x;
+  turni[k] = v;
+  scrivi(LS_TURNI, turni); metti(k); ricomponi(); programmaInvio();
+}
+// corsi di PUMA tolti a mano a una persona
+function impostaCorsiTolti(k, lista) {
+  if (!puoModificare(k)) return;
+  turni[k] = Object.assign({t: '', s: ''}, turni[k], {ct: Array.from(new Set(lista)).slice(0, 60), ts: Date.now()});
   scrivi(LS_TURNI, turni); metti(k); ricomponi(); programmaInvio();
 }
 // corsi aggiunti a mano a una persona (anche a chi e' su PUMA)
@@ -723,7 +755,7 @@ function htmlProspetto(corsiDisp, qualDisp, base, stati) {
   const voce = (p, t, extra) => {
     const tt = turni[p.k] || {}, inSalto = t === adesso.sel.l && tt.s && String(tt.s) === adesso.sel.n;
     const aperto = numeroAperto === p.k;
-    return `<li class="pros-cliccabile${inSalto ? ' salto' : ''}${extra ? ' ' + extra : ''}${aperto ? ' aperto' : ''}" data-num="${esc(p.k)}" title="${esc(p.corsi.join(', '))}"><span class="q">${esc(p.qual)}</span> <span class="n">${esc(p.cognome)}${p.manuale ? ' ✍️' : ''}${etSenzaCorso(p)}</span>${tt.s && t !== 'NO' ? `<span class="s">${esc(t + tt.s)}</span>` : ''}${t === 'NO' && tt.t && tt.t !== 'NO' ? `<span class="s" title="Turno ${esc(NOME_TURNO(tt.t))}${tt.s ? ', salto ' + esc(tt.s) : ''}: non operativo per ${esc(NOME_SETTORE[settore] || '')}">${esc(NOME_TURNO(tt.t) + (tt.s || ''))}</span>` : ''}${f.comando && !eDirezione(f.comando) ? '' : `<span class="c">${esc(p.comando)}</span>`}</li>`;
+    return `<li class="pros-cliccabile${inSalto ? ' salto' : ''}${extra ? ' ' + extra : ''}${aperto ? ' aperto' : ''}" data-num="${esc(p.k)}" title="${esc(p.corsi.join(', '))}"><span class="q">${esc(p.qual)}</span> <span class="n">${esc(p.cognome)}${etSenzaCorso(p)}</span>${tt.s && t !== 'NO' ? `<span class="s">${esc(t + tt.s)}</span>` : ''}${t === 'NO' && tt.t && tt.t !== 'NO' ? `<span class="s" title="Turno ${esc(NOME_TURNO(tt.t))}${tt.s ? ', salto ' + esc(tt.s) : ''}: non operativo per ${esc(NOME_SETTORE[settore] || '')}">${esc(NOME_TURNO(tt.t) + (tt.s || ''))}</span>` : ''}${f.comando && !eDirezione(f.comando) ? '' : `<span class="c">${esc(p.comando)}</span>`}</li>`;
   };
   const righeFascia = [['FUN', 'Funzionari del settore'], ['ROP', 'Responsabile operativo provinciale'], ['MAG', 'Magazziniere generale']]
     .map(([r, tit]) => [tit, fascia.filter(p => ORDINE_RUOLI[rangoRuolo(p, settore)] === r)]);
@@ -733,7 +765,7 @@ function htmlProspetto(corsiDisp, qualDisp, base, stati) {
     <div class="tit">Settore <b>${esc(NOME_SETTORE[settore])}</b></div>
     <div class="pros-fascia-corpo"><div class="pros-fascia-righe">
     ${righeFascia.map(([tit, l]) => `
-    <div class="riga"><div class="ruolo">${esc(tit)}</div><div class="nomi">${l.length ? l.map(p => `<span class="pers" title="${esc(p.corsi.join(', '))}"><span class="q">${esc(p.qual)}</span> <b>${esc(p.cognome)}</b>${p.manuale ? ' ✍️' : ''}${etSenzaCorso(p)} <span class="t">${esc(turnoTesto(p))}</span>${f.comando && !eDirezione(f.comando) ? '' : ` <span class="c">${esc(p.comando)}</span>`}</span>`).join('') : '<span class="pros-nota">— non assegnato (scheda Gestione personale, ✏️ Ruoli)</span>'}</div></div>`).join('')}
+    <div class="riga"><div class="ruolo">${esc(tit)}</div><div class="nomi">${l.length ? l.map(p => `<span class="pers" title="${esc(p.corsi.join(', '))}"><span class="q">${esc(p.qual)}</span> <b>${esc(p.cognome)}</b>${etSenzaCorso(p)} <span class="t">${esc(turnoTesto(p))}</span>${f.comando && !eDirezione(f.comando) ? '' : ` <span class="c">${esc(p.comando)}</span>`}</span>`).join('') : '<span class="pros-nota">— non assegnato (scheda Gestione personale, ✏️ Ruoli)</span>'}</div></div>`).join('')}
     </div>
     <div class="pros-totale" title="Persone con ${esc(f.corso || 'il corso')} nei turni A, B, C, D e G (esclusi non operativi e senza turno)">
       <div class="n">${operativi}</div><div class="et">operativi</div>
@@ -788,10 +820,12 @@ function htmlGestione(corsiDisp, qualDisp, base, stati) {
     ? `<div class="pros-lucchetto ok">🔓 Modifiche abilitate per ${pwds['**'] ? 'tutti i Comandi (super password)' : pwds['*'] ? 'tutti i Comandi (password generale)' : esc(nomeScelta(f.comando))} in questa sessione ${pwds['**'] ? '<button type="button" class="pros-mini" id="pros-cfg-apri">⚙️ Comandi che usano SP</button> ' : ''}<button type="button" class="pros-mini" id="pros-blocca">🔒 Blocca</button></div>${htmlConfig()}`
     : !cn ? `<div class="pros-lucchetto">🔒 Scegli un Comando qui sotto per sbloccare le modifiche con la sua password.</div>`
     : `<form class="pros-lucchetto" id="pros-sblocca" autocomplete="off">🔒 Per modificare turni e salti di <b>${esc(nomeScelta(f.comando))}</b>${eDirezione(f.comando) ? ' (tutta la regione: serve la password universale)' : ''} inserisci la password del Comando
-        <input type="password" id="pros-pwd" placeholder="Password" autocomplete="current-password"${sblocco.stato === 'verifica' ? ' disabled' : ''}>
+        <input type="text" id="pros-pwd" class="pros-pwd-mask" placeholder="Password" autocomplete="off" autocapitalize="off" spellcheck="false" name="fo-${Date.now().toString(36)}" data-lpignore="true" data-1p-ignore"${sblocco.stato === 'verifica' ? ' disabled' : ''}>
         <button type="submit" class="pros-btn"${sblocco.stato === 'verifica' ? ' disabled' : ''}>${sblocco.stato === 'verifica' ? '⏳ Verifico…' : 'Sblocca'}</button>
         ${sblocco.stato === 'err' ? '<span class="pros-sync err">⚠️ ' + esc(sblocco.errore) + '</span>' : ''}</form>`;
   const dis = aperto ? '' : ' disabled';
+  const cmdN = normComando(f.comando);
+  const rimossiQui = rimossi.filter(p => !f.comando || (eDirezione(f.comando) ? comandiDellaDirezione(f.comando.slice(PRE_DIR.length)).has(normComando(p.comando)) : normComando(p.comando) === cmdN));
   const tuttiCorsi = Array.from(new Set(righe.flatMap(p => p.corsi))).sort((a, b) => a.localeCompare(b, 'it'));
   return `
   <div class="pros-avviso">Personale e corsi arrivano da PUMA; <b>turno e salto turno</b> non sono su PUMA: si impostano qui e si salvano sul foglio Google (DB_Turni_Personale), così li ritrovano tutti i PC.</div>
@@ -814,20 +848,25 @@ function htmlGestione(corsiDisp, qualDisp, base, stati) {
     <button type="button" class="pros-btn danger" id="pros-reset">🗑️ Reset dati</button>
     <input type="file" id="pros-file" accept=".json,application/json" hidden>
     <button type="button" class="pros-btn pri" id="pros-man-nuovo"${dis}>➕ Aggiungi nominativo</button>
+    ${rimossiQui.length ? `<button type="button" class="pros-btn${f.vediRimossi ? ' on' : ''}" id="pros-rimossi">♻️ Rimossi (${rimossiQui.length})</button>` : ''}
   </div>
+  ${f.vediRimossi && rimossiQui.length ? `<div class="pros-box pros-rimossi"><b>Persone tolte dal prospetto</b> <span class="pros-nota">— non compaiono in Prospetto, Richiamo e finestra SP</span>
+    <ul>${rimossiQui.map(p => `<li><span class="q">${esc(p.qual)}</span> <b>${esc(p.cognome)}</b> ${esc(p.nome)}${p.manuale ? ' <span class="pros-man">✍️</span>' : ''}${aperto ? ` <button type="button" class="pros-mini" data-ripristina="${esc(p.k)}">↩ Ripristina</button>` : ''}</li>`).join('')}</ul></div>` : ''}
   ${aperto && modMan ? htmlFormManuale(tuttiCorsi) : ''}
   ${elenco.length && f.vista === 'griglia' ? htmlGriglia(elenco, tuttiCorsi) : elenco.length ? `
   <div class="pros-tabwrap"><table class="pros-tab${aperto ? '' : ' bloccata'}">
-    <thead><tr><th>Personale</th><th>Qual.</th><th>Corsi</th><th class="c">Turno</th><th class="c">Salto</th><th>Ruoli per settore</th></tr></thead>
+    <thead><tr><th>Personale</th><th>Qual.</th><th>Corsi</th><th class="pros-col-tel">Telefono</th><th class="c">Turno</th><th class="c">Salto</th><th>Ruoli per settore</th>${aperto ? '<th class="c">Togli</th>' : ''}</tr></thead>
     <tbody>${elenco.map(p => {
       const t = turni[p.k] || {};
       return `<tr data-k="${esc(p.k)}" class="${t.t === 'NO' ? 'st-no' : t.t ? '' : 'st-nd'}${modRuoli === p.k ? ' aperta' : ''}">
         <td data-l="Personale"><b>${esc(p.cognome)}</b> ${esc(p.nome)}${p.manuale ? ` <span class="pros-man">✍️ aggiunto a mano</span>${aperto ? ` <button type="button" class="pros-mini" data-man-mod="${esc(p.k)}" title="Modifica">✏️</button> <button type="button" class="pros-mini danger" data-man-del="${esc(p.k)}" title="Elimina">🗑️</button>` : ''}` : ''}${f.comando && !eDirezione(f.comando) ? '' : `<div class="pros-com">${esc(p.comando)}</div>`}</td>
         <td data-l="Qualifica">${aperto ? `<select data-qual="1" title="${p.qualPuma && p.qual !== p.qualPuma ? 'Su PUMA: ' + esc(p.qualPuma) : 'Qualifica'}">${Array.from(new Set(QUAL_MAN.concat(p.qual ? [p.qual] : []))).map(q => `<option${q === p.qual ? ' selected' : ''}>${esc(q)}</option>`).join('')}</select>${p.qualPuma && p.qual !== p.qualPuma ? `<div class="pros-com">PUMA: ${esc(p.qualPuma)}</div>` : ''}` : esc(p.qual)}</td>
-        <td data-l="Corsi">${p.corsi.length ? `<button type="button" class="pros-abil${f.corso && p.corsi.includes(f.corso) ? ' on' : ''}" data-abil="${esc(p.k)}" title="Vedi i corsi">🎓 <b>${p.corsi.length}</b> ${p.corsi.length === 1 ? 'corso' : 'corsi'}</button>` : '<span class="pros-nota">—</span>'}</td>
+        <td data-l="Corsi">${p.corsi.length || (p.ct || []).length ? `<button type="button" class="pros-abil${f.corso && p.corsi.includes(f.corso) ? ' on' : ''}" data-abil="${esc(p.k)}" title="Vedi i corsi">🎓 <b>${p.corsi.length}</b> ${p.corsi.length === 1 ? 'corso' : 'corsi'}</button>` : '<span class="pros-nota">—</span>'}</td>
+        <td data-l="Telefono" class="pros-col-tel">${p.cell ? `<a class="pros-tel-num" href="tel:${esc(p.cell)}">${esc(p.cell)}</a>` : '<span class="pros-nota">—</span>'}</td>
         <td data-l="Turno" class="c"><select data-campo="t"${dis}><option value="">—</option>${TURNI.map(x => `<option value="${x}"${x === t.t ? ' selected' : ''}>${x === 'NO' ? 'N.O. – Non operativo' : NOME_TURNO(x)}</option>`).join('')}</select></td>
         <td data-l="Salto" class="c"><select data-campo="s"${SENZA_SALTO(t.t) || !aperto ? ' disabled' : ''}><option value="">—</option>${SALTI.map(x => `<option${x === String(t.s || '') ? ' selected' : ''}>${x}</option>`).join('')}</select></td>
-        <td data-l="Ruoli"><div class="pros-ruoli-cella">${htmlRuoli(p, '') || '<span class="pros-nota">—</span>'}${aperto ? ` <button type="button" class="pros-mini" data-ruoli="${esc(p.k)}" title="Ruoli per settore">${modRuoli === p.k ? '✕ Chiudi' : '✏️ Ruoli'}</button>` : ''}</div></td>
+        <td data-l="Ruoli"><div class="pros-ruoli-cella">${aperto ? `<button type="button" class="pros-mini" data-ruoli="${esc(p.k)}" title="Ruoli per settore">${modRuoli === p.k ? '✕ Chiudi' : '✏️ Ruoli'}</button> ` : ''}${htmlRuoli(p, '') || '<span class="pros-nota">—</span>'}</div></td>
+        ${aperto ? `<td data-l="" class="c">${p.manuale ? '' : `<button type="button" class="pros-mini danger" data-rimuovi="${esc(p.k)}" title="Togli ${esc(p.cognome)} dal prospetto (si può ripristinare)">🗑️</button>`}</td>` : ''}
       </tr>${aperto && modRuoli === p.k ? htmlRigaRuoli(p) : ''}`;
     }).join('')}</tbody></table></div>`
     : `<div class="pros-vuoto">${carico.stato === 'ok' ? 'Nessuna persona con questi filtri.' : carico.stato === 'err' ? 'Dati PUMA non disponibili.' : 'Caricamento…'}</div>`}`;
@@ -865,10 +904,10 @@ function htmlGriglia(elenco, tuttiCorsi) {
     const ok = puoModificare(p.k), r = (turni[p.k] || {}).r || {};
     const puma = new Set(p.manuale ? [] : (p.corsiPuma || []));
     const celle = gr.map((g, i) => g.corsi.map((c, j) => {
-      const ha = p.corsi.includes(c), fisso = puma.has(c), no = ha && (r[PRE_CORSO + c] || []).includes('NO');
+      const ha = p.corsi.includes(c), fisso = puma.has(c), no = ha && (r[PRE_CORSO + c] || []).includes('NO'), tolto = !ha && fisso;
       const tit = c + (fisso ? ' · da PUMA' : '') + (no ? ' · NON OPERATIVO per questo corso' : ha ? '' : ' · non posseduto')
         + (ok ? (no ? ' — tocca per ' + (fisso ? 'renderlo operativo' : 'toglierlo') : ha ? ' — tocca per segnarlo non operativo' : ' — tocca per aggiungerlo') : '');
-      return `<td class="g${i % 2}${j === 0 ? ' inizio' : ''}${ha ? ' si' : ''}${no ? ' nocorso' : ''}${fisso ? ' puma' : ''}"><button type="button" class="gcorso ${no ? 'no' : ha ? 'ha' : 'vuoto'}" data-gc="${esc(c)}"${ok ? '' : ' disabled'} title="${esc(tit)}">${no ? 'N.O.' : ha ? '✓' : ''}</button></td>`;
+      return `<td class="g${i % 2}${j === 0 ? ' inizio' : ''}${ha ? ' si' : ''}${no ? ' nocorso' : ''}${fisso ? ' puma' : ''}"><button type="button" class="gcorso ${no ? 'no' : ha ? 'ha' : tolto ? 'tolto' : 'vuoto'}" data-gc="${esc(c)}"${ok ? '' : ' disabled'} title="${esc(tolto ? c + ' · di PUMA, TOLTO a mano' + (ok ? ' — tocca per rimetterlo' : '') : tit)}">${no ? 'N.O.' : ha ? '✓' : tolto ? '✕' : ''}</button></td>`;
     }).join('') + g.ruoli.map(() => {
       const l = r[g.st] || [], no = l.includes('NO');
       const testo = no ? 'N.O. settore' : l.map(x => SIGLA_RUOLO[x]).join(' · ');
@@ -877,7 +916,7 @@ function htmlGriglia(elenco, tuttiCorsi) {
     return `<tr data-k="${esc(p.k)}"><th class="nome"><span class="q">${esc(p.qual)}</span> <b>${esc(p.cognome)}</b> ${esc(p.nome)}${p.manuale ? ' ✍️' : ''}</th>${celle}</tr>`;
   };
   return `<div class="pros-griglia-filtri">${selSett}</div>
-  <p class="pros-nota pros-griglia-nota">Tocca la casella di un <b>corso</b>: vuota → <span class="leg ha">✓</span> posseduto → <span class="leg no">N.O.</span> non operativo <b>solo per quel corso</b> → di nuovo vuota (i corsi di PUMA restano: ✓ ↔ N.O.). La colonna <b>Funzioni</b> di ogni settore apre un menu a scelta multipla (Funz., ROP, Mag. gen., Resp. turno, Mag. turno); <span class="leg nos">N.O. settore</span> rende non operativi per <b>tutto il settore</b>. ${sbloccato() ? '' : '<b>🔒 Sblocca il Comando con la password per modificare.</b>'}</p>
+  <p class="pros-nota pros-griglia-nota">Tocca la casella di un <b>corso</b>: vuota → <span class="leg ha">✓</span> posseduto → <span class="leg no">N.O.</span> non operativo <b>solo per quel corso</b> → tolto (anche i corsi di PUMA: un altro tocco li rimette). La colonna <b>Funzioni</b> di ogni settore apre un menu a scelta multipla (Funz., ROP, Mag. gen., Resp. turno, Mag. turno); <span class="leg nos">N.O. settore</span> rende non operativi per <b>tutto il settore</b>. ${sbloccato() ? '' : '<b>🔒 Sblocca il Comando con la password per modificare.</b>'}</p>
   <div class="pros-griglia-wrap"><table class="pros-griglia">
     <thead><tr><th class="nome angolo" rowspan="2">Personale</th>${testa1}</tr><tr>${testa2}</tr></thead>
     <tbody>${elenco.map(riga).join('')}</tbody></table></div>`;
@@ -926,8 +965,15 @@ function cambiaCorsoGriglia(k, corso, si) {
     const nuovi = si ? Array.from(new Set(l.concat([corso]))) : l.filter(c => c !== corso);
     salvaManuale(k, {n: v.n, q: v.q, c: v.c, com: v.com, t: v.t, s: v.s, corsi: nuovi});
   } else {
-    const l = corsiDaTesto((turni[k] || {}).cx);
-    impostaCorsiExtra(k, si ? l.concat([corso]) : l.filter(c => c !== corso));
+    const v = turni[k] || {}, cx = corsiDaTesto(v.cx), ct = Array.isArray(v.ct) ? v.ct : [];
+    const diPuma = (p.corsiPuma || []).includes(corso);
+    if (si) {
+      if (diPuma) impostaCorsiTolti(k, ct.filter(c => c !== corso));      // un corso di PUMA tolto torna
+      else impostaCorsiExtra(k, cx.concat([corso]));
+    } else {
+      if (cx.includes(corso)) impostaCorsiExtra(k, cx.filter(c => c !== corso));
+      if (diPuma) impostaCorsiTolti(k, ct.concat([corso]));               // un corso di PUMA si toglie solo qui
+    }
   }
 }
 
@@ -952,7 +998,7 @@ function htmlRigaRuoli(p) {
   };
   const senzaSettore = p.corsi.filter(c => !settoreDi(c));
   const tutti = Array.from(new Set(righe.flatMap(x => x.corsi))).filter(c => !p.corsi.includes(c)).sort((a, b) => a.localeCompare(b, 'it'));
-  return `<tr class="pros-riga-ruoli" data-k="${esc(p.k)}"><td colspan="6">
+  return `<tr class="pros-riga-ruoli" data-k="${esc(p.k)}"><td colspan="8">
     <div class="pros-ruoli-box">
       <div class="pros-ruoli-tit">Ruoli di <b>${esc(p.cognome)}</b> <span class="pros-nota">— per tutto il settore o solo per un corso (righe ↳). "Non operativo" toglie la persona dal prospetto e dal richiamo di quel settore o di quel corso</span></div>
       ${propri.length ? propri.map(settore).join('') : '<div class="pros-nota">Nessun settore dai corsi.</div>'}
@@ -978,7 +1024,7 @@ function htmlFormManuale(tuttiCorsi) {
   const extra = Array.from(scelti).filter(c => !tuttiCorsi.includes(c));
   return `<form class="pros-box pros-man-form" id="pros-man-form" autocomplete="off">
     <h4>${modMan === 'nuovo' ? '➕ Nuovo nominativo' : '✏️ Modifica nominativo'} <small>(per chi non è su PUMA)</small></h4>
-    <div class="pros-griglia">
+    <div class="pros-campi">
       <label>Cognome e nome <input type="text" name="n" required maxlength="80" value="${esc(v.n || '')}" placeholder="Rossi Mario"></label>
       <label>Qualifica <select name="q">${QUAL_MAN.map(q => `<option${q === String(v.q || 'VF').toUpperCase() ? ' selected' : ''}>${q}</option>`).join('')}</select></label>
       <label>Cellulare <input type="tel" name="c" maxlength="20" value="${esc(v.c || '')}" placeholder="333 1234567"></label>
@@ -1051,7 +1097,7 @@ function htmlRichiamo(corsiDisp, qualDisp, base, stati) {
   const riga = p => {
     const t = turni[p.k] || {};
     return `<tr><td data-l="Qualifica" class="q">${esc(p.qual)}</td>
-      <td data-l="Nome" title="${esc(p.corsi.join(', '))}"><b>${esc(p.cognome)}</b> ${esc(p.nome)}${p.manuale ? ' ✍️' : ''} ${htmlRuoli(p, settoreDi(f.corso))}${f.comando && !eDirezione(f.comando) ? '' : `<div class="pros-com">${esc(p.comando)}</div>`}</td>
+      <td data-l="Nome" title="${esc(p.corsi.join(', '))}"><b>${esc(p.cognome)}</b> ${esc(p.nome)} ${htmlRuoli(p, settoreDi(f.corso))}${f.comando && !eDirezione(f.comando) ? '' : `<div class="pros-com">${esc(p.comando)}</div>`}</td>
       <td data-l="Numero" class="pros-col-tel">${p.cell ? htmlTel(p) : '<span class="pros-nota">—</span>'}</td>
       <td data-l="Turno" class="c">${esc(NOME_TURNO(t.t || '—'))}</td>
       <td data-l="Salto" class="c">${esc(t.s || '—')}</td></tr>`;
@@ -1136,15 +1182,21 @@ function eventi() {
     if (b.dataset.vedi) { apriNumero(b.dataset.vedi); disegna(); return; }
     if (b.dataset.abil) { mostraAbilitazioni(b.dataset.abil); return; }
     if (b.dataset.gf) { apriMenuFunzioni(b); return; }
+    if (b.dataset.rimuovi) {
+      const p = righe.find(x => x.k === b.dataset.rimuovi);
+      if (p && confirm('Togliere ' + p.cognome + ' ' + p.nome + ' dal prospetto?\nNon comparirà più in Prospetto, Richiamo e finestra SP. Si può ripristinare da "♻️ Rimossi".')) { impostaEscluso(p.k, true); disegna(); }
+      return;
+    }
+    if (b.dataset.ripristina) { impostaEscluso(b.dataset.ripristina, false); disegna(); return; }
+    if (b.id === 'pros-rimossi') { f.vediRimossi = !f.vediRimossi; disegna(); return; }
     if (b.dataset.gc !== undefined) {
       const trg = b.closest('tr[data-k]'); if (!trg || !puoModificare(trg.dataset.k)) return;
       const k = trg.dataset.k, c = b.dataset.gc, p = righe.find(x => x.k === k);
       if (!p) return;
       const ha = p.corsi.includes(c), no = ((turni[k] || {}).r || {})[PRE_CORSO + c] || [];
-      const fisso = !p.manuale && (p.corsiPuma || []).includes(c);
       if (!ha) cambiaCorsoGriglia(k, c, true);                                  // vuoto -> posseduto
       else if (!no.includes('NO')) impostaRuoli(k, PRE_CORSO + c, ['NO']);       // posseduto -> non operativo per il corso
-      else { impostaRuoli(k, PRE_CORSO + c, []); if (!fisso) cambiaCorsoGriglia(k, c, false); }   // -> di nuovo operativo / tolto
+      else { impostaRuoli(k, PRE_CORSO + c, []); cambiaCorsoGriglia(k, c, false); }   // -> tolto (anche se di PUMA: si rimette con un altro tocco)
       disegna();
       return;
     }
@@ -1357,7 +1409,7 @@ function disegnaPopup() {
       <h3>${tit} <span class="pros-quanti">${tot}</span><small>${esc(quandoTesto(T))} · ${esc(etichettaTurno(T.sel))}</small></h3>
       ${GRUPPI_RICHIAMO.map(k => `<div class="pros-pop-gr pros-g-${k}"><div class="gt">${esc(ng[k])} <span>${g[k].length}</span></div>
         ${g[k].length ? `<ul>${ordina(g[k]).map(p => { const t = turni[p.k] || {};
-          return `<li><span class="q">${esc(p.qual)}</span> <b>${esc(p.cognome)}</b>${p.manuale ? ' ✍️' : ''} <span class="t">${esc(NOME_TURNO(t.t || '') + (t.s || ''))}</span>${p.cell ? ' ' + htmlTel(p) : ''}</li>`; }).join('')}</ul>` : '<div class="vuoto">—</div>'}</div>`).join('')}
+          return `<li><span class="q">${esc(p.qual)}</span> <b>${esc(p.cognome)}</b> <span class="t">${esc(NOME_TURNO(t.t || '') + (t.s || ''))}</span>${p.cell ? ' ' + htmlTel(p) : ''}</li>`; }).join('')}</ul>` : '<div class="vuoto">—</div>'}</div>`).join('')}
     </div>`; }).join('')}</div>
     <p class="pros-nota">Solo chi ha il corso scelto e un turno impostato; esclusi i non operativi del settore o del corso. Turni e salti si impostano in Prospetto specializzati → Gestione personale.</p>`;
 }
