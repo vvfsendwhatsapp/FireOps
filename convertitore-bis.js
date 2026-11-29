@@ -3371,8 +3371,6 @@ function disegnaGraficoAltimetria(geojson) {
             return !p || ottimista(p) >= soglia();
         };
 
-        // Elenco da mostrare: in zona volontari le prime 6; altrove tutte le
-        // sedi più veloci della 3ª permanente, lei compresa
         // La Sede centrale più vicina è sempre in elenco, anche se arriva
         // dopo la 3ª permanente: è il riferimento della Sala
         const centralePiuVicina = coda.filter(s => s.tipo === "centrale")
@@ -3384,15 +3382,12 @@ function disegnaGraficoAltimetria(geojson) {
             return c ? [...out, c].sort((a, b) => a.totale - b.totale) : out;
         };
 
+        // Elenco da mostrare: TUTTE le sedi calcolate, in ordine di tempo.
+        // Il calcolo si ferma quando ci sono 3 permanenti (6 sedi in zona
+        // volontari), ma le volontarie e le rurali già calcolate restano in
+        // elenco anche se arrivano dopo la 3ª permanente.
         function elencoFinale() {
-            if (zonaVolontari) return conCentrale(calcolate.slice(0, N_SEDI_ZONA_VOLONTARI));
-            let perm = 0;
-            const out = [];
-            for (const v of calcolate) {
-                out.push(v);
-                if (TIPI_PERMANENTI.has(v.sede.tipo) && ++perm >= N_PERMANENTI_DA_COPRIRE) break;
-            }
-            return conCentrale(out);
+            return conCentrale(calcolate.slice());
         }
 
         function mostra(voci, inCorso) {
