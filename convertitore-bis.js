@@ -1290,9 +1290,10 @@ if (contenitoreFormCoord) {
     function iconaComandoCompetente() {
         return L.divIcon({
             className: "",
-            html: `<div style="width:18px;height:18px;transform:rotate(45deg);background:#121212;border:2px solid ${COLORE_SQUADRA};box-shadow:0 0 6px rgba(0,0,0,.6);"></div>`,
-            iconSize: [18, 18],
-            iconAnchor: [9, 9],
+            // 28 px: sulla centrale fa da cornice al quadrato numerato (26 px)
+            html: `<div style="width:28px;height:28px;transform:rotate(45deg);background:#121212;border:2px solid ${COLORE_SQUADRA};box-shadow:0 0 6px rgba(0,0,0,.6);box-sizing:border-box;"></div>`,
+            iconSize: [28, 28],
+            iconAnchor: [14, 14],
         });
     }
 
@@ -3096,10 +3097,11 @@ function disegnaGraficoAltimetria(geojson) {
         altro:        { etichetta: "Altro",               colore: "#7a828c" },
     };
 
-    // Sedi che escono sul territorio. Fuori: aeroportuali e portuali
-    // (coprono lo scalo), sommozzatori (stanno nella centrale), volo (è
-    // l'elenco elicotteri), direzioni, TLC, poli didattici.
-    const TIPI_PRIMO_INTERVENTO = new Set(["centrale", "permanente", "volontario", "stagionale", "presidio", "rurale"]);
+    // Sedi che escono sul territorio. Fuori solo volo (è l'elenco
+    // elicotteri), direzioni, TLC e poli didattici.
+    const TIPI_PRIMO_INTERVENTO = new Set(["centrale", "permanente", "volontario", "stagionale", "presidio",
+        "rurale", "aeroportuale", "portuale", "sommozzatori"]);
+    const TIPI_PERMANENTI = new Set(["centrale", "permanente"]);
     // Minuti dall'allarme alla partenza, per tipo di sede: si leggono da
     // db/competenze/config.json (voce "tipi" → uscita_min), così competenze e
     // convertitore danno gli stessi tempi. Questi sono i valori di riserva.
@@ -3116,9 +3118,18 @@ function disegnaGraficoAltimetria(geojson) {
         uscitaPerTipo = letti;
     }).catch(err => console.warn("Uscita sedi: config competenze non letto, uso i valori predefiniti", err));
     const minutiUscita = tipo => uscitaPerTipo[tipo] || 0;
-    const N_SEDI_PRIMO_INTERVENTO = 6;
-    const N_PERCORSI_DA_CALCOLARE = N_SEDI_PRIMO_INTERVENTO + 2;   // le 6 + 2 di margine
-    const N_RICHIESTE_PARALLELE = 4;      // gentili con brouter.de: 8 percorsi in due giri
+    // Elenco a due tempi: prima le 3 squadre più veloci (se ne calcolano 4,
+    // una di margine) e si mostrano subito; poi si continua finché
+    // nell'elenco ci sono 3 sedi permanenti (centrale o distaccamento
+    // permanente). Nelle province coi corpi volontari (Trento, Bolzano,
+    // Aosta) le permanenti non ci sono: lì bastano le prime 6.
+    const N_PRIME_SQUADRE = 3;
+    const N_PRIMO_GIRO = N_PRIME_SQUADRE + 1;
+    const N_PERMANENTI_DA_COPRIRE = 3;
+    const SIGLE_ZONA_VOLONTARI = new Set(["TN", "BZ", "AO"]);
+    const N_SEDI_ZONA_VOLONTARI = 6;
+    const N_MAX_PERCORSI = 15;            // tetto: oltre, l'elenco si chiude con quello che c'è
+    const N_RICHIESTE_PARALLELE = 2;      // = limite di brouter.de impostato più su
     const FATTORE_TORTUOSITA_STIMA = 1.4; // strada/linea d'aria: per scegliere le sedi e come ripiego
     const VELOCITA_STIMA_KMH = 50;
 
@@ -3164,23 +3175,27 @@ function disegnaGraficoAltimetria(geojson) {
         return `<span class="spi-tipo" style="--c:${t.colore}">${t.etichetta}</span>`;
     }
 
-    // Percorso di soccorso dalla sede al target: STESSO calcolo del
-    // percorso disegnato sulla carta (mezzo + eventuale tratto a piedi,
-    // sbarre, controllo camion), così elenco, popup e riquadro coincidono
-    async function tempoSoccorsoDaSede(sede, latT, lonT) {
+    // Tempo dalla sede: SOLO MEZZO (come il tasto "Solo mezzo", senza tratto
+    // a piedi né controllo sottopassi): una richiesta a BRouter per sede,
+    // così l'elenco arriva in pochi secondi
+    async function tempoMezzoDaSede(sede, latT, lonT) {
         try {
-            const r = await calcolaTrattiSoccorso(sede.lat, sede.lon, latT, lonT, "soccorso");
-            if (!r.coordAuto.length) throw new Error("tratto col mezzo non calcolato");
+            const auto = await percorsoAutoSoccorso(`${sede.lon},${sede.lat}|${lonT},${latT}`);
+            const f = auto.geojson && auto.geojson.features && auto.geojson.features[0];
+            if (!f) throw new Error("nessun percorso");
+            const fine = fineDelTratto(auto, sede.lat, sede.lon);
+            const restoM = distanzaKmHaversine(fine.lat, fine.lon, latT, lonT) * 1000;
+            const minAuto = minutiMezzo(auto);
             return {
                 stimato: false,
-                profiloSoccorso: !!(r.auto && r.auto.profiloSoccorso),
-                minutiPercorso: r.minTotale,
-                minAuto: r.minAuto,
-                minPiedi: r.minPiedi,
-                distanzaStradaKm: r.kmAuto,
-                kmPiedi: r.kmPiedi,
-                sbarre: r.sbarre.length,
-                restoPiediM: r.restanteM > SOGLIA_TRATTO_PIEDI_M ? r.restanteM : 0,
+                profiloSoccorso: !!auto.profiloSoccorso,
+                minutiPercorso: minAuto,
+                minAuto,
+                minPiedi: 0,
+                distanzaStradaKm: (parseFloat(f.properties["track-length"]) || 0) / 1000,
+                kmPiedi: 0,
+                sbarre: auto.profiloSoccorso ? sbarreDalPercorso(f.properties).length : 0,
+                restoPiediM: restoM > SOGLIA_TRATTO_PIEDI_M ? restoM : 0,
             };
         } catch (err) {
             console.warn("Sedi di primo intervento: percorso non calcolato per", sede.nome, err.message);
@@ -3224,9 +3239,9 @@ function disegnaGraficoAltimetria(geojson) {
         if (t.restoPiediM && !t.minPiedi) dettagli.push(`mezzo a ${Math.round(t.restoPiediM)} m dal target`);
         if (t.stimato) dettagli.push(`<span class="spi-stima">tempo stimato: BRouter non ha risposto</span>`);
 
-        return `<div class="reparto-volo-scheda">
+        return `<div class="reparto-volo-scheda${voce.sede.tipo === "centrale" ? " spi-scheda-centrale" : ""}">
             <button type="button" class="reparto-volo-testata spi-sede-testata" data-indice="${i}">
-                <span class="reparto-volo-distintivo spi-distintivo-sede" style="background:${TIPI_SEDE[voce.sede.tipo].colore};">${i + 1}º</span>
+                <span class="reparto-volo-distintivo spi-distintivo-sede${voce.sede.tipo === "centrale" ? " spi-centrale" : ""}" style="background:${TIPI_SEDE[voce.sede.tipo].colore};">${i + 1}º</span>
                 <span class="nome">${testoSicuro(voce.sede.nome)}</span>
                 <span class="distanza">${t.stimato ? "~" : ""}${testoDurata(voce.totale)}</span>
                 <span class="azimut">${azimutTesto(voce.azimut)}</span>
@@ -3260,12 +3275,9 @@ function disegnaGraficoAltimetria(geojson) {
             return;
         }
 
-        // Quante sedi instradare: le 6 richieste più 2 di margine, scelte per
-        // tempo STIMATO (linea d'aria × tortuosità a velocità ordinaria, più
-        // l'uscita). Il margine serve perché la strada non segue la linea
-        // d'aria: una sede poco più lontana può arrivare prima (autostrada,
-        // ponte, valle). Una sede oltre l'8ª stimata che batta la 6ª reale è
-        // un caso raro.
+        // Ordine di calcolo: tempo STIMATO (linea d'aria × tortuosità a
+        // velocità ordinaria, più l'uscita), così un volontario vicino ma
+        // lento scende già nella coda
         const stimaMin = s => s.distanzaAriaKm * FATTORE_TORTUOSITA_STIMA / velocitaMezzo.ordinaria * 60 + minutiUscita(s.tipo);
         const coda = sedi
             .filter(s => TIPI_PRIMO_INTERVENTO.has(s.tipo))
@@ -3276,6 +3288,7 @@ function disegnaGraficoAltimetria(geojson) {
             if (b) b.innerHTML = `<p class="pagina-nota">Nessuna sede operativa nel DB.</p>`;
             return;
         }
+        const zonaVolontari = SIGLE_ZONA_VOLONTARI.has(String(coda[0].sigla || "").toUpperCase());
 
         // Il profilo soccorso si carica una volta prima delle richieste in
         // parallelo, o ognuna lo ricaricherebbe per conto suo
@@ -3284,24 +3297,17 @@ function disegnaGraficoAltimetria(geojson) {
         const calcolate = [];
         const prese = [];
         let k = 0;
-        const avanza = () => {
-            const b = box();
-            if (b) b.innerHTML = `<p class="pagina-nota">Calcolo dei percorsi di soccorso dalle sedi più vicine… ${calcolate.length} verificate</p>`;
-        };
-        avanza();
-        while (k < coda.length && calcolate.length < N_PERCORSI_DA_CALCOLARE) {
-            // Prossimo gruppo, scartando i doppioni del DB (stessa tipologia a
-            // meno di 150 m: OSM a volte ha sia il nodo sia l'area)
+
+        async function calcolaAltre(quante) {
             const gruppo = [];
-            while (k < coda.length && gruppo.length < N_RICHIESTE_PARALLELE
-                   && calcolate.length + gruppo.length < N_PERCORSI_DA_CALCOLARE) {
+            while (k < coda.length && gruppo.length < quante) {
                 const s = coda[k++];
+                // doppioni del DB: stessa tipologia a meno di 150 m (nodo e area OSM)
                 if (prese.some(c => c.tipo === s.tipo && distanzaKmHaversine(c.lat, c.lon, s.lat, s.lon) < 0.15)) continue;
                 prese.push(s);
                 gruppo.push(s);
             }
-            const tempi = await Promise.all(gruppo.map(s => tempoSoccorsoDaSede(s, latT, lonT)));
-            if (token !== tokenPrimoIntervento) return;
+            const tempi = await Promise.all(gruppo.map(s => tempoMezzoDaSede(s, latT, lonT)));
             gruppo.forEach((sede, n) => {
                 const ritardo = minutiUscita(sede.tipo);
                 calcolate.push({
@@ -3310,16 +3316,54 @@ function disegnaGraficoAltimetria(geojson) {
                     azimut: calcolaAzimut(sede.lat, sede.lon, latT, lonT),
                 });
             });
-            avanza();
+            calcolate.sort((a, b) => a.totale - b.totale);
+            return gruppo.length;
         }
 
-        const voci = calcolate.sort((a, b) => a.totale - b.totale).slice(0, N_SEDI_PRIMO_INTERVENTO);
-        console.info(`Sedi di primo intervento: ${calcolate.length} percorsi calcolati`);
+        const permanentiTrovate = () => calcolate.filter(v => TIPI_PERMANENTI.has(v.sede.tipo)).length;
+        const completo = () => zonaVolontari
+            ? calcolate.length >= N_SEDI_ZONA_VOLONTARI
+            : permanentiTrovate() >= N_PERMANENTI_DA_COPRIRE;
 
-        sediPrimoMostrate = voci;
-        const b = box();
-        if (b) b.innerHTML = voci.map(rigaSede).join("");
-        disegnaSediPrimoSuMappa();
+        // Elenco da mostrare: in zona volontari le prime 6; altrove tutte le
+        // sedi più veloci della 3ª permanente, lei compresa
+        function elencoFinale() {
+            if (zonaVolontari) return calcolate.slice(0, N_SEDI_ZONA_VOLONTARI);
+            let perm = 0;
+            const out = [];
+            for (const v of calcolate) {
+                out.push(v);
+                if (TIPI_PERMANENTI.has(v.sede.tipo) && ++perm >= N_PERMANENTI_DA_COPRIRE) break;
+            }
+            return out;
+        }
+
+        function mostra(voci, inCorso) {
+            sediPrimoMostrate = voci;
+            const b = box();
+            if (!b) return;
+            b.innerHTML = voci.map(rigaSede).join("")
+                + (inCorso ? `<p class="pagina-nota spi-in-corso">⏳ Calcolo delle altre sedi in corso${zonaVolontari ? "" : ` (fino a ${N_PERMANENTI_DA_COPRIRE} permanenti)`}…</p>` : "");
+            disegnaSediPrimoSuMappa();
+        }
+
+        const b0 = box();
+        if (b0) b0.innerHTML = `<p class="pagina-nota">Calcolo delle prime ${N_PRIME_SQUADRE} squadre…</p>`;
+
+        // 1° giro: le prime 3 subito
+        await calcolaAltre(N_PRIMO_GIRO);
+        if (token !== tokenPrimoIntervento) return;
+        mostra(calcolate.slice(0, N_PRIME_SQUADRE), !completo());
+
+        // 2° giro: si continua finché l'elenco è completo
+        while (!completo() && k < coda.length && calcolate.length < N_MAX_PERCORSI) {
+            if (!(await calcolaAltre(N_RICHIESTE_PARALLELE))) break;
+            if (token !== tokenPrimoIntervento) return;
+            mostra(elencoFinale(), true);
+        }
+        if (token !== tokenPrimoIntervento) return;
+        mostra(elencoFinale(), false);
+        console.info(`Sedi di primo intervento: ${calcolate.length} percorsi calcolati`);
     }
 
     async function calcolaRepartiVoloEli(token, latT, lonT) {
@@ -3377,9 +3421,11 @@ function disegnaGraficoAltimetria(geojson) {
             <div id="spi-sedi"><p class="pagina-nota">Caricamento sedi…</p></div>
             <h3 class="spi-titolo">🚁 Reparti Volo — elicottero ${ELI_MODELLO}</h3>
             <div id="spi-volo"><p class="pagina-nota">Caricamento Reparti Volo…</p></div>
-            <p class="pagina-nota spi-note">Sedi: ordinate per tempo di arrivo al target (uscita + mezzo + eventuale tratto a piedi), con lo stesso
-            calcolo del "Percorso di soccorso" (mezzo VVF: ${velocitaMezzo.ordinaria} km/h su strada ordinaria, ${velocitaMezzo.superstrada} in superstrada, ${velocitaMezzo.autostrada} in autostrada; sbarre +${TEMPO_SBARRA_MIN} min);
-            più i minuti di uscita della sede (volontari +${minutiUscita("volontario")} min). Escluse aeroportuali, portuali e nuclei.
+            <p class="pagina-nota spi-note">Sedi: ordinate per tempo di arrivo del mezzo (uscita + solo mezzo,
+            come il tasto "Solo mezzo": niente tratto a piedi). Mezzo VVF a ${velocitaMezzo.ordinaria} km/h su strada ordinaria,
+            ${velocitaMezzo.superstrada} in superstrada, ${velocitaMezzo.autostrada} in autostrada, sbarre +${TEMPO_SBARRA_MIN} min;
+            volontari +${minutiUscita("volontario")} min di uscita. Prima le ${N_PRIME_SQUADRE} più veloci, poi le altre fino a
+            ${N_PERMANENTI_DA_COPRIRE} sedi permanenti (a Trento, Bolzano e Aosta le prime ${N_SEDI_ZONA_VOLONTARI}).
             Elicottero: tempo di volo indicativo stimato in linea d'aria alla crociera di ${ELI_CROCIERA_KT} kt
             (${NOTA_OPV01}); non conta meteo, spazi aerei, autonomia né disponibilità del mezzo.</p>`);
 
@@ -3473,12 +3519,15 @@ function disegnaGraficoAltimetria(geojson) {
     // ==========================================================
     // SEDI SULLA MAPPA
     // ==========================================================
-    function iconaSedePrimo(ordine, colore) {
+    // Sede centrale più grande e bordata di giallo: si riconosce al volo
+    function iconaSedePrimo(ordine, colore, centrale) {
+        const lato = centrale ? 26 : 20;
+        const bordo = centrale ? `3px solid ${COLORE_SQUADRA}` : "2px solid #121212";
         return L.divIcon({
             className: "",
-            html: `<div style="width:20px;height:20px;border-radius:4px;background:${colore};border:2px solid #121212;box-shadow:0 0 6px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;color:#fff;font:bold 11px Arial;">${ordine}</div>`,
-            iconSize: [20, 20],
-            iconAnchor: [10, 10],
+            html: `<div style="width:${lato}px;height:${lato}px;border-radius:4px;background:${colore};border:${bordo};box-shadow:0 0 6px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;color:#fff;font:bold ${centrale ? 13 : 11}px Arial;box-sizing:border-box;">${ordine}</div>`,
+            iconSize: [lato, lato],
+            iconAnchor: [lato / 2, lato / 2],
         });
     }
 
@@ -3518,7 +3567,7 @@ function disegnaGraficoAltimetria(geojson) {
         layerSediPrimo = L.layerGroup(sediPrimoMostrate.map((voce, i) => {
             const html = popupSede(voce.sede, voce);
             const m = L.marker([voce.sede.lat, voce.sede.lon], {
-                icon: iconaSedePrimo(i + 1, TIPI_SEDE[voce.sede.tipo].colore),
+                icon: iconaSedePrimo(i + 1, TIPI_SEDE[voce.sede.tipo].colore, voce.sede.tipo === "centrale"),
                 title: `${i + 1}º — ${voce.sede.nome}`,
                 zIndexOffset: 200,
             }).bindPopup(html);
@@ -3534,10 +3583,12 @@ function disegnaGraficoAltimetria(geojson) {
         layerSediPrimo = null;
     }
 
-    // Clic su una sede nell'elenco: percorso di soccorso dalla sede
+    // Clic su una sede nell'elenco: percorso "Solo mezzo" dalla sede, lo
+    // stesso calcolo dell'elenco. Premendo poi "Soccorso" si ricalcola con
+    // il tratto a piedi dalla stessa sede (l'uscita resta).
     function tracciaPercorsoDaSede(voce) {
         if (!coordinateTargetCorrenti || !voce) return;
-        profiloPercorsoAttivo = "soccorso";
+        profiloPercorsoAttivo = "auto";
         modalitaPercorsoAttiva = true;
         puntoInAttesa = null;
         evidenziaProfiloPercorso();
@@ -3582,9 +3633,12 @@ function disegnaGraficoAltimetria(geojson) {
         try {
             const sedi = await caricaSedi();
             const renderer = L.canvas({ padding: 0.5 });
-            layerTutteSedi = L.layerGroup(sedi.map(s => {
+            const ordinate = [...sedi].sort((a, b) => (a.tipo === "centrale") - (b.tipo === "centrale"));
+            layerTutteSedi = L.layerGroup(ordinate.map(s => {
+                const centrale = s.tipo === "centrale";
                 const m = L.circleMarker([s.lat, s.lon], {
-                    renderer, radius: 5, weight: 1, color: "#121212",
+                    renderer, radius: centrale ? 9 : 5, weight: centrale ? 3 : 1,
+                    color: centrale ? COLORE_SQUADRA : "#121212",
                     fillColor: (TIPI_SEDE[s.tipo] || TIPI_SEDE.altro).colore, fillOpacity: 0.95,
                     bubblingMouseEvents: false,   // il clic non deve posare punti sulla carta
                 });
@@ -3935,7 +3989,33 @@ function disegnaGraficoAltimetria(geojson) {
         coordMarkerComando = L.marker([coord.lat, coord.lon], {
             icon: iconaComandoCompetente(),
             title: `Comando competente: ${comando.Comando}`,
+            zIndexOffset: -50,   // sotto il quadrato numerato della centrale: lo incornicia
         }).addTo(coordMappaLeaflet);
+
+        // Il rombo va sulla SEDE CENTRALE del Comando (DB sedi), non
+        // sull'indirizzo di comandi.json, che a volte è la sede
+        // amministrativa. Si sceglie la centrale della stessa provincia più
+        // vicina all'indirizzo; se il DB non risponde resta dov'è.
+        const marker = coordMarkerComando;
+        const sigla = String(comando.Provincia || "").toUpperCase();
+        caricaSedi().then(sedi => {
+            if (marker !== coordMarkerComando) return;   // nel frattempo è cambiato il target
+            const centrali = sedi.filter(s => s.tipo === "centrale" && String(s.sigla).toUpperCase() === sigla);
+            if (!centrali.length) return;
+            const d = s => distanzaKmHaversine(s.lat, s.lon, coord.lat, coord.lon);
+            const sede = centrali.reduce((a, b) => (d(b) < d(a) ? b : a));
+            if (d(sede) > 30) return;
+            marker.setLatLng([sede.lat, sede.lon]);
+            if (coordinateTargetCorrenti) {
+                const km = distanzaKmHaversine(sede.lat, sede.lon, coordinateTargetCorrenti.lat, coordinateTargetCorrenti.lon);
+                const az = calcolaAzimut(sede.lat, sede.lon, coordinateTargetCorrenti.lat, coordinateTargetCorrenti.lon);
+                distanza = `<br>${km.toFixed(1)} km dal target — Az ${String(Math.round(az)).padStart(3, "0")}°`;
+            }
+            marker.setPopupContent(`<strong>Comando ${testoSicuro(comando.Comando)}</strong><br>
+                      ${testoSicuro(sede.nome)}<br>
+                      CH VHF ${testoSicuro(canale)}<br>
+                      TEL SO ${testoSicuro(telefono)}${distanza}`);
+        }).catch(() => {});
 
         coordMarkerComando.bindPopup(`<strong>Comando ${testoSicuro(comando.Comando)}</strong><br>
                       CH VHF ${testoSicuro(canale)}<br>

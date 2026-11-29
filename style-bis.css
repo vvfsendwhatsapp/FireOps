@@ -59,3 +59,14 @@
     white-space: normal;
     overflow: visible;
 }
+
+/* Sede centrale nell'elenco Sedi di primo intervento: bordo giallo a sinistra */
+.modal-content .spi-scheda-centrale {
+    border-left: 4px solid var(--primary-color);
+}
+.modal-content .spi-centrale {
+    box-shadow: 0 0 0 2px var(--primary-color);
+}
+.modal-content .spi-in-corso {
+    font-style: italic;
+}
