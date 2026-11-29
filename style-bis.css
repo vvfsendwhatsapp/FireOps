@@ -98,24 +98,30 @@
     background-position: right 10px center;
 }
 
-/* Convertitore: elenco modalità e misure del camion nella stessa casella
-   (larga due pulsanti) */
+/* Convertitore: elenco modalità e misure del camion sono due caselle della
+   griglia come le altre (il contenitore non conta: display contents) */
 .coord-mappa-griglia > .coord-modalita-gruppo {
-    grid-column: span 8;
-    display: flex;
-    gap: 8px;
-    min-width: 0;
+    display: contents;
 }
-.coord-modalita-gruppo > .coord-select-modalita {
-    flex: 1 1 0;
-    min-width: 0;
-}
+.coord-modalita-gruppo > .coord-select-modalita,
 .coord-modalita-gruppo > .coord-camion-misure {
-    flex: 1 1 0;
+    grid-column: span 4;
     min-width: 0;
 }
 @container (max-width: 480px) {
-    .coord-mappa-griglia > .coord-modalita-gruppo {
-        grid-column: span 2;
+    .coord-modalita-gruppo > .coord-select-modalita,
+    .coord-modalita-gruppo > .coord-camion-misure {
+        grid-column: span 1;
+    }
+}
+
+/* Caselle della griglia tutte uguali: stessa altezza su ogni riga e, sul
+   telefono, anche Soccorso largo come gli altri (due per riga, 5 righe) */
+.coord-mappa-griglia {
+    grid-auto-rows: 1fr;
+}
+@container (max-width: 480px) {
+    .coord-mappa-griglia > [data-profilo="soccorso"] {
+        grid-column: span 1;
     }
 }
