@@ -869,8 +869,9 @@ function aggiornaBottoneConverti() {
             });
             aggiornaBottoneConverti();
             // Formato diverso = nuova ricerca: target, percorso e risultati
-            // della ricerca precedente non devono sopravvivere sulla mappa
-            azzeraConvertitore();
+            // della ricerca precedente non devono sopravvivere sulla mappa.
+            // Con "Scelta su mappa" la carta resta dov'è: il punto si sceglie lì.
+            azzeraConvertitore({ mantieniVista: selectFormato.value === "mappa" });
         });
     }
 
@@ -1742,7 +1743,7 @@ document.addEventListener("fireops:comando-attivo-cambiato", (e) => {
         aggiornaStatoBottonePercorso();
     }
 
-    function azzeraConvertitore() {
+    function azzeraConvertitore({ mantieniVista = false } = {}) {
         azzeraPercorso({ mantieniTipologia: false });
 
         coordinateTargetCorrenti = null;
@@ -1754,7 +1755,8 @@ document.addEventListener("fireops:comando-attivo-cambiato", (e) => {
         effemeridiTarget = null;
 
         // Vista riportata sul Comando attivo, o sull'Italia se non c'è
-        if (coordMappaLeaflet) {
+        // (non con "Scelta su mappa": si resta dove si sta guardando)
+        if (coordMappaLeaflet && !mantieniVista) {
             const coordComando = estraiCoordinateComando(comandoAttivoCache);
             if (coordComando) coordMappaLeaflet.setView([coordComando.lat, coordComando.lon], ZOOM_INIZIALE_COMANDO);
             else coordMappaLeaflet.setView([41.9, 12.5], 6);
@@ -1775,12 +1777,17 @@ document.addEventListener("fireops:comando-attivo-cambiato", (e) => {
         aggiornaCursoreMappa();
     }
 
+    const ZOOM_GIA_SUL_PUNTO = 11;
     function centraMappaSulTarget(lat, lon) {
         assicuraMappaCoordInizializzata();
         if (!coordMappaLeaflet) return;
 
         coordinateTargetCorrenti = { lat, lon };
-        coordMappaLeaflet.setView([lat, lon], 15);
+        // Se il punto è già in vista e la carta è già ravvicinata (es. clic
+        // diretto sulla mappa), la vista non si tocca: niente ricentro né zoom
+        const giaInVista = coordMappaLeaflet.getZoom() >= ZOOM_GIA_SUL_PUNTO
+            && coordMappaLeaflet.getBounds().pad(-0.05).contains([lat, lon]);
+        if (!giaInVista) coordMappaLeaflet.setView([lat, lon], 15);
         aggiornaZonaTraffico();
 
         if (coordMarkerTarget) coordMappaLeaflet.removeLayer(coordMarkerTarget);
