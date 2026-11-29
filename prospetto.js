@@ -61,7 +61,7 @@ const SETTORI = [
   ['TAS', 'TAS (Topografia Applicata al Soccorso)', /^tas/],
   ['CFBT', 'CFBT (Compartment Fire Behaviour)', /^cfbt/],
   ['NBCR', 'NBCR (Nucleare Biologico Chimico Radiologico)', /^nbcr/],
-  ['APR', 'APR (Aeromobili a Pilotaggio Remoto)', /^apr/],
+  ['SAPR', 'SAPR (Sistemi Aeromobili a Pilotaggio Remoto)', /^s?apr/],
   ['K9', 'Cinofili K9', /^cinofil/],
   ['PT', 'Patenti terrestri', /^patenteterrestre/],
   ['MMT', 'Macchine movimento terra', /^mmt|^movimentoterra/],
@@ -126,6 +126,9 @@ let rimossi = [];          // persone tolte a mano dal prospetto (turni[k].x = '
 let modMan = null;         // gestione: chiave del nominativo manuale in modifica, 'nuovo' per uno nuovo
 let carico = {stato: 'vuoto', errore: '', ora: null};
 let turni = leggi(LS_TURNI, {});
+// il settore APR ora si chiama SAPR: i ruoli gia' salvati sotto "APR" passano a "SAPR"
+function ruoliSapr(r) { if (r && typeof r === 'object' && r.APR && !r.SAPR) { r.SAPR = r.APR; delete r.APR; } return r; }
+Object.values(turni).forEach(v => { if (v) ruoliSapr(v.r); });
 let coda = leggi(LS_CODA, []);                // [chiave, ...]
 let sync = {stato: '', errore: '', ora: null};
 let nomi = {};                                // chiave → {comando, cognome, nome} per l'invio al foglio
@@ -341,7 +344,7 @@ async function scaricaTurni() {
       if (coda.includes(k) && loc && (loc.ts || 0) >= (v.ts || 0)) return;   // la mia modifica deve ancora partire
       if (!loc || (v.ts || 0) > (loc.ts || 0)) {
         turni[k] = {t: v.t || '', s: v.s || '', ts: v.ts || 0};
-        if (v.r && typeof v.r === 'object' && Object.keys(v.r).length) turni[k].r = v.r;
+        if (v.r && typeof v.r === 'object' && Object.keys(v.r).length) turni[k].r = ruoliSapr(v.r);
         if (v.cx) turni[k].cx = corsiDaTesto(v.cx);
         if (v.qx) turni[k].qx = String(v.qx).toUpperCase();
         if (v.x === '1') turni[k].x = '1';
