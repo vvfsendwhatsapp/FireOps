@@ -371,3 +371,10 @@
     box-shadow: 0 2px 10px rgba(0, 0, 0, .45);
     border: 1px solid #3a414a;
 }
+/* Larghezza fissa del pannello sfondi: quella della barra col righello aperto
+   (sfondi + ＋ − + 6 tasti del righello, più i 6 px di bordo per lato) */
+#coord-mappa .fos.aperto .fos-pan {
+    width: 340px;
+    min-width: 0;
+    max-width: calc(100vw - 20px);
+}

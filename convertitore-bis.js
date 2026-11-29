@@ -3877,21 +3877,6 @@ function disegnaGraficoAltimetria(geojson) {
         pannello.classList.remove("aperto");
     });
 
-    // Il pannello sfondi aperto deve essere largo almeno quanto la barra dei
-    // tasti, che sta dentro il suo bordo inferiore
-    function allargaPannelloSfondi() {
-        const angolo = document.querySelector("#coord-mappa .leaflet-bottom.leaflet-left");
-        const pannello = angolo && angolo.querySelector(".fos.aperto .fos-pan");
-        if (!pannello) return;
-        const fos = pannello.closest(".fos").getBoundingClientRect();
-        const destra = Math.max(...[...angolo.children].map(c => c.getBoundingClientRect().right));
-        // dal bordo sinistro del pannello (6 px prima della barra) a 6 px oltre l'ultimo tasto
-        // (box-sizing border-box: padding e bordo sono già compresi)
-        pannello.style.minWidth = Math.ceil(destra - fos.left + 12) + "px";
-    }
-    new MutationObserver(allargaPannelloSfondi)
-        .observe(document.getElementById("coord-mappa") || document.body, { subtree: true, attributes: true, attributeFilter: ["class"] });
-
     function creaRighello() {
         if (!coordMappaLeaflet || controlloRighello) return;
         const Controllo = L.Control.extend({
