@@ -67,8 +67,8 @@
   "sigla": "AV",
   "provincia": "Avellino",
   "regione": "Campania",
-  "sedi": 8,
-  "convalidate": 0,
+  "sedi": 6,
+  "convalidate": 6,
   "file": "province/AV.geojson"
  },
  {
@@ -107,8 +107,8 @@
   "sigla": "BN",
   "provincia": "Benevento",
   "regione": "Campania",
-  "sedi": 6,
-  "convalidate": 0,
+  "sedi": 5,
+  "convalidate": 5,
   "file": "province/BN.geojson"
  },
  {
@@ -147,8 +147,8 @@
   "sigla": "BZ",
   "provincia": "Bolzano",
   "regione": "Trentino-Alto Adige",
-  "sedi": 351,
-  "convalidate": 9,
+  "sedi": 344,
+  "convalidate": 173,
   "file": "province/BZ.geojson"
  },
  {
@@ -171,8 +171,8 @@
   "sigla": "CE",
   "provincia": "Caserta",
   "regione": "Campania",
-  "sedi": 5,
-  "convalidate": 0,
+  "sedi": 8,
+  "convalidate": 8,
   "file": "province/CE.geojson"
  },
  {
@@ -459,8 +459,8 @@
   "sigla": "NA",
   "provincia": "Napoli",
   "regione": "Campania",
-  "sedi": 28,
-  "convalidate": 0,
+  "sedi": 22,
+  "convalidate": 22,
   "file": "province/NA.geojson"
  },
  {
@@ -539,7 +539,7 @@
   "sigla": "PN",
   "provincia": "Pordenone",
   "regione": "Friuli-Venezia Giulia",
-  "sedi": 6,
+  "sedi": 7,
   "convalidate": 5,
   "file": "province/PN.geojson"
  },
@@ -659,8 +659,8 @@
   "sigla": "SA",
   "provincia": "Salerno",
   "regione": "Campania",
-  "sedi": 14,
-  "convalidate": 0,
+  "sedi": 15,
+  "convalidate": 15,
   "file": "province/SA.geojson"
  },
  {
@@ -731,7 +731,7 @@
   "sigla": "TN",
   "provincia": "Trento",
   "regione": "Trentino-Alto Adige",
-  "sedi": 239,
+  "sedi": 241,
   "convalidate": 238,
   "file": "province/TN.geojson"
  },
