@@ -3404,6 +3404,7 @@ function disegnaGraficoAltimetria(geojson) {
 
         function mostra(voci, inCorso) {
             sediPrimoMostrate = voci;
+            aggiornaSediVisibili();   // nel livello Sedi VVF anche quelle fuori Comando
             const b = box();
             if (!b) return;
             b.innerHTML = voci.map(rigaSede).join("")
@@ -3691,7 +3692,9 @@ function disegnaGraficoAltimetria(geojson) {
 
     // Sedi del DB sulla carta, pallini colorati per tipologia: solo quelle
     // del Comando attivo e, dopo una conversione, anche quelle del Comando
-    // competente sul target (se è un altro). Nessun'altra sede.
+    // competente sul target (se è un altro). Fuori da questi Comandi si
+    // aggiungono solo le sedi di primo intervento sul target: le più vicine
+    // in linea d'aria e quelle dell'elenco "Sedi di primo intervento".
     // Canvas: un migliaio di punti restano fluidi anche sul telefono.
     const btnSediVvf = document.getElementById("btn-coord-sedi-vvf");
     let layerTutteSedi = null;
@@ -3722,11 +3725,26 @@ function disegnaGraficoAltimetria(geojson) {
         await commutaTutteLeSedi();
     }
 
+    // Anche col target nella stessa provincia si ridisegna: cambiano le
+    // sedi di primo intervento degli altri Comandi
     function impostaSiglaCompetenteSedi(sigla) {
-        const nuova = sigla ? String(sigla).trim().toUpperCase() : null;
-        if (nuova === siglaCompetenteSedi) return;
-        siglaCompetenteSedi = nuova;
+        siglaCompetenteSedi = sigla ? String(sigla).trim().toUpperCase() : null;
         aggiornaSediVisibili();
+    }
+
+    // Sedi di primo intervento sul target, anche di altri Comandi
+    const chiaveSede = s => `${s.lat},${s.lon}`;
+    function sediPrimoInterventoSulTarget(sedi) {
+        const chiavi = new Set(sediPrimoMostrate.map(v => chiaveSede(v.sede)));
+        if (coordinateTargetCorrenti) {
+            const { lat, lon } = coordinateTargetCorrenti;
+            sedi.filter(s => TIPI_PRIMO_INTERVENTO.has(s.tipo))
+                .map(s => ({ s, d: distanzaKmHaversine(lat, lon, s.lat, s.lon) }))
+                .sort((a, b) => a.d - b.d)
+                .slice(0, N_SEDI_ZONA_VOLONTARI)
+                .forEach(x => chiavi.add(chiaveSede(x.s)));
+        }
+        return chiavi;
     }
 
     document.addEventListener("fireops:comando-attivo-cambiato", () => aggiornaSediVisibili());
@@ -3745,7 +3763,8 @@ function disegnaGraficoAltimetria(geojson) {
             const sedi = await caricaSedi();
             if (layerTutteSedi) return;   // acceso nel frattempo da un'altra chiamata
             const sigle = sigleSediVisibili();
-            const filtrate = sedi.filter(s => sigle.has(String(s.sigla || "").toUpperCase()));
+            const primo = sediPrimoInterventoSulTarget(sedi);
+            const filtrate = sedi.filter(s => sigle.has(String(s.sigla || "").toUpperCase()) || primo.has(chiaveSede(s)));
             const renderer = L.canvas({ padding: 0.5 });
             const ordinate = [...filtrate].sort((a, b) => (a.tipo === "centrale") - (b.tipo === "centrale"));
             layerTutteSedi = L.layerGroup(ordinate.map(s => {
