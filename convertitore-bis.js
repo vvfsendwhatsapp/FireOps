@@ -1756,6 +1756,7 @@ document.addEventListener("fireops:comando-attivo-cambiato", (e) => {
         coordMarkerTarget = null;
         rimuoviRepartiVoloDallaMappa();
         rimuoviMarkerComandoCompetente();
+        try { impostaSiglaCompetenteSedi(null); } catch (err) { /* livello sedi non ancora pronto */ }
         effemeridiTarget = null;
 
         // Vista riportata sul Comando attivo, o sull'Italia se non c'è
@@ -3688,10 +3689,47 @@ function disegnaGraficoAltimetria(geojson) {
         });
     }
 
-    // Tutte le sedi del DB sulla carta, pallini colorati per tipologia.
+    // Sedi del DB sulla carta, pallini colorati per tipologia: solo quelle
+    // del Comando attivo e, dopo una conversione, anche quelle del Comando
+    // competente sul target (se è un altro). Senza Comando attivo, tutte.
     // Canvas: un migliaio di punti restano fluidi anche sul telefono.
     const btnSediVvf = document.getElementById("btn-coord-sedi-vvf");
     let layerTutteSedi = null;
+    let siglaCompetenteSedi = null;   // provincia del Comando competente sull'ultimo target
+
+    function sigleSediVisibili() {
+        const sigle = new Set();
+        const attivo = comandoAttivoCache && String(comandoAttivoCache.Provincia || "").trim().toUpperCase();
+        if (attivo) sigle.add(attivo);
+        if (siglaCompetenteSedi) sigle.add(siglaCompetenteSedi);
+        return sigle.size ? sigle : null;   // null = nessun filtro
+    }
+
+    function titoloBtnSedi() {
+        if (!btnSediVvf) return;
+        const sigle = sigleSediVisibili();
+        btnSediVvf.title = sigle
+            ? `Mostra o nasconde le sedi VVF del Comando (${[...sigle].join(", ")})`
+            : "Mostra o nasconde sulla mappa tutte le sedi VVF del DB";
+    }
+
+    // Ridisegna il livello (se è acceso) quando cambiano Comando attivo o competente
+    async function aggiornaSediVisibili() {
+        titoloBtnSedi();
+        if (!layerTutteSedi || !coordMappaLeaflet) return;
+        coordMappaLeaflet.removeLayer(layerTutteSedi);
+        layerTutteSedi = null;
+        await commutaTutteLeSedi();
+    }
+
+    function impostaSiglaCompetenteSedi(sigla) {
+        const nuova = sigla ? String(sigla).trim().toUpperCase() : null;
+        if (nuova === siglaCompetenteSedi) return;
+        siglaCompetenteSedi = nuova;
+        aggiornaSediVisibili();
+    }
+
+    document.addEventListener("fireops:comando-attivo-cambiato", () => aggiornaSediVisibili());
 
     async function commutaTutteLeSedi() {
         assicuraMappaCoordInizializzata();
@@ -3705,8 +3743,11 @@ function disegnaGraficoAltimetria(geojson) {
         btnSediVvf.disabled = true;
         try {
             const sedi = await caricaSedi();
+            if (layerTutteSedi) return;   // acceso nel frattempo da un'altra chiamata
+            const sigle = sigleSediVisibili();
+            const filtrate = sigle ? sedi.filter(s => sigle.has(String(s.sigla || "").toUpperCase())) : sedi;
             const renderer = L.canvas({ padding: 0.5 });
-            const ordinate = [...sedi].sort((a, b) => (a.tipo === "centrale") - (b.tipo === "centrale"));
+            const ordinate = [...filtrate].sort((a, b) => (a.tipo === "centrale") - (b.tipo === "centrale"));
             layerTutteSedi = L.layerGroup(ordinate.map(s => {
                 const centrale = s.tipo === "centrale";
                 const m = L.circleMarker([s.lat, s.lon], {
@@ -4430,6 +4471,7 @@ function disegnaGraficoAltimetria(geojson) {
         rendiCopiabile(elToponimo, esitoToponimo.toponimo);
         rendiCopiabile(elQuota, quota);
         mostraComandoCompetente(esitoToponimo.sigla);
+        impostaSiglaCompetenteSedi(esitoToponimo.sigla);
     }
 
     // ==========================================================

@@ -601,6 +601,7 @@ body.map-open {
       display: inline-block;
       flex: none;
 }
+.pg-localizzati .map-legend i.dot-sede { background: #c8102e; border: 1px solid #121212; }
 .pg-localizzati .map-legend i.dot-comando {
       background: #000;
       border: 1px solid var(--red);
@@ -1131,6 +1132,7 @@ body.map-open {
           <span id="legQui"><i class="rombo qui"></i>Comando qui</span>
           <span id="legInt" class="hidden"><i class="rombo int"></i>Comando INT</span>
           <span id="legSel" class="hidden"><i class="rombo sel"></i>Comando sel</span>
+          <span id="legSedi" class="hidden"><i class="dot-sede"></i>Sedi VVF</span>
           <span id="legendUser" class="hidden"><i class="dot-user"></i>La tua posizione</span>
           <span id="legendModo" class="hidden">🧭 Freccia fissa</span>
           <span id="legLnPos" class="hidden"><i class="ln gl"></i>Posizione → comando</span>
@@ -1496,6 +1498,8 @@ body.map-open {
     let userMarker = null;
     let targetMarker = null;
     let linkLines = [];
+    let sediLayer = null;      // sedi VVF del Comando qui e del Comando dell'intervento
+    let sediChiave = "";       // province disegnate: se non cambiano non si ridisegna
     let radioCtrl = null;
     let heading = null;        // gradi dal nord, null = bussola non disponibile
     let compassAsked = false;
@@ -1682,6 +1686,59 @@ body.map-open {
       linkLines.push(m);   // così viene rimossa insieme alle linee
     }
 
+    // ---- Sedi VVF (db/sedi): solo quelle del Comando qui e del Comando
+    // dell'intervento, pallini colorati per tipologia come nel Convertitore ----
+    const TIPI_SEDE = {
+      centrale: ["Sede centrale", "#7a0019"], permanente: ["Permanente", "#c8102e"],
+      volontario: ["Volontario", "#e8790c"], stagionale: ["Sede stagionale", "#c2185b"],
+      presidio: ["Presidio", "#7b4bc4"], rurale: ["Presidio rurale", "#3a8c2f"],
+      aeroportuale: ["Aeroportuale", "#1f6fd1"], portuale: ["Portuale", "#0f9aa8"],
+      sommozzatori: ["Sommozzatori", "#283593"], volo: ["Reparto volo", "#5d4037"],
+      direzione: ["Direzione regionale", "#1d3557"], tlc: ["Telecomunicazioni", "#9e9d24"],
+      didattico: ["Polo didattico", "#b8860b"], altro: ["Altro", "#7a828c"]
+    };
+    let sediDb = null;
+    function caricaSediDb() {
+      if (!sediDb) {
+        sediDb = FireOps.json("sedi/sedi_vvf_convalidate.geojson").then(g => (g.features || []).map(f => {
+          const pp = f.properties || {}, c = (f.geometry || {}).coordinates || [];
+          return {lat: c[1], lon: c[0], nome: pp.nome || "", tipo: pp.tipo || "altro",
+            sigla: String(pp.sigla || "").toUpperCase(), comune: pp.comune || "", tel: pp.telefono || ""};
+        }).filter(x => isFinite(x.lat) && isFinite(x.lon))).catch(e => {sediDb = null; throw e;});
+      }
+      return sediDb;
+    }
+    const escSede = t => String(t == null ? "" : t).replace(/[&<>"]/g, ch => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[ch]));
+    function popupSedeApp(x) {
+      const tipo = (TIPI_SEDE[x.tipo] || TIPI_SEDE.altro)[0];
+      const tel = x.tel ? '<br>📞 <a href="' + telHref(x.tel) + '">' + escSede(x.tel) + "</a>" : "";
+      return "<strong>" + escSede(x.nome) + "</strong><br>" + escSede(tipo) + (x.comune ? " · " + escSede(x.comune) : "")
+        + " (" + escSede(x.sigla) + ")" + tel;
+    }
+    function aggiornaSediMappa(sigle) {
+      const elenco = [...new Set(sigle.filter(Boolean))].sort();
+      const chiave = elenco.join(",");
+      if (chiave === sediChiave && sediLayer) return;
+      sediChiave = chiave;
+      if (sediLayer) {map.removeLayer(sediLayer); sediLayer = null;}
+      document.getElementById("legSedi").classList.add("hidden");
+      if (!elenco.length) return;
+      caricaSediDb().then(sedi => {
+        if (chiave !== sediChiave || !map) return;   // nel frattempo è cambiato il Comando
+        const renderer = L.canvas({padding: 0.5});
+        const scelte = sedi.filter(x => elenco.indexOf(x.sigla) >= 0)
+          .sort((a, b) => (a.tipo === "centrale") - (b.tipo === "centrale"));
+        sediLayer = L.layerGroup(scelte.map(x => {
+          const centrale = x.tipo === "centrale";
+          return L.circleMarker([x.lat, x.lon], {
+            renderer, radius: centrale ? 8 : 5, weight: centrale ? 2.5 : 1, color: "#121212",
+            fillColor: (TIPI_SEDE[x.tipo] || TIPI_SEDE.altro)[1], fillOpacity: 0.95
+          }).bindPopup(popupSedeApp(x));
+        })).addTo(map);
+        document.getElementById("legSedi").classList.toggle("hidden", !scelte.length);
+      }).catch(() => {sediChiave = "";});   // DB non raggiungibile: si riprova al prossimo aggiornamento
+    }
+
     function updateMap(record, pos, target, fit) {
       if (fit === undefined) fit = true;
       const mapEl = document.getElementById("resultMap");
@@ -1740,6 +1797,9 @@ body.map-open {
           .addTo(map)
           .bindPopup("Comando qui: " + quiRec.c);
       }
+      // sedi VVF: Comando mostrato + Comando della mia posizione (se lo so)
+      const quiSedi = (window.FireOpsDial && FireOpsDial.comandoQui) ? FireOpsDial.comandoQui() : null;
+      aggiornaSediMappa([record.pr, quiSedi && quiSedi.pr]);
       // il comando del target è diverso dal mio ("qui"): la barretta laterale dell'etichetta diventa rossa invece che gialla
       radioCtrl.getContainer().classList.toggle("diverso", !!comandoQuiMarker);
       comandoMarker = L.marker([record.lat, record.lon], {icon: comandoIcon(tipoCmd)})
