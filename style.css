@@ -9841,3 +9841,18 @@ body.pros-pop-aperto { overflow: hidden; }
     min-width: 0;
     max-width: calc(100vw - 20px);
 }
+
+/* Convertitore: etichette delle sedi VVF sulla carta (nascoste sotto lo zoom 10) */
+.leaflet-tooltip.sede-etichetta {
+    background: rgba(18, 18, 18, .78);
+    color: #fff;
+    border: 0;
+    border-radius: 4px;
+    box-shadow: none;
+    padding: 1px 5px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.leaflet-tooltip.sede-etichetta::before { display: none; }
+.sedi-etichette-off .leaflet-tooltip.sede-etichetta { display: none; }

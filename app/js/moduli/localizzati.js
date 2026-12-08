@@ -601,6 +601,9 @@ body.map-open {
       display: inline-block;
       flex: none;
 }
+.pg-localizzati .leaflet-tooltip.sede-etichetta { background: rgba(18,18,18,.78); color: #fff; border: 0; border-radius: 4px; box-shadow: none; padding: 1px 5px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.pg-localizzati .leaflet-tooltip.sede-etichetta::before { display: none; }
+.pg-localizzati .sedi-etichette-off .leaflet-tooltip.sede-etichetta { display: none; }
 .pg-localizzati .map-legend i.dot-sede { background: #c8102e; border: 1px solid #121212; }
 .pg-localizzati .map-legend i.dot-comando {
       background: #000;
@@ -1715,6 +1718,17 @@ body.map-open {
       return "<strong>" + escSede(x.nome) + "</strong><br>" + escSede(tipo) + (x.comune ? " · " + escSede(x.comune) : "")
         + " (" + escSede(x.sigla) + ")" + tel;
     }
+    function etichettaSedeApp(x) {
+      const nome = String(x.nome || "").replace(/^vigili del fuoco\s*[-–]\s*/i, "").trim();
+      const m = nome.match(/^(?:distaccamento|presidio|sede|nucleo|reparto)\b.*? di (.+)$/i);
+      const luogo = m ? m[1] : (nome || x.comune);
+      if (x.tipo === "centrale") return "Centrale " + luogo;
+      if (x.tipo === "permanente" || x.tipo === "volontario") return luogo;
+      return luogo + " (" + (TIPI_SEDE[x.tipo] || TIPI_SEDE.altro)[0].toLowerCase() + ")";
+    }
+    function etichetteSediPerZoom() {
+      if (map) map.getContainer().classList.toggle("sedi-etichette-off", map.getZoom() < 10);
+    }
     function aggiornaSediMappa(sigle) {
       const elenco = [...new Set(sigle.filter(Boolean))].sort();
       const chiave = elenco.join(",");
@@ -1726,15 +1740,22 @@ body.map-open {
       caricaSediDb().then(sedi => {
         if (chiave !== sediChiave || !map) return;   // nel frattempo è cambiato il Comando
         const renderer = L.canvas({padding: 0.5});
-        const scelte = sedi.filter(x => elenco.indexOf(x.sigla) >= 0)
-          .sort((a, b) => (a.tipo === "centrale") - (b.tipo === "centrale"));
+        // doppioni del DB (nodo e area OSM della stessa sede): uno solo
+        const scelte = [];
+        sedi.filter(x => elenco.indexOf(x.sigla) >= 0).forEach(x => {
+          if (!scelte.some(t => t.tipo === x.tipo && haversine(t.lat, t.lon, x.lat, x.lon) < 0.15)) scelte.push(x);
+        });
+        scelte.sort((a, b) => (a.tipo === "centrale") - (b.tipo === "centrale"));
         sediLayer = L.layerGroup(scelte.map(x => {
           const centrale = x.tipo === "centrale";
           return L.circleMarker([x.lat, x.lon], {
             renderer, radius: centrale ? 8 : 5, weight: centrale ? 2.5 : 1, color: "#121212",
             fillColor: (TIPI_SEDE[x.tipo] || TIPI_SEDE.altro)[1], fillOpacity: 0.95
-          }).bindPopup(popupSedeApp(x));
+          }).bindTooltip(escSede(etichettaSedeApp(x)), {permanent: true, direction: "right", offset: [centrale ? 8 : 6, 0], className: "sede-etichetta"})
+            .bindPopup(popupSedeApp(x));
         })).addTo(map);
+        if (!map._etichetteSedi) {map._etichetteSedi = true; map.on("zoomend", etichetteSediPerZoom);}
+        etichetteSediPerZoom();
         document.getElementById("legSedi").classList.toggle("hidden", !scelte.length);
       }).catch(() => {sediChiave = "";});   // DB non raggiungibile: si riprova al prossimo aggiornamento
     }

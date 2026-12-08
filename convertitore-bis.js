@@ -3151,7 +3151,6 @@ function disegnaGraficoAltimetria(geojson) {
     // elicotteri), direzioni, TLC e poli didattici.
     const TIPI_PRIMO_INTERVENTO = new Set(["centrale", "permanente", "volontario", "stagionale", "presidio",
         "rurale", "aeroportuale", "portuale", "sommozzatori"]);
-    const TIPI_PERMANENTI = new Set(["centrale", "permanente"]);
     // Minuti dall'allarme alla partenza, per tipo di sede: si leggono da
     // db/competenze/config.json (voce "tipi" → uscita_min), così competenze e
     // convertitore danno gli stessi tempi. Questi sono i valori di riserva.
@@ -3169,16 +3168,12 @@ function disegnaGraficoAltimetria(geojson) {
     }).catch(err => console.warn("Uscita sedi: config competenze non letto, uso i valori predefiniti", err));
     const minutiUscita = tipo => uscitaPerTipo[tipo] || 0;
     // Elenco a due tempi: prima le 3 squadre più veloci (se ne calcolano 4,
-    // una di margine) e si mostrano subito; poi si continua finché
-    // nell'elenco ci sono 3 sedi permanenti (centrale o distaccamento
-    // permanente). Nelle province coi corpi volontari (Trento, Bolzano,
-    // Aosta) le permanenti non ci sono: lì bastano le prime 6.
+    // una di margine) e si mostrano subito; poi si continua finché le 6 più
+    // veloci sono sicure. In più, se non c'è già, la Sede centrale più vicina.
     const N_PRIME_SQUADRE = 3;
     const N_PRIMO_GIRO = N_PRIME_SQUADRE + 1;
-    const N_PERMANENTI_DA_COPRIRE = 3;
-    const SIGLE_ZONA_VOLONTARI = new Set(["TN", "BZ", "AO"]);
-    const N_SEDI_ZONA_VOLONTARI = 6;
-    const N_MAX_PERCORSI = 15;            // tetto: oltre, l'elenco si chiude con quello che c'è
+    const N_SEDI_ELENCO = 6;              // sedi di primo intervento in elenco (più la Centrale più vicina)
+    const N_MAX_PERCORSI = 10;            // tetto: oltre, l'elenco si chiude con quello che c'è
     // Stima OTTIMISTICA per decidere se una sede non ancora calcolata può
     // ancora entrare nell'elenco: strada appena più lunga della linea d'aria
     const FATTORE_TORTUOSITA_OTTIMISTA = 1.15;
@@ -3329,7 +3324,6 @@ function disegnaGraficoAltimetria(geojson) {
             if (b) b.innerHTML = `<p class="pagina-nota">Nessuna sede operativa nel DB.</p>`;
             return;
         }
-        const zonaVolontari = SIGLE_ZONA_VOLONTARI.has(String(coda[0].sigla || "").toUpperCase());
 
         // Il profilo soccorso si carica una volta prima delle richieste in
         // parallelo, o ognuna lo ricaricherebbe per conto suo
@@ -3361,14 +3355,11 @@ function disegnaGraficoAltimetria(geojson) {
             return gruppo.length;
         }
 
-        // Tempo dell'ultima sede che serve all'elenco (3ª permanente, o 6ª in
-        // zona volontari): finché una sede non calcolata potrebbe arrivare
+        // Tempo dell'ultima sede che serve all'elenco (la 6ª): finché una sede non calcolata potrebbe arrivare
         // prima, si continua. Così una sede vicina ma "stimata" male (es.
         // la Centrale) non resta fuori solo perché in coda era più indietro.
         function soglia() {
-            if (zonaVolontari) return calcolate.length >= N_SEDI_ZONA_VOLONTARI ? calcolate[N_SEDI_ZONA_VOLONTARI - 1].totale : Infinity;
-            const perm = calcolate.filter(v => TIPI_PERMANENTI.has(v.sede.tipo));
-            return perm.length >= N_PERMANENTI_DA_COPRIRE ? perm[N_PERMANENTI_DA_COPRIRE - 1].totale : Infinity;
+            return calcolate.length >= N_SEDI_ELENCO ? calcolate[N_SEDI_ELENCO - 1].totale : Infinity;
         }
         const ottimista = s => s.distanzaAriaKm * FATTORE_TORTUOSITA_OTTIMISTA / velocitaMezzo.ordinaria * 60 + minutiUscita(s.tipo);
         const prossimaInCoda = () => {
@@ -3394,12 +3385,10 @@ function disegnaGraficoAltimetria(geojson) {
             return c ? [...out, c].sort((a, b) => a.totale - b.totale) : out;
         };
 
-        // Elenco da mostrare: TUTTE le sedi calcolate, in ordine di tempo.
-        // Il calcolo si ferma quando ci sono 3 permanenti (6 sedi in zona
-        // volontari), ma le volontarie e le rurali già calcolate restano in
-        // elenco anche se arrivano dopo la 3ª permanente.
+        // Elenco da mostrare: le 6 più veloci, in ordine di tempo (più la
+        // Centrale più vicina, se non è già fra queste).
         function elencoFinale() {
-            return conCentrale(calcolate.slice());
+            return conCentrale(calcolate.slice(0, N_SEDI_ELENCO));
         }
 
         function mostra(voci, inCorso) {
@@ -3408,7 +3397,7 @@ function disegnaGraficoAltimetria(geojson) {
             const b = box();
             if (!b) return;
             b.innerHTML = voci.map(rigaSede).join("")
-                + (inCorso ? `<p class="pagina-nota spi-in-corso">⏳ Calcolo delle altre sedi in corso${zonaVolontari ? "" : ` (fino a ${N_PERMANENTI_DA_COPRIRE} permanenti)`}…</p>` : "");
+                + (inCorso ? `<p class="pagina-nota spi-in-corso">⏳ Calcolo delle altre sedi in corso (le ${N_SEDI_ELENCO} più veloci)…</p>` : "");
             disegnaSediPrimoSuMappa();
         }
 
@@ -3500,7 +3489,7 @@ function disegnaGraficoAltimetria(geojson) {
             come il tasto "Solo mezzo": niente tratto a piedi). Mezzo VVF a ${velocitaMezzo.ordinaria} km/h su strada ordinaria,
             ${velocitaMezzo.superstrada} in superstrada, ${velocitaMezzo.autostrada} in autostrada, sbarre +${TEMPO_SBARRA_MIN} min;
             volontari +${minutiUscita("volontario")} min di uscita. Prima le ${N_PRIME_SQUADRE} più veloci, poi le altre fino a
-            ${N_PERMANENTI_DA_COPRIRE} sedi permanenti (a Trento, Bolzano e Aosta le prime ${N_SEDI_ZONA_VOLONTARI}).
+            ${N_SEDI_ELENCO} sedi, più la Sede centrale più vicina se non è già fra queste.
             Elicottero: tempo di volo indicativo stimato in linea d'aria alla crociera di ${ELI_CROCIERA_KT} kt
             (${NOTA_OPV01}); non conta meteo, spazi aerei, autonomia né disponibilità del mezzo.</p>`);
 
@@ -3741,13 +3730,37 @@ function disegnaGraficoAltimetria(geojson) {
             sedi.filter(s => TIPI_PRIMO_INTERVENTO.has(s.tipo))
                 .map(s => ({ s, d: distanzaKmHaversine(lat, lon, s.lat, s.lon) }))
                 .sort((a, b) => a.d - b.d)
-                .slice(0, N_SEDI_ZONA_VOLONTARI)
+                .slice(0, N_SEDI_ELENCO)
                 .forEach(x => chiavi.add(chiaveSede(x.s)));
         }
         return chiavi;
     }
 
     document.addEventListener("fireops:comando-attivo-cambiato", () => aggiornaSediVisibili());
+
+    // Etichetta corta sulla carta: il luogo, con la tipologia se non è
+    // ovvia dal colore ("Vigili del fuoco - Distaccamento di Cesena" → "Cesena")
+    function etichettaSede(s) {
+        const nome = String(s.nome || "").replace(/^vigili del fuoco\s*[-–]\s*/i, "").trim();
+        const m = nome.match(/^(?:distaccamento|presidio|sede|nucleo|reparto)\b.*? di (.+)$/i);
+        const luogo = m ? m[1] : (nome || s.comune || "");
+        if (s.tipo === "centrale") return `Centrale ${luogo}`;
+        if (["permanente", "volontario"].includes(s.tipo)) return luogo;
+        return `${luogo} (${(TIPI_SEDE[s.tipo] || TIPI_SEDE.altro).etichetta.toLowerCase()})`;
+    }
+    // Doppioni del DB (nodo e area OSM della stessa sede): uno solo
+    function senzaDoppioni(sedi) {
+        const tenute = [];
+        sedi.forEach(s => {
+            if (!tenute.some(t => t.tipo === s.tipo && distanzaKmHaversine(t.lat, t.lon, s.lat, s.lon) < 0.15)) tenute.push(s);
+        });
+        return tenute;
+    }
+    // Sotto lo zoom 10 le etichette si nascondono: la provincia intera resta leggibile
+    function etichetteSediPerZoom() {
+        if (!coordMappaLeaflet) return;
+        coordMappaLeaflet.getContainer().classList.toggle("sedi-etichette-off", coordMappaLeaflet.getZoom() < 10);
+    }
 
     async function commutaTutteLeSedi() {
         assicuraMappaCoordInizializzata();
@@ -3764,7 +3777,7 @@ function disegnaGraficoAltimetria(geojson) {
             if (layerTutteSedi) return;   // acceso nel frattempo da un'altra chiamata
             const sigle = sigleSediVisibili();
             const primo = sediPrimoInterventoSulTarget(sedi);
-            const filtrate = sedi.filter(s => sigle.has(String(s.sigla || "").toUpperCase()) || primo.has(chiaveSede(s)));
+            const filtrate = senzaDoppioni(sedi.filter(s => sigle.has(String(s.sigla || "").toUpperCase()) || primo.has(chiaveSede(s))));
             const renderer = L.canvas({ padding: 0.5 });
             const ordinate = [...filtrate].sort((a, b) => (a.tipo === "centrale") - (b.tipo === "centrale"));
             layerTutteSedi = L.layerGroup(ordinate.map(s => {
@@ -3775,10 +3788,18 @@ function disegnaGraficoAltimetria(geojson) {
                     fillColor: (TIPI_SEDE[s.tipo] || TIPI_SEDE.altro).colore, fillOpacity: 0.95,
                     bubblingMouseEvents: false,   // il clic non deve posare punti sulla carta
                 });
+                m.bindTooltip(testoSicuro(etichettaSede(s)), {
+                    permanent: true, direction: "right", offset: [centrale ? 9 : 6, 0], className: "sede-etichetta",
+                });
                 m.bindPopup(() => popupSede({ ...s, distanzaAriaKm: 0 }, null));
                 m.on("click", () => usaSedeComePartenza(s.lat, s.lon, popupSede(s, null), s.tipo));
                 return m;
             })).addTo(coordMappaLeaflet);
+            if (!coordMappaLeaflet._etichetteSedi) {
+                coordMappaLeaflet._etichetteSedi = true;
+                coordMappaLeaflet.on("zoomend", etichetteSediPerZoom);
+            }
+            etichetteSediPerZoom();
             btnSediVvf.classList.add("attivo");
         } catch (err) {
             console.error("Sedi VVF: DB non disponibile:", err);
