@@ -3691,7 +3691,7 @@ function disegnaGraficoAltimetria(geojson) {
 
     // Sedi del DB sulla carta, pallini colorati per tipologia: solo quelle
     // del Comando attivo e, dopo una conversione, anche quelle del Comando
-    // competente sul target (se è un altro). Senza Comando attivo, tutte.
+    // competente sul target (se è un altro). Nessun'altra sede.
     // Canvas: un migliaio di punti restano fluidi anche sul telefono.
     const btnSediVvf = document.getElementById("btn-coord-sedi-vvf");
     let layerTutteSedi = null;
@@ -3702,15 +3702,15 @@ function disegnaGraficoAltimetria(geojson) {
         const attivo = comandoAttivoCache && String(comandoAttivoCache.Provincia || "").trim().toUpperCase();
         if (attivo) sigle.add(attivo);
         if (siglaCompetenteSedi) sigle.add(siglaCompetenteSedi);
-        return sigle.size ? sigle : null;   // null = nessun filtro
+        return sigle;   // vuoto = nessuna sede (senza Comando non si mostra tutta Italia)
     }
 
     function titoloBtnSedi() {
         if (!btnSediVvf) return;
         const sigle = sigleSediVisibili();
-        btnSediVvf.title = sigle
+        btnSediVvf.title = sigle.size
             ? `Mostra o nasconde le sedi VVF del Comando (${[...sigle].join(", ")})`
-            : "Mostra o nasconde sulla mappa tutte le sedi VVF del DB";
+            : "Sedi VVF: scegli prima il Comando attivo";
     }
 
     // Ridisegna il livello (se è acceso) quando cambiano Comando attivo o competente
@@ -3745,7 +3745,7 @@ function disegnaGraficoAltimetria(geojson) {
             const sedi = await caricaSedi();
             if (layerTutteSedi) return;   // acceso nel frattempo da un'altra chiamata
             const sigle = sigleSediVisibili();
-            const filtrate = sigle ? sedi.filter(s => sigle.has(String(s.sigla || "").toUpperCase())) : sedi;
+            const filtrate = sedi.filter(s => sigle.has(String(s.sigla || "").toUpperCase()));
             const renderer = L.canvas({ padding: 0.5 });
             const ordinate = [...filtrate].sort((a, b) => (a.tipo === "centrale") - (b.tipo === "centrale"));
             layerTutteSedi = L.layerGroup(ordinate.map(s => {
