@@ -1,5 +1,8 @@
 // ==========================================================
-// FireOps VVF — CONVERTITORE COORDINATE
+// FireOps VVF — CONVERTITORE COORDINATE (BIS - Test)
+// Copia di convertitore.js caricata solo da index-bis.html: in più ha le
+// "Sedi di primo intervento" (DB sedi + Reparti Volo con AW139) e il
+// livello "Sedi VVF" sulla carta. La produzione resta su convertitore.js.
 // File indipendente: da includere in index.html DOPO <script src="script.js">
 //     <script src="convertitore.js"></script>
 // ==========================================================
@@ -866,8 +869,9 @@ function aggiornaBottoneConverti() {
             });
             aggiornaBottoneConverti();
             // Formato diverso = nuova ricerca: target, percorso e risultati
-            // della ricerca precedente non devono sopravvivere sulla mappa
-            azzeraConvertitore();
+            // della ricerca precedente non devono sopravvivere sulla mappa.
+            // Con "Scelta su mappa" la carta resta dov'è: il punto si sceglie lì.
+            azzeraConvertitore({ mantieniVista: selectFormato.value === "mappa" });
         });
     }
 
@@ -1287,9 +1291,11 @@ if (contenitoreFormCoord) {
     function iconaComandoCompetente() {
         return L.divIcon({
             className: "",
-            html: `<div style="width:18px;height:18px;transform:rotate(45deg);background:#121212;border:2px solid ${COLORE_SQUADRA};box-shadow:0 0 6px rgba(0,0,0,.6);"></div>`,
-            iconSize: [18, 18],
-            iconAnchor: [9, 9],
+            // 22 px: sotto il quadrato numerato della centrale (26 px) ne
+            // spuntano solo le punte
+            html: `<div style="width:22px;height:22px;transform:rotate(45deg);background:#121212;border:2px solid ${COLORE_SQUADRA};box-shadow:0 0 6px rgba(0,0,0,.6);box-sizing:border-box;"></div>`,
+            iconSize: [22, 22],
+            iconAnchor: [11, 11],
         });
     }
 
@@ -1635,6 +1641,8 @@ function iconaFrecciaDirezione(colore, azimutGradi) {
         if (!contenitore || typeof L === "undefined") return;
 
         coordMappaLeaflet = L.map("coord-mappa").setView([41.9, 12.5], 6);
+        // In basso a sinistra, in fila: sfondi · zoom · righello (vedi style-bis.css)
+        coordMappaLeaflet.zoomControl.setPosition("bottomleft");
         /* Selettore sfondi condiviso di FireOps (sfondo + uno in trasparenza
            sopra); il vecchio selettore a destra resta solo come ripiego */
         if (window.FireOpsSfondi) {
@@ -1649,6 +1657,7 @@ function iconaFrecciaDirezione(colore, azimutGradi) {
         }
 
         coordMappaLeaflet.on("click", (e) => {
+            if (clicMisura(e)) return;   // righello attivo: il clic è suo
             if (puntoInAttesa === "partenza" && coordinateTargetCorrenti) {
                 popupPuntoPartenza = null;
                 puntoInAttesa = null;
@@ -1668,6 +1677,13 @@ function iconaFrecciaDirezione(colore, azimutGradi) {
             });
             osservatoreDimensione.observe(contenitore);
         }
+
+        // Sedi VVF accese di default (a fine giro: il codice del livello sta
+        // più in basso nel file)
+        setTimeout(() => {
+            try { if (!layerTutteSedi) commutaTutteLeSedi(); } catch (err) { console.warn("Sedi VVF di default:", err); }
+            try { creaRighello(); } catch (err) { console.warn("Righello:", err); }
+        }, 0);
     }
 
     assicuraMappaCoordInizializzata();
@@ -1731,7 +1747,7 @@ document.addEventListener("fireops:comando-attivo-cambiato", (e) => {
         aggiornaStatoBottonePercorso();
     }
 
-    function azzeraConvertitore() {
+    function azzeraConvertitore({ mantieniVista = false } = {}) {
         azzeraPercorso({ mantieniTipologia: false });
 
         coordinateTargetCorrenti = null;
@@ -1743,7 +1759,8 @@ document.addEventListener("fireops:comando-attivo-cambiato", (e) => {
         effemeridiTarget = null;
 
         // Vista riportata sul Comando attivo, o sull'Italia se non c'è
-        if (coordMappaLeaflet) {
+        // (non con "Scelta su mappa": si resta dove si sta guardando)
+        if (coordMappaLeaflet && !mantieniVista) {
             const coordComando = estraiCoordinateComando(comandoAttivoCache);
             if (coordComando) coordMappaLeaflet.setView([coordComando.lat, coordComando.lon], ZOOM_INIZIALE_COMANDO);
             else coordMappaLeaflet.setView([41.9, 12.5], 6);
@@ -1764,12 +1781,17 @@ document.addEventListener("fireops:comando-attivo-cambiato", (e) => {
         aggiornaCursoreMappa();
     }
 
+    const ZOOM_GIA_SUL_PUNTO = 11;
     function centraMappaSulTarget(lat, lon) {
         assicuraMappaCoordInizializzata();
         if (!coordMappaLeaflet) return;
 
         coordinateTargetCorrenti = { lat, lon };
-        coordMappaLeaflet.setView([lat, lon], 15);
+        // Se il punto è già in vista e la carta è già ravvicinata (es. clic
+        // diretto sulla mappa), la vista non si tocca: niente ricentro né zoom
+        const giaInVista = coordMappaLeaflet.getZoom() >= ZOOM_GIA_SUL_PUNTO
+            && coordMappaLeaflet.getBounds().pad(-0.05).contains([lat, lon]);
+        if (!giaInVista) coordMappaLeaflet.setView([lat, lon], 15);
         aggiornaZonaTraffico();
 
         if (coordMarkerTarget) coordMappaLeaflet.removeLayer(coordMarkerTarget);
@@ -1982,7 +2004,7 @@ function aggiornaStatoBottonePercorso() {
     if (btnHelicottero) {
         btnHelicottero.disabled = !coordinateTargetCorrenti;
         btnHelicottero.title = coordinateTargetCorrenti
-            ? "Mostra i due Reparti Volo più vicini al target"
+            ? "Sedi di primo intervento e Reparti Volo più vicini al target"
             : "Converti prima delle coordinate: serve un target";
     }
 
@@ -2035,7 +2057,7 @@ function attivaProfiloPercorso(profilo) {
         return;
     }
     if (elInfoPercorso) elInfoPercorso.textContent =
-        `${ETICHETTE_PROFILO_PERCORSO[profilo]}: clicca sulla mappa la posizione della squadra VF.`;
+        `${profilo === "auto" ? titoloMezzo() : ETICHETTE_PROFILO_PERCORSO[profilo]}: clicca sulla mappa la posizione della squadra VF.`;
 }
 
 aggiornaStatoBottonePercorso();
@@ -2191,7 +2213,7 @@ ${puntiTraccia}
     // Il total-time di BRouter nasce da un modello fisico pensato per la
     // bici: sui profili a piedi dà tempi poco credibili. Qui:
     //  - a piedi: DIN 33466 (club alpini DAV/SAC)
-    //  - in auto: tratto per tratto dal tipo di strada di OSM
+    //  - col mezzo: tratto per tratto, velocità costanti del camion VVF per tipo di strada
     // I fattori sono moltiplicatori da tarare sull'esperienza della Sala:
     // 1.0 = escursionista allenato senza carico / auto civile senza traffico.
     // ==========================================================
@@ -2269,19 +2291,25 @@ ${puntiTraccia}
         return Math.round(minuti * FATTORE_TEMPO_PIEDI);
     }
 
-    // Velocità MEDIE, non limiti: incroci, curve e centri abitati
-    // compresi. Sulle sterrate conta il grado del fondo (tracktype).
-    const VELOCITA_STRADA_KMH = {
-        motorway: 100, motorway_link: 60,
-        trunk: 80, trunk_link: 50,
-        primary: 60, primary_link: 40,
-        secondary: 50, secondary_link: 35,
-        tertiary: 40, tertiary_link: 30,
-        unclassified: 35, road: 30,
-        residential: 25, living_street: 10, service: 15,
-        track: 15,
-    };
+    // Velocità del MEZZO VVF in soccorso: COSTANTI per tipo di strada, le
+    // stesse del calcolo delle zone di competenza (db/competenze/config.json,
+    // voce "velocita"; script/profilo_camion.py). I limiti segnati non le
+    // abbassano. Le piste forestali, che OSRM non percorre e BRouter sì,
+    // restano a velocità per grado del fondo.
+    const VELOCITA_MEZZO_PREDEFINITE = { ordinaria: 60, autostrada: 90, superstrada: 90, svincolo: 60 };
+    let velocitaMezzo = { ...VELOCITA_MEZZO_PREDEFINITE };
     const VELOCITA_STERRATO_KMH = { grade1: 25, grade2: 20, grade3: 15, grade4: 10, grade5: 8 };
+    const VELOCITA_PISTA_KMH = 15;
+
+    // Un solo posto dove cambiare le velocità: il config delle competenze
+    FireOps.caricaJson("/FireOps/db/competenze/config.json").then(cfg => {
+        const v = cfg && cfg.velocita;
+        if (!v) return;
+        Object.keys(VELOCITA_MEZZO_PREDEFINITE).forEach(k => {
+            const n = parseFloat(v[k]);
+            if (n > 0) velocitaMezzo[k] = n;
+        });
+    }).catch(err => console.warn("Velocità mezzo: config competenze non letto, uso i valori predefiniti", err));
 
     function velocitaTratto(tagTesto) {
         const tag = {};
@@ -2289,15 +2317,12 @@ ${puntiTraccia}
             const i = coppia.indexOf("=");
             if (i > 0) tag[coppia.slice(0, i)] = coppia.slice(i + 1);
         });
-        let v = VELOCITA_STRADA_KMH[tag.highway] || 30;
-        if (tag.highway === "track" && VELOCITA_STERRATO_KMH[tag.tracktype]) {
-            v = VELOCITA_STERRATO_KMH[tag.tracktype];
-        }
-        // Il limite segnato vale solo se numerico ("IT:urban" si ignora);
-        // si viaggia in media sotto il limite, non al limite
-        const limite = parseFloat(tag.maxspeed);
-        if (!Number.isNaN(limite) && limite > 0) v = Math.min(v, limite * 0.85);
-        return Math.max(v, 5);
+        const hw = tag.highway || "";
+        if (hw === "track") return VELOCITA_STERRATO_KMH[tag.tracktype] || VELOCITA_PISTA_KMH;
+        if (hw === "motorway") return velocitaMezzo.autostrada;
+        if (hw === "trunk") return velocitaMezzo.superstrada;
+        if (hw === "motorway_link" || hw === "trunk_link") return velocitaMezzo.svincolo;
+        return velocitaMezzo.ordinaria;
     }
 
     // BRouter mette nella risposta una tabella "messages": prima riga
@@ -2406,13 +2431,53 @@ assign initialcost =
         return dati.profileid;
     }
 
+    // brouter.de è un server pubblico gratuito: con troppe richieste insieme
+    // (le Sedi di primo intervento ne fanno parecchie) risponde con errori di
+    // sovraccarico. Quindi: al massimo 2 richieste alla volta da tutta la
+    // pagina, e nuovi tentativi con attesa crescente sugli errori
+    // temporanei. Gli errori "veri" (punto fuori dalla rete, nessun
+    // percorso) non si ritentano.
+    const BROUTER_MAX_CONTEMPORANEE = 2;
+    const BROUTER_ATTESE_MS = [1200, 3000];      // due nuovi tentativi
+    let brouterAttive = 0;
+    const brouterInCoda = [];
+    let ultimoErroreBRouter = "";
+
+    async function turnoBRouter() {
+        if (brouterAttive < BROUTER_MAX_CONTEMPORANEE) { brouterAttive++; return; }
+        await new Promise(r => brouterInCoda.push(r));   // il posto lo passa chi finisce
+    }
+    function fineTurnoBRouter() {
+        const prossimo = brouterInCoda.shift();
+        if (prossimo) prossimo(); else brouterAttive--;
+    }
+    const erroreDefinitivo = msg => /not mapped|no track|island|out of range|target.*not|from-position|to-position/i.test(msg);
+
     async function richiestaBRouter(lonlats, profilo, nogos) {
         const url = `https://brouter.de/brouter?lonlats=${lonlats}&profile=${encodeURIComponent(profilo)}&alternativeidx=0&format=geojson`
             + (nogos && nogos.length ? "&nogos=" + nogos.map(n => `${n.lon.toFixed(6)},${n.lat.toFixed(6)},${Math.round(n.r)}`).join("|") : "");
-        const risposta = await fetch(url);
-        const testo = await risposta.text();
-        if (!risposta.ok) throw new Error(testo || "HTTP " + risposta.status);
-        return JSON.parse(testo);
+        for (let tentativo = 0; ; tentativo++) {
+            await turnoBRouter();
+            let errore;
+            try {
+                const risposta = await fetch(url);
+                const testo = await risposta.text();
+                if (risposta.ok) {
+                    try { return JSON.parse(testo); }
+                    catch (e) { errore = new Error("risposta non valida: " + testo.slice(0, 120)); }
+                } else {
+                    errore = new Error((testo || "").trim().slice(0, 200) || "HTTP " + risposta.status);
+                }
+            } catch (e) {
+                errore = new Error("server non raggiungibile (" + e.message + ")");
+            } finally {
+                fineTurnoBRouter();
+            }
+            ultimoErroreBRouter = errore.message;
+            if (erroreDefinitivo(errore.message) || tentativo >= BROUTER_ATTESE_MS.length) throw errore;
+            console.warn(`BRouter: ${errore.message} — nuovo tentativo fra ${BROUTER_ATTESE_MS[tentativo]} ms`);
+            await new Promise(r => setTimeout(r, BROUTER_ATTESE_MS[tentativo]));
+        }
     }
 
     // Prima il profilo soccorso (con un secondo tentativo a profilo
@@ -2431,9 +2496,15 @@ assign initialcost =
     }
 
     /* Aggancio per il controllo camion (sottopassi, altezza, larghezza): lo fornisce
-       percorso-camion-bis.js, caricato solo in index-bis (modalità test). In produzione
+       percorso-camion-bis.js, caricato da index.html e da index-bis.html. Se manca,
        window.FireOps.PercorsoCamion non esiste e il percorso resta quello di sempre. */
     const camion = () => (window.FireOps && window.FireOps.PercorsoCamion) || null;
+
+    // Mezzo dell'elenco a comparsa: "camion" (controllo sottopassi e misure)
+    // o "autovettura" (nessun limite di altezza/larghezza). "Soccorso" usa
+    // sempre il camion.
+    let veicoloScelto = "camion";
+    const titoloMezzo = () => (veicoloScelto === "camion" ? "🚒 Camion" : "🚗 Autovettura");
 
     // Sbarre e cancelli attraversati, dalla tabella "messages" di BRouter
     // (coordinate in milionesimi di grado)
@@ -2484,65 +2555,210 @@ assign initialcost =
 
     // Un solo motore per tre modalità: "soccorso" fa mezzo + piedi,
     // "auto" solo il mezzo, "piedi" solo a piedi dalla squadra
-    async function calcolaPercorsoSoccorso(latP, lonP, latT, lonT, azimut, distanzaAriaKm, promessaQuote, modalita = "soccorso") {
+    // Calcolo puro, senza disegnare: lo usano sia il percorso sulla carta sia
+    // l'elenco delle Sedi di primo intervento, così i tempi sono identici.
+    // Tratto col mezzo da P ad A, con il controllo camion (sottopassi) della modalità test
+    async function trattoMezzo(latP, lonP, latA, lonA, usaCamion = true) {
+        let auto = null;
+        try {
+            auto = await percorsoAutoSoccorso(`${lonP},${latP}|${lonA},${latA}`);
+        } catch (err) {
+            console.warn("Tratto col mezzo non calcolabile:", err);
+            return { auto: null, controlloCamion: null };
+        }
+        // Ostacoli per il camion lungo il tratto; quelli che il mezzo non passa
+        // (altezza/larghezza) si evitano ricalcolando con zone vietate (nogos)
+        let controlloCamion = null;
+        if (usaCamion && camion()) {
+            try {
+                const ris = await camion().controlla(coordinatePercorso(auto.geojson), async nogos =>
+                    percorsoAutoSoccorso(`${lonP},${latP}|${lonA},${latA}`, nogos));
+                if (ris) { controlloCamion = ris; if (ris.auto) auto = ris.auto; }
+            } catch (err) { console.warn("Controllo camion non riuscito:", err); }
+        }
+        return { auto, controlloCamion };
+    }
+
+    function fineDelTratto(auto, latP, lonP) {
+        const c = auto ? coordinatePercorso(auto.geojson) : [];
+        return c.length ? { lat: c[c.length - 1][1], lon: c[c.length - 1][0] } : { lat: latP, lon: lonP };
+    }
+
+    async function trattoPiedi(latA, lonA, latT, lonT) {
+        try {
+            return await richiestaBRouter(`${lonA},${latA}|${lonT},${latT}`, PROFILO_PIEDI_BROUTER);
+        } catch (err) {
+            console.warn("Tratto a piedi non calcolabile:", err);
+            return null;
+        }
+    }
+
+    // Minuti del mezzo (sbarre comprese) e a piedi, come nel riquadro
+    function minutiMezzo(auto) {
+        if (!auto) return 0;
+        const prop = (auto.geojson.features && auto.geojson.features[0].properties) || {};
+        let m = tempoAutoMin(prop);
+        if (m === null) { const sec = parseFloat(prop["total-time"]); m = Number.isNaN(sec) ? 0 : Math.round(sec / 60); }
+        return m + (auto.profiloSoccorso ? sbarreDalPercorso(prop).length * TEMPO_SBARRA_MIN : 0);
+    }
+    function minutiPiedi(g) {
+        const c = g ? coordinatePercorso(g) : [];
+        if (!c.length) return 0;
+        const km = (parseFloat(((g.features && g.features[0].properties) || {})["track-length"]) || 0) / 1000;
+        const d = dislivelliFiltrati(c.map(x => parseFloat(x[2])));
+        return tempoPiediCAIMin(c) ?? tempoPiediMin(km, d.salita, d.discesa) ?? 0;
+    }
+    const lunghezzaM = g => (g ? parseFloat(((g.features && g.features[0].properties) || {})["track-length"]) || 0 : 0);
+
+    // Il tratto a piedi corre ancora su strada asfaltata? Allora il mezzo può
+    // andare più avanti. Dalla tabella "messages" del percorso a piedi si
+    // prendono i punti in cui finisce un tratto percorribile dal mezzo:
+    // strade (non sentieri, scale, pedonali) senza fondo sterrato, o piste
+    // con fondo duro (grade1 o asfalto). Coordinate in milionesimi di grado.
+    const STRADE_MEZZO = new Set(["motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link",
+        "secondary", "secondary_link", "tertiary", "tertiary_link", "unclassified", "residential",
+        "living_street", "service", "road"]);
+    const FONDI_STERRATI = /^(unpaved|gravel|fine_gravel|dirt|earth|ground|grass|mud|sand|compacted|pebblestone|rock|woodchips)$/;
+    const FONDI_DURI = /^(asphalt|paved|concrete|concrete:plates|paving_stones|sett|cobblestone)$/;
+
+    function trattoPercorribileDalMezzo(tagTesto) {
+        const tag = {};
+        String(tagTesto || "").split(/\s+/).forEach(c => { const k = c.indexOf("="); if (k > 0) tag[c.slice(0, k)] = c.slice(k + 1); });
+        if (STRADE_MEZZO.has(tag.highway)) return !FONDI_STERRATI.test(tag.surface || "");
+        if (tag.highway === "track") return tag.tracktype === "grade1" || FONDI_DURI.test(tag.surface || "");
+        return false;
+    }
+
+    function puntiAvanzamentoMezzo(g) {
+        const prop = g && g.features && g.features[0] && g.features[0].properties;
+        const m = prop && prop.messages;
+        if (!Array.isArray(m) || m.length < 2) return [];
+        const t = m[0];
+        const iLon = t.indexOf("Longitude"), iLat = t.indexOf("Latitude"), iTag = t.indexOf("WayTags");
+        if (iLon < 0 || iLat < 0 || iTag < 0) return [];
+        const righe = m.slice(1).map(r => ({
+            lon: parseFloat(r[iLon]) / 1e6, lat: parseFloat(r[iLat]) / 1e6, ok: trattoPercorribileDalMezzo(r[iTag]),
+        })).filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lon));
+        const punti = [];
+        // il più lontano: l'ultimo punto su strada prima del tratto finale a piedi
+        for (let k = righe.length - 1; k >= 0; k--) if (righe[k].ok) { punti.push(righe[k]); break; }
+        // ripiego: la fine della strada percorsa subito dopo il punto di cambio
+        let k = 0;
+        while (k < righe.length && righe[k].ok) k++;
+        if (k > 0 && !punti.some(p => p === righe[k - 1])) punti.push(righe[k - 1]);
+        return punti;
+    }
+
+    // Calcolo puro, senza disegnare: lo usano sia il percorso sulla carta sia
+    // l'elenco delle Sedi di primo intervento, così i tempi sono identici.
+    async function calcolaTrattiSoccorso(latP, lonP, latT, lonT, modalita = "soccorso") {
         const conMezzo = modalita !== "piedi";
         const conPiedi = modalita !== "auto";
 
         // 1 — Col mezzo, verso il target
-        let auto = null;
-        if (conMezzo) {
-            try {
-                auto = await percorsoAutoSoccorso(`${lonP},${latP}|${lonT},${latT}`);
-            } catch (err) {
-                console.warn("Tratto col mezzo non calcolabile:", err);
-            }
-        }
-        // Modalità test: ostacoli per il camion lungo il tratto col mezzo; quelli che il mezzo
-        // non passa (altezza/larghezza) si evitano ricalcolando con zone vietate (nogos)
-        let controlloCamion = null;
-        if (auto && camion()) {
-            try {
-                const ris = await camion().controlla(coordinatePercorso(auto.geojson), async nogos =>
-                    percorsoAutoSoccorso(`${lonP},${latP}|${lonT},${latT}`, nogos));
-                if (ris) { controlloCamion = ris; if (ris.auto) auto = ris.auto; }
-            } catch (err) { console.warn("Controllo camion non riuscito:", err); }
-        }
-        const coordAuto = auto ? coordinatePercorso(auto.geojson) : [];
-        const propAuto = (auto && auto.geojson.features && auto.geojson.features[0].properties) || {};
-        const fineAuto = coordAuto.length
-            ? { lat: coordAuto[coordAuto.length - 1][1], lon: coordAuto[coordAuto.length - 1][0] }
-            : { lat: latP, lon: lonP };
-        const restanteM = distanzaKmHaversine(fineAuto.lat, fineAuto.lon, latT, lonT) * 1000;
+        const usaCamion = modalita === "soccorso" || veicoloScelto === "camion";
+        let { auto, controlloCamion } = conMezzo ? await trattoMezzo(latP, lonP, latT, lonT, usaCamion) : { auto: null, controlloCamion: null };
+        let avanzato = false;   // il mezzo è andato oltre il primo punto di cambio (step 3)
+        let fineAuto = fineDelTratto(auto, latP, lonP);
+        let restanteM = distanzaKmHaversine(fineAuto.lat, fineAuto.lon, latT, lonT) * 1000;
 
         // 2 — A piedi: dal punto di cambio, o dalla squadra in "solo piedi"
-        let coordPiedi = [], propPiedi = {};
-        if (conPiedi && restanteM > SOGLIA_TRATTO_PIEDI_M) {
-            try {
-                const g = await richiestaBRouter(`${fineAuto.lon},${fineAuto.lat}|${lonT},${latT}`, PROFILO_PIEDI_BROUTER);
-                coordPiedi = coordinatePercorso(g);
-                propPiedi = (g.features && g.features[0].properties) || {};
-            } catch (err) {
-                console.warn("Tratto a piedi non calcolabile:", err);
+        let gPiedi = (conPiedi && restanteM > SOGLIA_TRATTO_PIEDI_M) ? await trattoPiedi(fineAuto.lat, fineAuto.lon, latT, lonT) : null;
+
+        // 3 — Se il tratto a piedi passa ancora su strada asfaltata, il mezzo
+        //     prosegue fin lì: BRouter ferma il mezzo nel punto di strada più
+        //     vicino al target in linea d'aria, che non è sempre il più avanti
+        //     lungo il cammino. Si accetta solo se a piedi resta meno strada
+        //     e il tempo totale non peggiora.
+        if (modalita === "soccorso" && auto && gPiedi) {
+            const totalePrima = minutiMezzo(auto) + minutiPiedi(gPiedi);
+            for (const punto of puntiAvanzamentoMezzo(gPiedi)) {
+                if (distanzaKmHaversine(punto.lat, punto.lon, fineAuto.lat, fineAuto.lon) * 1000 < SOGLIA_TRATTO_PIEDI_M) continue;
+                const nuovo = await trattoMezzo(latP, lonP, punto.lat, punto.lon, usaCamion);
+                if (!nuovo.auto) continue;
+                const nuovaFine = fineDelTratto(nuovo.auto, latP, lonP);
+                const nuovoResto = distanzaKmHaversine(nuovaFine.lat, nuovaFine.lon, latT, lonT) * 1000;
+                const nuoviPiedi = nuovoResto > SOGLIA_TRATTO_PIEDI_M ? await trattoPiedi(nuovaFine.lat, nuovaFine.lon, latT, lonT) : null;
+                if (nuovoResto > SOGLIA_TRATTO_PIEDI_M && !nuoviPiedi) continue;
+                const totaleDopo = minutiMezzo(nuovo.auto) + minutiPiedi(nuoviPiedi);
+                if (lunghezzaM(nuoviPiedi) < lunghezzaM(gPiedi) && totaleDopo <= totalePrima) {
+                    auto = nuovo.auto; controlloCamion = nuovo.controlloCamion; avanzato = true;
+                    fineAuto = nuovaFine; restanteM = nuovoResto; gPiedi = nuoviPiedi;
+                    break;
+                }
             }
         }
+
+        const coordAuto = auto ? coordinatePercorso(auto.geojson) : [];
+        const propAuto = (auto && auto.geojson.features && auto.geojson.features[0].properties) || {};
+        const coordPiedi = gPiedi ? coordinatePercorso(gPiedi) : [];
+        const propPiedi = (gPiedi && gPiedi.features && gPiedi.features[0].properties) || {};
+
+        const haCambio = coordAuto.length > 0 && coordPiedi.length > 0;
+        const fermoPrima = modalita === "auto" && coordAuto.length > 0 && restanteM > SOGLIA_TRATTO_PIEDI_M;
+        const sbarre = (auto && auto.profiloSoccorso) ? sbarreDalPercorso(propAuto) : [];
+
+        // Misure e tempi
+        const kmAuto = (parseFloat(propAuto["track-length"]) || 0) / 1000;
+        const kmPiedi = (parseFloat(propPiedi["track-length"]) || 0) / 1000;
+        let minAuto = 0;
+        if (coordAuto.length) {
+            minAuto = tempoAutoMin(propAuto);
+            if (minAuto === null) {
+                const sec = parseFloat(propAuto["total-time"]);
+                minAuto = Number.isNaN(sec) ? 0 : Math.round(sec / 60);
+            }
+            minAuto += sbarre.length * TEMPO_SBARRA_MIN;
+        }
+        const dislPiedi = dislivelliFiltrati(coordPiedi.map(c => parseFloat(c[2])));
+        // Modello CAI sulla traccia con le quote; la DIN 33466 resta come
+        // ripiego se BRouter non ha restituito le quote
+        const minPiedi = coordPiedi.length
+            ? (tempoPiediCAIMin(coordPiedi) ?? tempoPiediMin(kmPiedi, dislPiedi.salita, dislPiedi.discesa) ?? 0)
+            : 0;
+        const minTotale = minAuto + minPiedi + (haCambio ? TEMPO_CAMBIO_MEZZO_MIN : 0);
+
+        return {
+            conMezzo, auto, controlloCamion, avanzato, coordAuto, propAuto, fineAuto, restanteM,
+            coordPiedi, propPiedi, haCambio, fermoPrima, sbarre,
+            kmAuto, kmPiedi, minAuto, minPiedi, minTotale,
+        };
+    }
+
+    // Minuti di uscita della sede da cui parte il percorso. Lo imposta chi
+    // traccia il percorso da una sede, con le coordinate della sede: vale
+    // finché la partenza resta lì (anche cambiando tipologia di percorso);
+    // da qualsiasi altro punto la squadra è già fuori e l'uscita è 0.
+    let uscitaPartenza = null;   // { lat, lon, minuti } oppure null
+
+    // Tempo che l'elenco Sedi di primo intervento ha dato per la sede da cui
+    // si traccia il percorso: se la carta (che controlla anche i sottopassi
+    // del camion) trova un tempo diverso, il riquadro lo segnala
+    let tempoAttesoDaElenco = null;   // { lat, lon, minuti } oppure null
+
+    async function calcolaPercorsoSoccorso(latP, lonP, latT, lonT, azimut, distanzaAriaKm, promessaQuote, modalita = "soccorso") {
+        ultimoErroreBRouter = "";
+        const uscita = (uscitaPartenza && Math.abs(uscitaPartenza.lat - latP) < 1e-7
+            && Math.abs(uscitaPartenza.lon - lonP) < 1e-7) ? uscitaPartenza : null;
+        const r = await calcolaTrattiSoccorso(latP, lonP, latT, lonT, modalita);
+        const { conMezzo, auto, controlloCamion, coordAuto, fineAuto, restanteM, coordPiedi,
+                haCambio, fermoPrima, sbarre, kmAuto, kmPiedi, minAuto, minPiedi } = r;
 
         const quote = await promessaQuote;
         if (!coordAuto.length && !coordPiedi.length) {
             ultimoGeojsonPercorso = null;
             aggiornaOverlayPercorso(null, {
-                titolo: TITOLI_MODALITA[modalita],
+                titolo: modalita === "auto" ? titoloMezzo() : TITOLI_MODALITA[modalita],
                 azimut, distanzaAriaKm, quotaPartenza: quote.partenza, quotaArrivo: quote.arrivo,
-                avviso: "⚠️ Percorso non calcolabile: BRouter non raggiungibile o punti fuori dalla rete viaria.",
+                avviso: "⚠️ Percorso non calcolabile" + (ultimoErroreBRouter
+                    ? `. BRouter: ${testoSicuro(ultimoErroreBRouter)}`
+                    : ": BRouter non raggiungibile o punti fuori dalla rete viaria."),
             });
             nascondiGraficoAltimetria("Percorso non calcolato: nessun dato altimetrico disponibile.");
             return;
         }
 
-        const haCambio = coordAuto.length > 0 && coordPiedi.length > 0;
-        // Solo mezzo che non arriva al target: va detto dove si ferma
-        const fermoPrima = modalita === "auto" && coordAuto.length > 0 && restanteM > SOGLIA_TRATTO_PIEDI_M;
         ultimoPuntoCambio = (haCambio || fermoPrima) ? fineAuto : null;
-        const sbarre = (auto && auto.profiloSoccorso) ? sbarreDalPercorso(propAuto) : [];
         ultimeSbarre = sbarre;
 
         // Disegno: mezzo pieno, piedi puntinato, cambio e sbarre segnati
@@ -2571,27 +2787,6 @@ assign initialcost =
         coordLineaPercorso = gruppo.addTo(coordMappaLeaflet);
         coordMappaLeaflet.fitBounds(gruppo.getBounds(), { padding: [30, 30] });
 
-        // Misure e tempi
-        const kmAuto = (parseFloat(propAuto["track-length"]) || 0) / 1000;
-        const kmPiedi = (parseFloat(propPiedi["track-length"]) || 0) / 1000;
-
-        let minAuto = 0;
-        if (coordAuto.length) {
-            minAuto = tempoAutoMin(propAuto);
-            if (minAuto === null) {
-                const s = parseFloat(propAuto["total-time"]);
-                minAuto = Number.isNaN(s) ? 0 : Math.round(s / 60);
-            }
-            minAuto += sbarre.length * TEMPO_SBARRA_MIN;
-        }
-        const dislPiedi = dislivelliFiltrati(coordPiedi.map(c => parseFloat(c[2])));
-        // Modello CAI sulla traccia con le quote; la DIN 33466 resta come
-        // ripiego se BRouter non ha restituito le quote
-        const minPiedi = coordPiedi.length
-            ? (tempoPiediCAIMin(coordPiedi) ?? tempoPiediMin(kmPiedi, dislPiedi.salita, dislPiedi.discesa) ?? 0)
-            : 0;
-        const minTotale = minAuto + minPiedi + (haCambio ? TEMPO_CAMBIO_MEZZO_MIN : 0);
-
         // Esportazione e altimetria su un'unica traccia continua
         ultimoGeojsonPercorso = {
             type: "FeatureCollection",
@@ -2604,13 +2799,16 @@ assign initialcost =
         const altimetria = disegnaGraficoAltimetria(ultimoGeojsonPercorso);
 
         // In "soccorso" i due tratti si vedono separati; nelle modalità
-        // a tratto unico bastano distanza e tempo totali
+        // a tratto unico bastano distanza e tempo totali. Se si parte da una
+        // sede, l'uscita è una voce a sé e rientra nel tempo totale.
+        const minUscita = (uscita && uscita.minuti && conMezzo) ? uscita.minuti : 0;
         const tratti = [];
-        if (haCambio) {
-            tratti.push(`🚒 Mezzo: ${kmAuto.toFixed(2)} km · ${testoDurata(minAuto)}`);
-            tratti.push(`🥾 A piedi: ${kmPiedi.toFixed(2)} km · ${testoDurata(minPiedi)}`);
+        if (minUscita) tratti.push(`🏠 Uscita dalla sede: ${testoDurata(minUscita)}`);
+        if (haCambio || minUscita) {
+            if (coordAuto.length) tratti.push(`🚒 Mezzo: ${kmAuto.toFixed(2)} km · ${testoDurata(minAuto)}`);
+            if (coordPiedi.length) tratti.push(`🥾 A piedi: ${kmPiedi.toFixed(2)} km · ${testoDurata(minPiedi)}`);
         }
-        if (sbarre.length) tratti.push(`🚧 Sbarre/cancelli: ${sbarre.length}`);
+        if (sbarre.length) tratti.push(`🚧 Sbarre/cancelli: ${sbarre.length} (+${sbarre.length * TEMPO_SBARRA_MIN} min)`);
         if (controlloCamion && camion()) tratti.push(...camion().righe(controlloCamion));
 
         let avviso = null;
@@ -2618,13 +2816,31 @@ assign initialcost =
         else if (conMezzo && !coordAuto.length) avviso = "⚠️ Tratto col mezzo non calcolabile: solo a piedi.";
         else if (fermoPrima) avviso = `⚠️ Il mezzo si ferma a ${Math.round(restanteM)} m dal target (in linea d'aria).`;
 
+        // Confronto con l'elenco (che calcola solo il mezzo): si confronta il
+        // tratto col mezzo più l'uscita; il tratto a piedi non conta
+        const atteso = tempoAttesoDaElenco;
+        if ((modalita === "auto" || modalita === "soccorso") && atteso
+            && Math.abs(atteso.lat - latP) < 1e-7 && Math.abs(atteso.lon - lonP) < 1e-7) {
+            const trovato = minAuto + minUscita;
+            if (trovato !== atteso.minuti) {
+                const evitati = (controlloCamion && controlloCamion.evitati) ? controlloCamion.evitati.length : 0;
+                const motivi = [];
+                if (r.avanzato) motivi.push("il mezzo prosegue su strada asfaltata più vicino al target");
+                if (evitati) motivi.push(`il camion evita ${evitati} sottopass${evitati === 1 ? "o" : "i"}/limit${evitati === 1 ? "e" : "i"} di altezza o larghezza`);
+                if (!motivi.length) motivi.push("percorso ricalcolato diversamente");
+                const diff = `${trovato > atteso.minuti ? "+" : ""}${trovato - atteso.minuti} min`;
+                const testo = `⚠️ Mezzo: ${testoDurata(trovato)} invece di ${testoDurata(atteso.minuti)} dell'elenco (${diff}): ${motivi.join("; ")}.`;
+                avviso = avviso ? `${avviso}<br>${testo}` : testo;
+            }
+        }
+
         aggiornaOverlayPercorso(null, {
-            titolo: TITOLI_MODALITA[modalita],
+            titolo: modalita === "auto" ? titoloMezzo() : TITOLI_MODALITA[modalita],
             azimut, distanzaAriaKm,
             quotaPartenza: quote.partenza,
             quotaArrivo: quote.arrivo,
             distanzaKm: kmAuto + kmPiedi,
-            tempoMin: minTotale,
+            tempoMin: r.minTotale + minUscita,
             dislivelloPositivo: altimetria ? altimetria.dislivelloPositivo : null,
             dislivelloNegativo: altimetria ? altimetria.dislivelloNegativo : null,
             tratti, avviso,
@@ -2896,71 +3112,400 @@ function disegnaGraficoAltimetria(geojson) {
         if (modaleRepartiVolo) modaleRepartiVolo.style.display = "none";
     }
 
-    async function mostraRepartiVoloPiuVicini() {
+    // ==========================================================
+    // SEDI DI PRIMO INTERVENTO (solo BIS) — sostituisce "Reparti Volo".
+    //
+    // Due elenchi nello stesso modale:
+    //  1. le 6 sedi VVF più vicine al target per TEMPO di arrivo col
+    //     percorso di soccorso (stesso profilo BRouter e stesso modello
+    //     di velocità del tasto "Percorso di soccorso"); alle sedi
+    //     volontarie si aggiungono 5 minuti per l'uscita;
+    //  2. i Reparti Volo più vicini, con distanza, azimut e tempo
+    //     stimato dell'elicottero AW139 (pianificazione e decollo +
+    //     volo in crociera + avvicinamento).
+    // Le sedi vengono da db/sedi/sedi_vvf_convalidate.geojson, i Reparti
+    // Volo da db/repartivolovvf.json (che ha i contatti).
+    // ==========================================================
+    const PERCORSO_DB_SEDI = "/FireOps/db/sedi/sedi_vvf_convalidate.geojson";
+
+    // Stesse etichette e stessi colori di db/sedi/sedi.html
+    const TIPI_SEDE = {
+        centrale:     { etichetta: "Sede centrale",       colore: "#7a0019" },
+        permanente:   { etichetta: "Permanente",          colore: "#c8102e" },
+        volontario:   { etichetta: "Volontario",          colore: "#e8790c" },
+        stagionale:   { etichetta: "Sede stagionale",     colore: "#c2185b" },
+        presidio:     { etichetta: "Presidio",            colore: "#7b4bc4" },
+        rurale:       { etichetta: "Presidio rurale",     colore: "#3a8c2f" },
+        aeroportuale: { etichetta: "Aeroportuale",        colore: "#1f6fd1" },
+        portuale:     { etichetta: "Portuale",            colore: "#0f9aa8" },
+        sommozzatori: { etichetta: "Sommozzatori",        colore: "#283593" },
+        volo:         { etichetta: "Reparto volo",        colore: "#5d4037" },
+        direzione:    { etichetta: "Direzione regionale", colore: "#1d3557" },
+        tlc:          { etichetta: "Telecomunicazioni",   colore: "#9e9d24" },
+        didattico:    { etichetta: "Polo didattico",      colore: "#b8860b" },
+        altro:        { etichetta: "Altro",               colore: "#7a828c" },
+    };
+
+    // Sedi che escono sul territorio. Fuori solo volo (è l'elenco
+    // elicotteri), direzioni, TLC e poli didattici.
+    const TIPI_PRIMO_INTERVENTO = new Set(["centrale", "permanente", "volontario", "stagionale", "presidio",
+        "rurale", "aeroportuale", "portuale", "sommozzatori"]);
+    const TIPI_PERMANENTI = new Set(["centrale", "permanente"]);
+    // Minuti dall'allarme alla partenza, per tipo di sede: si leggono da
+    // db/competenze/config.json (voce "tipi" → uscita_min), così competenze e
+    // convertitore danno gli stessi tempi. Questi sono i valori di riserva.
+    const USCITA_PREDEFINITA_MIN = { volontario: 5 };
+    let uscitaPerTipo = { ...USCITA_PREDEFINITA_MIN };
+    FireOps.caricaJson("/FireOps/db/competenze/config.json").then(cfg => {
+        const tipi = cfg && cfg.tipi;
+        if (!tipi) return;
+        const letti = {};
+        Object.entries(tipi).forEach(([t, v]) => {
+            const n = parseFloat(v && v.uscita_min);
+            if (n >= 0) letti[t] = n;
+        });
+        uscitaPerTipo = letti;
+    }).catch(err => console.warn("Uscita sedi: config competenze non letto, uso i valori predefiniti", err));
+    const minutiUscita = tipo => uscitaPerTipo[tipo] || 0;
+    // Elenco a due tempi: prima le 3 squadre più veloci (se ne calcolano 4,
+    // una di margine) e si mostrano subito; poi si continua finché
+    // nell'elenco ci sono 3 sedi permanenti (centrale o distaccamento
+    // permanente). Nelle province coi corpi volontari (Trento, Bolzano,
+    // Aosta) le permanenti non ci sono: lì bastano le prime 6.
+    const N_PRIME_SQUADRE = 3;
+    const N_PRIMO_GIRO = N_PRIME_SQUADRE + 1;
+    const N_PERMANENTI_DA_COPRIRE = 3;
+    const SIGLE_ZONA_VOLONTARI = new Set(["TN", "BZ", "AO"]);
+    const N_SEDI_ZONA_VOLONTARI = 6;
+    const N_MAX_PERCORSI = 15;            // tetto: oltre, l'elenco si chiude con quello che c'è
+    // Stima OTTIMISTICA per decidere se una sede non ancora calcolata può
+    // ancora entrare nell'elenco: strada appena più lunga della linea d'aria
+    const FATTORE_TORTUOSITA_OTTIMISTA = 1.15;
+    const N_RICHIESTE_PARALLELE = 2;      // = limite di brouter.de impostato più su
+    const FATTORE_TORTUOSITA_STIMA = 1.4; // strada/linea d'aria: per scegliere le sedi e come ripiego
+    const VELOCITA_STIMA_KMH = 50;
+
+    // Elicottero AW139: valori prudenziali, da tarare col Reparto Volo
+    const ELI_MODELLO = "AW139";
+    const ELI_CROCIERA_KT = 150;          // crociera AW139 150-165 kt: si tiene il valore basso
+    // Si mostra solo il tempo di volo indicativo: pianificazione e decollo
+    // sono fuori, come da Direttiva OPV-VVF 01 (prontezza max 30')
+    const NOTA_OPV01 = "Direttiva OPV01: previsti massimo 30' per pianificazione e decollo";
+    const N_REPARTI_VOLO = 3;
+
+    let sediCache = null;
+    let sediPrimoMostrate = [];
+    let layerSediPrimo = null;
+    let tokenPrimoIntervento = 0;   // un target nuovo invalida i calcoli ancora in corso
+
+    function nomeBreveSede(nome) {
+        return String(nome || "Sede VVF").replace(/^vigili del fuoco\s*-\s*/i, "").trim() || "Sede VVF";
+    }
+
+    async function caricaSedi() {
+        if (sediCache) return sediCache;
+        const dati = await FireOps.caricaJson(PERCORSO_DB_SEDI);
+        sediCache = (dati.features || []).map(f => {
+            const p = f.properties || {};
+            const c = f.geometry && f.geometry.coordinates;
+            if (!Array.isArray(c)) return null;
+            const lat = parseFloat(c[1]), lon = parseFloat(c[0]);
+            if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+            return {
+                lat, lon,
+                nome: nomeBreveSede(p.nome || p.nome_osm),
+                tipo: TIPI_SEDE[p.tipo] ? p.tipo : "altro",
+                comune: p.comune || "", sigla: p.sigla || "",
+                via: p.via || "", telefono: p.telefono || "",
+            };
+        }).filter(Boolean);
+        return sediCache;
+    }
+
+    function etichettaTipoSede(tipo) {
+        const t = TIPI_SEDE[tipo] || TIPI_SEDE.altro;
+        return `<span class="spi-tipo" style="--c:${t.colore}">${t.etichetta}</span>`;
+    }
+
+    // Tempo dalla sede: SOLO MEZZO (come il tasto "Solo mezzo", senza tratto
+    // a piedi né controllo sottopassi): una richiesta a BRouter per sede,
+    // così l'elenco arriva in pochi secondi
+    async function tempoMezzoDaSede(sede, latT, lonT) {
+        try {
+            const auto = await percorsoAutoSoccorso(`${sede.lon},${sede.lat}|${lonT},${latT}`);
+            const f = auto.geojson && auto.geojson.features && auto.geojson.features[0];
+            if (!f) throw new Error("nessun percorso");
+            const fine = fineDelTratto(auto, sede.lat, sede.lon);
+            const restoM = distanzaKmHaversine(fine.lat, fine.lon, latT, lonT) * 1000;
+            const minAuto = minutiMezzo(auto);
+            return {
+                stimato: false,
+                profiloSoccorso: !!auto.profiloSoccorso,
+                minutiPercorso: minAuto,
+                minAuto,
+                minPiedi: 0,
+                distanzaStradaKm: (parseFloat(f.properties["track-length"]) || 0) / 1000,
+                kmPiedi: 0,
+                sbarre: auto.profiloSoccorso ? sbarreDalPercorso(f.properties).length : 0,
+                restoPiediM: restoM > SOGLIA_TRATTO_PIEDI_M ? restoM : 0,
+            };
+        } catch (err) {
+            console.warn("Sedi di primo intervento: percorso non calcolato per", sede.nome, err.message);
+            return {
+                stimato: true,
+                minutiPercorso: Math.round(sede.distanzaAriaKm * FATTORE_TORTUOSITA_STIMA / VELOCITA_STIMA_KMH * 60),
+                minAuto: null, minPiedi: 0, distanzaStradaKm: null, kmPiedi: 0, sbarre: 0, restoPiediM: 0,
+            };
+        }
+    }
+
+    // Solo volo, in linea d'aria alla crociera: niente pianificazione,
+    // accensione e decollo (vedi NOTA_OPV01)
+    function tempiElicottero(distanzaKm) {
+        return { volo: Math.max(1, Math.round(distanzaKm / (ELI_CROCIERA_KT * 1.852) * 60)) };
+    }
+
+    const azimutTesto = az => `Az ${String(Math.round(az) % 360).padStart(3, "0")}°`;
+
+    function rigaSede(voce, i) {
+        const t = voce.tempi;
+        const dettagli = [etichettaTipoSede(voce.sede.tipo)];
+        if (voce.sede.comune) dettagli.push(testoSicuro(voce.sede.comune + (voce.sede.sigla ? ` (${voce.sede.sigla})` : "")));
+        dettagli.push(t.distanzaStradaKm !== null
+            ? `${distanzaDoppia(t.distanzaStradaKm, 1)} su strada`
+            : "strada n.d.");
+        dettagli.push(`${distanzaDoppia(voce.sede.distanzaAriaKm, 1)} in aria`);
+        if (t.sbarre) dettagli.push(`${t.sbarre} sbarr${t.sbarre === 1 ? "a" : "e"}`);
+        if (t.restoPiediM && !t.minPiedi) dettagli.push(`mezzo a ${Math.round(t.restoPiediM)} m dal target`);
+        if (t.stimato) dettagli.push(`<span class="spi-stima">tempo stimato: BRouter non ha risposto</span>`);
+
+        return `<div class="reparto-volo-scheda${voce.sede.tipo === "centrale" ? " spi-scheda-centrale" : ""}">
+            <button type="button" class="reparto-volo-testata spi-sede-testata" data-indice="${i}">
+                <span class="reparto-volo-distintivo spi-distintivo-sede${voce.sede.tipo === "centrale" ? " spi-centrale" : ""}" style="background:${TIPI_SEDE[voce.sede.tipo].colore};">${i + 1}º</span>
+                <span class="nome">${testoSicuro(voce.sede.nome)}</span>
+                <span class="distanza">${t.stimato ? "~" : ""}${testoDurata(voce.totale)}</span>
+                <span class="azimut">${azimutTesto(voce.azimut)}</span>
+            </button>
+            <div class="spi-dettaglio">${dettagli.join(" · ")}</div>
+        </div>`;
+    }
+
+    function rigaReparto(voce, i) {
+        const e = voce.eli;
+        return `<div class="reparto-volo-scheda">
+            <button type="button" class="reparto-volo-testata spi-volo-testata" data-indice="${i}">
+                <span class="reparto-volo-distintivo">${i + 1}º</span>
+                <span class="nome">${testoSicuro(nomeDelReparto(voce.record, i))}</span>
+                <span class="distanza">~${testoDurata(e.volo)} volo</span>
+                <span class="azimut">${azimutTesto(voce.azimut)}</span>
+            </button>
+            <div class="spi-dettaglio">${distanzaDoppia(voce.distanzaKm, 1)} in linea d'aria ·
+                tempo di volo indicativo stimato a ${ELI_CROCIERA_KT} kt (${NOTA_OPV01})</div>
+        </div>`;
+    }
+
+    async function calcolaSediVicine(token, latT, lonT) {
+        const box = () => (token === tokenPrimoIntervento ? document.getElementById("spi-sedi") : null);
+        let sedi;
+        try {
+            sedi = await caricaSedi();
+        } catch (err) {
+            const b = box();
+            if (b) b.innerHTML = `<p class="pagina-nota" style="color:var(--danger-color);">Impossibile leggere <code>db/sedi</code>: ${testoSicuro(err.message)}</p>`;
+            return;
+        }
+
+        // Ordine di calcolo: tempo STIMATO (linea d'aria × tortuosità a
+        // velocità ordinaria, più l'uscita), così un volontario vicino ma
+        // lento scende già nella coda
+        const stimaMin = s => s.distanzaAriaKm * FATTORE_TORTUOSITA_STIMA / velocitaMezzo.ordinaria * 60 + minutiUscita(s.tipo);
+        const coda = sedi
+            .filter(s => TIPI_PRIMO_INTERVENTO.has(s.tipo))
+            .map(s => ({ ...s, distanzaAriaKm: distanzaKmHaversine(s.lat, s.lon, latT, lonT) }))
+            .sort((a, b) => stimaMin(a) - stimaMin(b));
+        if (!coda.length) {
+            const b = box();
+            if (b) b.innerHTML = `<p class="pagina-nota">Nessuna sede operativa nel DB.</p>`;
+            return;
+        }
+        const zonaVolontari = SIGLE_ZONA_VOLONTARI.has(String(coda[0].sigla || "").toUpperCase());
+
+        // Il profilo soccorso si carica una volta prima delle richieste in
+        // parallelo, o ognuna lo ricaricherebbe per conto suo
+        try { await idProfiloSoccorso(); } catch (err) { /* ripiego auto civile dentro percorsoAutoSoccorso */ }
+
+        const calcolate = [];
+        const prese = [];
+        let k = 0;
+
+        async function calcolaAltre(quante) {
+            const gruppo = [];
+            while (k < coda.length && gruppo.length < quante) {
+                const s = coda[k++];
+                // doppioni del DB: stessa tipologia a meno di 150 m (nodo e area OSM)
+                if (prese.some(c => c.tipo === s.tipo && distanzaKmHaversine(c.lat, c.lon, s.lat, s.lon) < 0.15)) continue;
+                prese.push(s);
+                gruppo.push(s);
+            }
+            const tempi = await Promise.all(gruppo.map(s => tempoMezzoDaSede(s, latT, lonT)));
+            gruppo.forEach((sede, n) => {
+                const ritardo = minutiUscita(sede.tipo);
+                calcolate.push({
+                    sede, tempi: tempi[n], ritardo,
+                    totale: tempi[n].minutiPercorso + ritardo,
+                    azimut: calcolaAzimut(sede.lat, sede.lon, latT, lonT),
+                });
+            });
+            calcolate.sort((a, b) => a.totale - b.totale);
+            return gruppo.length;
+        }
+
+        // Tempo dell'ultima sede che serve all'elenco (3ª permanente, o 6ª in
+        // zona volontari): finché una sede non calcolata potrebbe arrivare
+        // prima, si continua. Così una sede vicina ma "stimata" male (es.
+        // la Centrale) non resta fuori solo perché in coda era più indietro.
+        function soglia() {
+            if (zonaVolontari) return calcolate.length >= N_SEDI_ZONA_VOLONTARI ? calcolate[N_SEDI_ZONA_VOLONTARI - 1].totale : Infinity;
+            const perm = calcolate.filter(v => TIPI_PERMANENTI.has(v.sede.tipo));
+            return perm.length >= N_PERMANENTI_DA_COPRIRE ? perm[N_PERMANENTI_DA_COPRIRE - 1].totale : Infinity;
+        }
+        const ottimista = s => s.distanzaAriaKm * FATTORE_TORTUOSITA_OTTIMISTA / velocitaMezzo.ordinaria * 60 + minutiUscita(s.tipo);
+        const prossimaInCoda = () => {
+            for (let j = k; j < coda.length; j++) {
+                const s = coda[j];
+                if (!prese.some(c => c.tipo === s.tipo && distanzaKmHaversine(c.lat, c.lon, s.lat, s.lon) < 0.15)) return s;
+            }
+            return null;
+        };
+        const completo = () => {
+            const p = prossimaInCoda();
+            return !p || ottimista(p) >= soglia();
+        };
+
+        // La Sede centrale più vicina è sempre in elenco, anche se arriva
+        // dopo la 3ª permanente: è il riferimento della Sala
+        const centralePiuVicina = coda.filter(s => s.tipo === "centrale")
+            .sort((a, b) => a.distanzaAriaKm - b.distanzaAriaKm)[0] || null;
+        const conCentrale = out => {
+            if (!centralePiuVicina || out.some(v => v.sede.tipo === "centrale")) return out;
+            const c = calcolate.find(v => v.sede.tipo === "centrale"
+                && distanzaKmHaversine(v.sede.lat, v.sede.lon, centralePiuVicina.lat, centralePiuVicina.lon) < 0.15);
+            return c ? [...out, c].sort((a, b) => a.totale - b.totale) : out;
+        };
+
+        // Elenco da mostrare: TUTTE le sedi calcolate, in ordine di tempo.
+        // Il calcolo si ferma quando ci sono 3 permanenti (6 sedi in zona
+        // volontari), ma le volontarie e le rurali già calcolate restano in
+        // elenco anche se arrivano dopo la 3ª permanente.
+        function elencoFinale() {
+            return conCentrale(calcolate.slice());
+        }
+
+        function mostra(voci, inCorso) {
+            sediPrimoMostrate = voci;
+            const b = box();
+            if (!b) return;
+            b.innerHTML = voci.map(rigaSede).join("")
+                + (inCorso ? `<p class="pagina-nota spi-in-corso">⏳ Calcolo delle altre sedi in corso${zonaVolontari ? "" : ` (fino a ${N_PERMANENTI_DA_COPRIRE} permanenti)`}…</p>` : "");
+            disegnaSediPrimoSuMappa();
+        }
+
+        const b0 = box();
+        if (b0) b0.innerHTML = `<p class="pagina-nota">Calcolo delle prime ${N_PRIME_SQUADRE} squadre…</p>`;
+
+        // 1° giro: le prime 3 subito
+        await calcolaAltre(N_PRIMO_GIRO);
+        if (token !== tokenPrimoIntervento) return;
+        mostra(calcolate.slice(0, N_PRIME_SQUADRE), !completo());
+
+        // 2° giro: si continua finché l'elenco è completo
+        while (!completo() && k < coda.length && calcolate.length < N_MAX_PERCORSI) {
+            if (!(await calcolaAltre(N_RICHIESTE_PARALLELE))) break;
+            if (token !== tokenPrimoIntervento) return;
+            mostra(elencoFinale(), true);
+        }
+        // Centrale più vicina non ancora calcolata: la si calcola ora
+        if (centralePiuVicina && !prese.some(c => c.tipo === "centrale"
+                && distanzaKmHaversine(c.lat, c.lon, centralePiuVicina.lat, centralePiuVicina.lon) < 0.15)) {
+            prese.push(centralePiuVicina);
+            const t = await tempoMezzoDaSede(centralePiuVicina, latT, lonT);
+            calcolate.push({ sede: centralePiuVicina, tempi: t, ritardo: minutiUscita("centrale"),
+                totale: t.minutiPercorso + minutiUscita("centrale"),
+                azimut: calcolaAzimut(centralePiuVicina.lat, centralePiuVicina.lon, latT, lonT) });
+            calcolate.sort((a, b) => a.totale - b.totale);
+        }
+        if (token !== tokenPrimoIntervento) return;
+        mostra(elencoFinale(), false);
+        console.info(`Sedi di primo intervento: ${calcolate.length} percorsi calcolati`);
+    }
+
+    async function calcolaRepartiVoloEli(token, latT, lonT) {
+        const box = () => (token === tokenPrimoIntervento ? document.getElementById("spi-volo") : null);
+        let reparti;
+        try {
+            reparti = await caricaRepartiVolo();
+        } catch (err) {
+            const b = box();
+            if (b) b.innerHTML = `<p class="pagina-nota" style="color:var(--danger-color);">Impossibile leggere <code>db/repartivolovvf.json</code>: ${testoSicuro(err.message)}</p>`;
+            return;
+        }
+        const conCoordinate = reparti
+            .map(record => ({ record, coord: coordinateDaRecord(record) }))
+            .filter(v => v.coord);
+        if (!conCoordinate.length) {
+            const b = box();
+            if (b) b.innerHTML = `<p class="pagina-nota">Nessuna coordinata riconosciuta in <code>repartivolovvf.json</code>.</p>`;
+            return;
+        }
+        conCoordinate.forEach(v => {
+            v.distanzaKm = distanzaKmHaversine(v.coord.lat, v.coord.lon, latT, lonT);
+            v.azimut = calcolaAzimut(v.coord.lat, v.coord.lon, latT, lonT);
+            v.eli = tempiElicottero(v.distanzaKm);
+        });
+        conCoordinate.sort((a, b) => a.distanzaKm - b.distanzaKm);
+        const piuVicini = conCoordinate.slice(0, N_REPARTI_VOLO);
+
+        const b = box();
+        if (b) b.innerHTML = piuVicini.map(rigaReparto).join("");
+
+        // Quote per il dislivello nel popup: non servono all'elenco
+        const quote = await recuperaQuoteMultiple([{ lat: latT, lon: lonT }, ...piuVicini.map(v => v.coord)]);
+        if (token !== tokenPrimoIntervento) return;
+        piuVicini.forEach((v, i) => {
+            const qR = quote[i + 1], qT = quote[0];
+            v.calcoli = { quotaReparto: qR, quotaTarget: qT, dislivello: (qR !== null && qT !== null) ? qT - qR : null };
+        });
+        repartiMostrati = piuVicini;
+        disegnaRepartiVoloSuMappa();
+    }
+
+    async function mostraSediPrimoIntervento() {
         if (!coordinateTargetCorrenti) {
             mostraErrore("Converti prima delle coordinate: serve un target verso cui misurare la distanza.");
             return;
         }
-        apriModaleRepartiVolo(`<p class="pagina-nota">Caricamento elenco Reparti Volo…</p>`);
-
-        let reparti = [];
-        try {
-            reparti = await caricaRepartiVolo();
-        } catch (err) {
-            console.error("Reparti Volo: elenco non disponibile:", err);
-            apriModaleRepartiVolo(`<p class="pagina-nota" style="color:var(--danger-color);">Impossibile leggere <code>db/repartivolovvf.json</code>: ${testoSicuro(err.message)}</p>`);
-            return;
-        }
-
-        const conCoordinate = reparti
-            .map(record => ({ record, coord: coordinateDaRecord(record) }))
-            .filter(voce => voce.coord);
-
-        if (conCoordinate.length === 0) {
-            const chiaviViste = reparti.length ? Object.keys(reparti[0]).join(", ") : "(file vuoto)";
-            apriModaleRepartiVolo(`<p class="pagina-nota" style="color:var(--danger-color);">
-                Nessuna coordinata riconosciuta in <code>repartivolovvf.json</code>.
-                Servono un campo "Coordinate" nel formato "45.1, 9.2" oppure due campi
-                latitudine/longitudine separati.<br>Chiavi trovate nel primo record: ${testoSicuro(chiaviViste)}</p>`);
-            return;
-        }
-
-        const { lat: latTarget, lon: lonTarget } = coordinateTargetCorrenti;
-        conCoordinate.forEach(voce => {
-            voce.distanzaKm = distanzaKmHaversine(voce.coord.lat, voce.coord.lon, latTarget, lonTarget);
-            voce.azimut = calcolaAzimut(voce.coord.lat, voce.coord.lon, latTarget, lonTarget);
-        });
-        conCoordinate.sort((a, b) => a.distanzaKm - b.distanzaKm);
-        const piuVicini = conCoordinate.slice(0, 3);
-        repartiMostrati = piuVicini;
-        const quote = await recuperaQuoteMultiple([
-            { lat: latTarget, lon: lonTarget },
-            ...piuVicini.map(v => v.coord),
-        ]);
-        const quotaTarget = quote[0];
-
-        const schede = piuVicini.map((voce, i) => {
-            const quotaReparto = quote[i + 1];
-            const dislivello = (quotaTarget !== null && quotaReparto !== null) ? quotaTarget - quotaReparto : null;
-            voce.calcoli = { quotaReparto, quotaTarget, dislivello };
-
-            return `<div class="reparto-volo-scheda">
-                <button type="button" class="reparto-volo-testata" data-indice="${i}"
-                        data-lat="${voce.coord.lat}" data-lon="${voce.coord.lon}">
-                    <span class="reparto-volo-distintivo">${i + 1}º</span>
-                    <span class="nome">${testoSicuro(nomeDelReparto(voce.record, i))}</span>
-                    <span class="distanza">${distanzaDoppia(voce.distanzaKm, 1)}</span>
-                    <span class="azimut">Az ${String(Math.round(voce.azimut)).padStart(3, "0")}°</span>
-                </button>
-            </div>`;
-        }).join("");
+        const token = ++tokenPrimoIntervento;
+        const { lat: latT, lon: lonT } = coordinateTargetCorrenti;
 
         apriModaleRepartiVolo(`
-            <p class="pagina-nota">Target: ${latTarget.toFixed(6)}, ${lonTarget.toFixed(6)} — confronto su ${conCoordinate.length} reparti con coordinate note.
-            Le distanze sono in linea d'aria (ortodromica), non tengono conto di rotte, spazi aerei o autonomia.
-            Clicca un reparto per tracciarne la rotta sulla mappa.</p>
-            ${schede}`);
-        disegnaRepartiVoloSuMappa(); // i tre reparti ora esistono: sblocca "Mostra i 3 sulla mappa"
+            <p class="pagina-nota">Target: ${latT.toFixed(6)}, ${lonT.toFixed(6)}. Clicca una sede per tracciarne
+            il percorso di soccorso, un Reparto Volo per la rotta in linea d'aria.</p>
+            <h3 class="spi-titolo">🚒 Sedi VVF più vicine — tempo del mezzo</h3>
+            <div id="spi-sedi"><p class="pagina-nota">Caricamento sedi…</p></div>
+            <h3 class="spi-titolo">🚁 Reparti Volo — elicottero ${ELI_MODELLO}</h3>
+            <div id="spi-volo"><p class="pagina-nota">Caricamento Reparti Volo…</p></div>
+            <p class="pagina-nota spi-note">Sedi: ordinate per tempo di arrivo del mezzo (uscita + solo mezzo,
+            come il tasto "Solo mezzo": niente tratto a piedi). Mezzo VVF a ${velocitaMezzo.ordinaria} km/h su strada ordinaria,
+            ${velocitaMezzo.superstrada} in superstrada, ${velocitaMezzo.autostrada} in autostrada, sbarre +${TEMPO_SBARRA_MIN} min;
+            volontari +${minutiUscita("volontario")} min di uscita. Prima le ${N_PRIME_SQUADRE} più veloci, poi le altre fino a
+            ${N_PERMANENTI_DA_COPRIRE} sedi permanenti (a Trento, Bolzano e Aosta le prime ${N_SEDI_ZONA_VOLONTARI}).
+            Elicottero: tempo di volo indicativo stimato in linea d'aria alla crociera di ${ELI_CROCIERA_KT} kt
+            (${NOTA_OPV01}); non conta meteo, spazi aerei, autonomia né disponibilità del mezzo.</p>`);
+
+        await Promise.all([
+            calcolaSediVicine(token, latT, lonT),
+            calcolaRepartiVoloEli(token, latT, lonT),
+        ]);
     }
 
     // Tutto ciò che serve dopo la chiusura del modale finisce qui: rotta,
@@ -2976,6 +3521,7 @@ function disegnaGraficoAltimetria(geojson) {
 
         const rotta = `${voce.distanzaKm.toFixed(2)} km / ${kmInMiglia(voce.distanzaKm).toFixed(2)} NM`
             + ` — Az ${String(Math.round(voce.azimut)).padStart(3, "0")}°`
+            + (voce.eli ? `<br>🚁 ${ELI_MODELLO}: tempo di volo indicativo stimato ~${testoDurata(voce.eli.volo)} a ${ELI_CROCIERA_KT} kt<br><small>(${NOTA_OPV01})</small>` : "")
             + `<br>Quota reparto ${quota(calcoli.quotaReparto)} · target ${quota(calcoli.quotaTarget)} · Δ ${dislivello}`;
 
         const contatti = Object.entries(voce.record)
@@ -3043,23 +3589,361 @@ function disegnaGraficoAltimetria(geojson) {
         calcolaEDisegnaPercorso(lat, lon);
     }
 
-    // Apertura/chiusura delle schede: un solo listener sul contenitore, così
-    // funziona anche sulle schede ricostruite a ogni nuova ricerca
-    if (contenutoRepartiVolo) {
-        contenutoRepartiVolo.addEventListener("click", (e) => {
-            const testata = e.target.closest(".reparto-volo-testata");
-            if (!testata) return;
-            const voce = repartiMostrati[parseInt(testata.dataset.indice, 10)];
-            tracciaRottaVersoReparto(
-                parseFloat(testata.dataset.lat),
-                parseFloat(testata.dataset.lon),
-                voce ? popupReparto(voce, voce.calcoli || {}) : null
-            );
+    // ==========================================================
+    // SEDI SULLA MAPPA
+    // ==========================================================
+    // Sede centrale più grande e bordata di giallo: si riconosce al volo
+    function iconaSedePrimo(ordine, colore, centrale) {
+        const lato = centrale ? 26 : 20;
+        const bordo = centrale ? `3px solid ${COLORE_SQUADRA}` : "2px solid #121212";
+        return L.divIcon({
+            className: "",
+            html: `<div style="width:${lato}px;height:${lato}px;border-radius:4px;background:${colore};border:${bordo};box-shadow:0 0 6px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;color:#fff;font:bold ${centrale ? 13 : 11}px Arial;box-sizing:border-box;">${ordine}</div>`,
+            iconSize: [lato, lato],
+            iconAnchor: [lato / 2, lato / 2],
         });
     }
 
+    function popupSede(sede, voce) {
+        const righe = [`<strong>${testoSicuro(sede.nome)}</strong>`,
+            `${(TIPI_SEDE[sede.tipo] || TIPI_SEDE.altro).etichetta}${sede.comune ? " — " + testoSicuro(sede.comune) : ""}${sede.sigla ? " (" + testoSicuro(sede.sigla) + ")" : ""}`];
+        if (sede.via) righe.push(testoSicuro(sede.via));
+        if (sede.telefono) righe.push(`Tel: ${valoreFormattato(sede.telefono)}`);
+        if (voce) {
+            const t = voce.tempi;
+            righe.push(`<hr style="border:none;border-top:1px solid #333;margin:6px 0;">`
+                + `🚒 Arrivo ${t.stimato ? "stimato ~" : "circa "}${testoDurata(voce.totale)}`);
+            righe.push(`${t.distanzaStradaKm !== null ? t.distanzaStradaKm.toFixed(1) + " km su strada · " : ""}`
+                + `${sede.distanzaAriaKm.toFixed(1)} km in aria · ${azimutTesto(voce.azimut)}`);
+        }
+        const coppia = formattaDD(sede.lat, sede.lon);
+        righe.push(`<span class="cliccabile-copia" data-copia="${coppia}" title="Clicca per copiare">${coppia}</span>`);
+        return righe.join("<br>");
+    }
+
+    // In "crea percorso" anche una sede è un punto di partenza
+    function usaSedeComePartenza(lat, lon, html, tipo) {
+        if (puntoInAttesa !== "partenza" || !coordinateTargetCorrenti) return;
+        puntoInAttesa = null;
+        aggiornaCursoreMappa();
+        popupPuntoPartenza = html;
+        uscitaPartenza = { lat, lon, minuti: minutiUscita(tipo) };
+        calcolaEDisegnaPercorso(lat, lon);
+    }
+
+    function disegnaSediPrimoSuMappa() {
+        assicuraMappaCoordInizializzata();
+        if (!coordMappaLeaflet) return;
+        if (layerSediPrimo) coordMappaLeaflet.removeLayer(layerSediPrimo);
+        layerSediPrimo = null;
+        if (!sediPrimoMostrate.length) return;
+        layerSediPrimo = L.layerGroup(sediPrimoMostrate.map((voce, i) => {
+            const html = popupSede(voce.sede, voce);
+            const m = L.marker([voce.sede.lat, voce.sede.lon], {
+                icon: iconaSedePrimo(i + 1, TIPI_SEDE[voce.sede.tipo].colore, voce.sede.tipo === "centrale"),
+                title: `${i + 1}º — ${voce.sede.nome}`,
+                zIndexOffset: 200,
+            }).bindPopup(html);
+            m.on("click", () => usaSedeComePartenza(voce.sede.lat, voce.sede.lon, html, voce.sede.tipo));
+            return m;
+        })).addTo(coordMappaLeaflet);
+    }
+
+    function rimuoviSediPrimoDallaMappa() {
+        tokenPrimoIntervento++;
+        sediPrimoMostrate = [];
+        if (coordMappaLeaflet && layerSediPrimo) coordMappaLeaflet.removeLayer(layerSediPrimo);
+        layerSediPrimo = null;
+    }
+
+    // Clic su una sede nell'elenco: percorso di soccorso dalla sede (mezzo
+    // fin dove arriva, poi a piedi), con l'uscita della sede
+    function tracciaPercorsoDaSede(voce) {
+        if (!coordinateTargetCorrenti || !voce) return;
+        profiloPercorsoAttivo = "soccorso";
+        modalitaPercorsoAttiva = true;
+        puntoInAttesa = null;
+        evidenziaProfiloPercorso();
+        if (contenitoreControlliPercorsoAttivo) contenitoreControlliPercorsoAttivo.classList.add("visibile");
+        popupPuntoPartenza = popupSede(voce.sede, voce);
+        uscitaPartenza = { lat: voce.sede.lat, lon: voce.sede.lon, minuti: minutiUscita(voce.sede.tipo) };
+        tempoAttesoDaElenco = voce.tempi.stimato ? null : { lat: voce.sede.lat, lon: voce.sede.lon, minuti: voce.totale };
+        chiudiModaleRepartiVolo();
+        impostaSchedaColonnaAttiva("mappa");
+        calcolaEDisegnaPercorso(voce.sede.lat, voce.sede.lon);
+    }
+
+    if (contenutoRepartiVolo) {
+        contenutoRepartiVolo.addEventListener("click", (e) => {
+            const sede = e.target.closest(".spi-sede-testata");
+            if (sede) {
+                tracciaPercorsoDaSede(sediPrimoMostrate[parseInt(sede.dataset.indice, 10)]);
+                return;
+            }
+            const testata = e.target.closest(".spi-volo-testata");
+            if (!testata) return;
+            const voce = repartiMostrati[parseInt(testata.dataset.indice, 10)];
+            if (!voce) return;
+            tracciaRottaVersoReparto(voce.coord.lat, voce.coord.lon, popupReparto(voce, voce.calcoli || {}));
+        });
+    }
+
+    // Tutte le sedi del DB sulla carta, pallini colorati per tipologia.
+    // Canvas: un migliaio di punti restano fluidi anche sul telefono.
+    const btnSediVvf = document.getElementById("btn-coord-sedi-vvf");
+    let layerTutteSedi = null;
+
+    async function commutaTutteLeSedi() {
+        assicuraMappaCoordInizializzata();
+        if (!coordMappaLeaflet || !btnSediVvf) return;
+        if (layerTutteSedi) {
+            coordMappaLeaflet.removeLayer(layerTutteSedi);
+            layerTutteSedi = null;
+            btnSediVvf.classList.remove("attivo");
+            return;
+        }
+        btnSediVvf.disabled = true;
+        try {
+            const sedi = await caricaSedi();
+            const renderer = L.canvas({ padding: 0.5 });
+            const ordinate = [...sedi].sort((a, b) => (a.tipo === "centrale") - (b.tipo === "centrale"));
+            layerTutteSedi = L.layerGroup(ordinate.map(s => {
+                const centrale = s.tipo === "centrale";
+                const m = L.circleMarker([s.lat, s.lon], {
+                    renderer, radius: centrale ? 9 : 5, weight: centrale ? 3 : 1,
+                    color: centrale ? COLORE_SQUADRA : "#121212",
+                    fillColor: (TIPI_SEDE[s.tipo] || TIPI_SEDE.altro).colore, fillOpacity: 0.95,
+                    bubblingMouseEvents: false,   // il clic non deve posare punti sulla carta
+                });
+                m.bindPopup(() => popupSede({ ...s, distanzaAriaKm: 0 }, null));
+                m.on("click", () => usaSedeComePartenza(s.lat, s.lon, popupSede(s, null), s.tipo));
+                return m;
+            })).addTo(coordMappaLeaflet);
+            btnSediVvf.classList.add("attivo");
+        } catch (err) {
+            console.error("Sedi VVF: DB non disponibile:", err);
+            mostraErrore("Impossibile leggere il DB delle sedi (db/sedi): " + err.message);
+        } finally {
+            btnSediVvf.disabled = false;
+        }
+    }
+
+    if (btnSediVvf) btnSediVvf.addEventListener("click", commutaTutteLeSedi);
+
+    // ==========================================================
+    // RIGHELLO (solo BIS): misura sulla carta di coordinate, distanza e
+    // area. Controllo 📐 sotto lo zoom; mentre si misura i clic sulla carta
+    // servono solo al righello (non posano target né squadra). Ogni valore
+    // nel popup si copia con un clic (data-copia, listener comune della carta).
+    // ==========================================================
+    let misuraAttiva = null;          // null | "punto" | "distanza" | "area"
+    let misuraPunti = [];
+    let misuraLivello = null;
+    let controlloRighello = null;
+
+    function areaGeodeticaM2(punti) {
+        // poligono sulla sfera (formula di Chamberlain-Duquette), esatta per le misure di campo
+        if (punti.length < 3) return 0;
+        const R = 6378137, rad = Math.PI / 180;
+        let s = 0;
+        for (let i = 0; i < punti.length; i++) {
+            const a = punti[i], b = punti[(i + 1) % punti.length];
+            s += (b.lng - a.lng) * rad * (2 + Math.sin(a.lat * rad) + Math.sin(b.lat * rad));
+        }
+        return Math.abs(s * R * R / 2);
+    }
+    function lunghezzaKm(punti, chiusa) {
+        let km = 0;
+        for (let i = 1; i < punti.length; i++) km += distanzaKmHaversine(punti[i - 1].lat, punti[i - 1].lng, punti[i].lat, punti[i].lng);
+        if (chiusa && punti.length > 2) km += distanzaKmHaversine(punti[punti.length - 1].lat, punti[punti.length - 1].lng, punti[0].lat, punti[0].lng);
+        return km;
+    }
+    const numIt = (n, dec) => n.toLocaleString("it-IT", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    const voceCopia = (etichetta, testo) =>
+        `<div class="righello-voce"><span class="righello-et">${etichetta}</span> <span class="cliccabile-copia" data-copia="${testoSicuro(testo).replace(/"/g, "&quot;")}" title="Clicca per copiare">${testoSicuro(testo)}</span></div>`;
+
+    function contenutoMisura() {
+        const p = misuraPunti;
+        if (misuraAttiva === "punto" && p.length) {
+            const { lat, lng } = p[p.length - 1];
+            return `<strong>📍 Coordinate</strong>`
+                + voceCopia("DD", formattaDD(lat, lng))
+                + voceCopia("DMM", formattaDMM(lat, lng))
+                + voceCopia("DMS", formattaDMS(lat, lng))
+                + voceCopia("UTM", formattaUTMTesto(lat, lng))
+                + voceCopia("SO115", `${formattaSO115Lon(lng)} ${formattaSO115Lat(lat)}`)
+                + `<button type="button" class="righello-centra" data-lat="${lat}" data-lon="${lng}"
+                     title="Usa questo punto come target dell'intervento">🎯 Centra qui</button>`;
+        }
+        if (misuraAttiva === "distanza" && p.length >= 2) {
+            const km = lunghezzaKm(p, false);
+            const ultimo = distanzaKmHaversine(p[p.length - 2].lat, p[p.length - 2].lng, p[p.length - 1].lat, p[p.length - 1].lng);
+            const az = calcolaAzimut(p[p.length - 2].lat, p[p.length - 2].lng, p[p.length - 1].lat, p[p.length - 1].lng);
+            return `<strong>📏 Distanza</strong> <small>(${p.length} punti)</small>`
+                + voceCopia("Totale", km < 1 ? `${numIt(km * 1000, 0)} m` : `${numIt(km, 3)} km`)
+                + voceCopia("Miglia naut.", `${numIt(km * 1000 / 1852, 3)} NM`)
+                + voceCopia("Ultimo tratto", `${numIt(ultimo * 1000, 0)} m — Az ${String(Math.round(az) % 360).padStart(3, "0")}°`);
+        }
+        if (misuraAttiva === "area" && p.length >= 3) {
+            const m2 = areaGeodeticaM2(p);
+            return `<strong>⬠ Area</strong> <small>(${p.length} vertici)</small>`
+                + voceCopia("m²", `${numIt(m2, 0)} m²`)
+                + voceCopia("Ettari", `${numIt(m2 / 10000, 4)} ha`)
+                + voceCopia("km²", `${numIt(m2 / 1e6, 4)} km²`)
+                + voceCopia("Perimetro", `${numIt(lunghezzaKm(p, true) * 1000, 0)} m`);
+        }
+        const guida = { punto: "Clicca un punto sulla carta", distanza: "Clicca i punti del tracciato (almeno 2)", area: "Clicca i vertici dell'area (almeno 3)" };
+        return `<em>${guida[misuraAttiva] || ""}</em>`;
+    }
+
+    function disegnaMisura() {
+        if (!coordMappaLeaflet) return;
+        if (misuraLivello) misuraLivello.clearLayers();
+        else misuraLivello = L.layerGroup().addTo(coordMappaLeaflet);
+        const p = misuraPunti;
+        const stile = { color: "#ffd700", weight: 3, opacity: 0.95, dashArray: "6 5", interactive: false };
+        if (misuraAttiva === "distanza" && p.length >= 2) L.polyline(p, stile).addTo(misuraLivello);
+        if (misuraAttiva === "area" && p.length >= 2) L.polygon(p, { ...stile, fillColor: "#ffd700", fillOpacity: 0.15 }).addTo(misuraLivello);
+        p.forEach(ll => L.circleMarker(ll, { radius: 4, color: "#121212", weight: 1, fillColor: "#ffd700", fillOpacity: 1, interactive: false }).addTo(misuraLivello));
+        if (p.length) {
+            L.popup({ closeButton: false, autoClose: false, closeOnClick: false, autoPan: true, autoPanPadding: [20, 20], className: "righello-popup", offset: [0, -6] })
+                .setLatLng(p[p.length - 1]).setContent(contenutoMisura()).addTo(misuraLivello);
+        }
+    }
+
+    function aggiornaControlloRighello() {
+        if (!controlloRighello) return;
+        const box = controlloRighello.getContainer();
+        box.querySelectorAll("[data-misura]").forEach(b => b.classList.toggle("attivo", b.dataset.misura === misuraAttiva));
+        box.classList.toggle("in-misura", !!misuraAttiva);
+        const c = document.getElementById("coord-mappa");
+        if (c) c.classList.toggle("coord-cur-misura", !!misuraAttiva);
+        if (coordMappaLeaflet) {
+            if (misuraAttiva) coordMappaLeaflet.doubleClickZoom.disable();
+            else coordMappaLeaflet.doubleClickZoom.enable();
+        }
+    }
+
+    function avviaMisura(tipo) {
+        // stesso tipo premuto di nuovo = si esce
+        if (misuraAttiva === tipo) { chiudiMisura(); return; }
+        misuraAttiva = tipo;
+        misuraPunti = [];
+        puntoInAttesa = null; aggiornaCursoreMappa();   // il righello ha la precedenza sui mirini
+        if (coordMappaLeaflet) coordMappaLeaflet.closePopup();
+        disegnaMisura();
+        aggiornaControlloRighello();
+    }
+
+    function chiudiMisura() {
+        misuraAttiva = null;
+        misuraPunti = [];
+        if (misuraLivello) misuraLivello.clearLayers();
+        aggiornaControlloRighello();
+        // in "Scelta su mappa" senza target torna pronto il mirino rosso
+        if (selectFormato && selectFormato.value === "mappa" && !coordinateTargetCorrenti) armaPosa("target");
+    }
+
+    function clicMisura(e) {
+        if (!misuraAttiva) return false;
+        if (misuraAttiva === "punto") misuraPunti = [e.latlng];
+        else misuraPunti.push(e.latlng);
+        disegnaMisura();
+        return true;
+    }
+
+    // "Centra qui": il punto misurato diventa il target (come un clic in
+    // "Scelta su mappa"); il righello si chiude e si resta sulla carta
+    document.addEventListener("click", ev => {
+        const b = ev.target.closest("#coord-mappa .righello-centra");
+        if (!b) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const lat = parseFloat(b.dataset.lat), lon = parseFloat(b.dataset.lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+        if (controlloRighello) controlloRighello.getContainer().classList.remove("aperto");
+        chiudiMisura();
+        posaTarget(lat, lon, { spostamento: true });
+    });
+
+    // Selettore sfondi (fireops-sfondi.js) di tutte le carte della BIS: il
+    // pannello aperto si richiude da solo quando il mouse esce dal suo bordo
+    document.addEventListener("mouseout", ev => {
+        const pannello = ev.target.closest && ev.target.closest(".fos.aperto");
+        if (!pannello) return;
+        if (ev.relatedTarget && pannello.contains(ev.relatedTarget)) return;
+        // la barra dei tasti accanto (zoom, righello) sta dentro il riquadro: non è "uscire"
+        if (ev.relatedTarget && pannello.parentElement && pannello.parentElement.contains(ev.relatedTarget)) return;
+        pannello.classList.remove("aperto");
+    });
+
+    function creaRighello() {
+        if (!coordMappaLeaflet || controlloRighello) return;
+        const Controllo = L.Control.extend({
+            options: { position: "bottomleft" },
+            onAdd() {
+                const box = L.DomUtil.create("div", "leaflet-bar righello-ctrl");
+                box.innerHTML = `
+                    <a href="#" class="righello-apri" title="Righello: coordinate, distanza, area">📐</a>
+                    <div class="righello-menu">
+                        <a href="#" data-misura="punto" title="Coordinate di un punto">📍</a>
+                        <a href="#" data-misura="distanza" title="Distanza">📏</a>
+                        <a href="#" data-misura="area" title="Area">⬠</a>
+                        <a href="#" data-azione="indietro" title="Togli l'ultimo punto">↶</a>
+                        <a href="#" data-azione="chiudi" title="Chiudi righello">✕</a>
+                    </div>`;
+                L.DomEvent.disableClickPropagation(box);
+                L.DomEvent.disableScrollPropagation(box);
+                // Uscendo col mouse il menu si richiude, come il selettore
+                // sfondi; non mentre si misura (servono ↶ e ✕)
+                box.addEventListener("mouseleave", () => { if (!misuraAttiva) box.classList.remove("aperto"); });
+                box.addEventListener("click", ev => {
+                    const a = ev.target.closest("a");
+                    if (!a) return;
+                    ev.preventDefault();
+                    if (a.classList.contains("righello-apri")) {
+                        box.classList.toggle("aperto");
+                        if (!box.classList.contains("aperto")) chiudiMisura();
+                        return;
+                    }
+                    if (a.dataset.misura) { avviaMisura(a.dataset.misura); return; }
+                    if (a.dataset.azione === "indietro") { misuraPunti.pop(); disegnaMisura(); return; }
+                    if (a.dataset.azione === "chiudi") { box.classList.remove("aperto"); chiudiMisura(); }
+                });
+                return box;
+            },
+        });
+        controlloRighello = new Controllo().addTo(coordMappaLeaflet);
+    }
+
+    // "Scelta su mappa": si sceglie il punto guardando le sedi, quindi il
+    // livello Sedi VVF si accende (se era stato spento)
+    function accendiSediVvf() { if (!layerTutteSedi) commutaTutteLeSedi(); }
+    if (selectFormato) {
+        selectFormato.addEventListener("change", () => { if (selectFormato.value === "mappa") accendiSediVvf(); });
+        if (selectFormato.value === "mappa") setTimeout(accendiSediVvf, 0);
+    }
+
+    // Elenco a comparsa delle modalità + tasto Calcola. Il tasto porta in
+    // data-profilo la modalità del motore ("auto", "piedi", "linea-diretta"):
+    // lo legge il listener comune dei pulsanti di percorso. Le misure del
+    // camion si vedono solo con "Camion" scelto.
+    const selectModalita = document.getElementById("coord-modalita-percorso");
+    const btnCalcolaModalita = document.getElementById("btn-coord-calcola-modalita");
+    const PROFILO_DA_SCELTA = { camion: "auto", autovettura: "auto", piedi: "piedi", "linea-diretta": "linea-diretta" };
+    function applicaSceltaModalita() {
+        const scelta = selectModalita ? selectModalita.value : "camion";
+        if (scelta === "camion" || scelta === "autovettura") veicoloScelto = scelta;
+        if (btnCalcolaModalita) btnCalcolaModalita.dataset.profilo = PROFILO_DA_SCELTA[scelta] || "auto";
+        const pulsantiera = document.querySelector("#coord-tab-content-mappa .coord-mappa-pulsantiera");
+        if (pulsantiera) pulsantiera.classList.toggle("camion-visibile", scelta === "camion");
+        evidenziaProfiloPercorso();
+    }
+    if (selectModalita) selectModalita.addEventListener("change", applicaSceltaModalita);
+    applicaSceltaModalita();
+
     if (btnRepartiVolo) {
-        btnRepartiVolo.addEventListener("click", mostraRepartiVoloPiuVicini);
+        btnRepartiVolo.addEventListener("click", mostraSediPrimoIntervento);
     }
 
     const chiusuraModaleRepartiVolo = document.getElementById("modal-reparti-volo-close");
@@ -3359,6 +4243,7 @@ function disegnaGraficoAltimetria(geojson) {
 
     // Target nuovo = terna diversa: i rombi vecchi non sono più i tre più vicini
     function rimuoviRepartiVoloDallaMappa() {
+        rimuoviSediPrimoDallaMappa();   // BIS: anche le sedi di primo intervento
         repartiMostrati = [];
         if (coordMappaLeaflet && layerRepartiVolo) coordMappaLeaflet.removeLayer(layerRepartiVolo);
         layerRepartiVolo = null;
@@ -3389,7 +4274,33 @@ function disegnaGraficoAltimetria(geojson) {
         coordMarkerComando = L.marker([coord.lat, coord.lon], {
             icon: iconaComandoCompetente(),
             title: `Comando competente: ${comando.Comando}`,
+            zIndexOffset: -50,   // sotto il quadrato numerato della centrale: lo incornicia
         }).addTo(coordMappaLeaflet);
+
+        // Il rombo va sulla SEDE CENTRALE del Comando (DB sedi), non
+        // sull'indirizzo di comandi.json, che a volte è la sede
+        // amministrativa. Si sceglie la centrale della stessa provincia più
+        // vicina all'indirizzo; se il DB non risponde resta dov'è.
+        const marker = coordMarkerComando;
+        const sigla = String(comando.Provincia || "").toUpperCase();
+        caricaSedi().then(sedi => {
+            if (marker !== coordMarkerComando) return;   // nel frattempo è cambiato il target
+            const centrali = sedi.filter(s => s.tipo === "centrale" && String(s.sigla).toUpperCase() === sigla);
+            if (!centrali.length) return;
+            const d = s => distanzaKmHaversine(s.lat, s.lon, coord.lat, coord.lon);
+            const sede = centrali.reduce((a, b) => (d(b) < d(a) ? b : a));
+            if (d(sede) > 30) return;
+            marker.setLatLng([sede.lat, sede.lon]);
+            if (coordinateTargetCorrenti) {
+                const km = distanzaKmHaversine(sede.lat, sede.lon, coordinateTargetCorrenti.lat, coordinateTargetCorrenti.lon);
+                const az = calcolaAzimut(sede.lat, sede.lon, coordinateTargetCorrenti.lat, coordinateTargetCorrenti.lon);
+                distanza = `<br>${km.toFixed(1)} km dal target — Az ${String(Math.round(az)).padStart(3, "0")}°`;
+            }
+            marker.setPopupContent(`<strong>Comando ${testoSicuro(comando.Comando)}</strong><br>
+                      ${testoSicuro(sede.nome)}<br>
+                      CH VHF ${testoSicuro(canale)}<br>
+                      TEL SO ${testoSicuro(telefono)}${distanza}`);
+        }).catch(() => {});
 
         coordMarkerComando.bindPopup(`<strong>Comando ${testoSicuro(comando.Comando)}</strong><br>
                       CH VHF ${testoSicuro(canale)}<br>
@@ -3600,42 +4511,133 @@ function disegnaGraficoAltimetria(geojson) {
     });
     
     // ==========================================================
-    // FORMATO "GRADI DECIMALI DA APPUNTI"
+    // FORMATO "GRADI DECIMALI DA APPUNTI" — lettura tollerante
     //
-    // Una casella sola: si incolla la coppia copiata da SO115, da Maps o da
-    // un messaggio, e la conversione parte da sé. Separatore virgola,
-    // decimali col punto — è così che arrivano da tutte le fonti che usiamo.
-    // Il campo NON è .coord-campo-num: quel filtro toglierebbe la virgola,
-    // cioè proprio il carattere che separa le due coordinate.
+    // Una casella sola: si incolla quello che arriva (SO115, Maps, un
+    // messaggio, una mail) e la conversione parte da sé. Si accettano:
+    //  - separatori virgola, punto e virgola, spazi, tab, a capo;
+    //  - decimali col punto o con la virgola (45,123 9,456);
+    //  - etichette lat/lon, latitudine/longitudine, x/y (x = longitudine);
+    //  - lettere di emisfero N S E W O (anche Nord, Sud, Est, Ovest);
+    //  - gradi/primi/secondi con i simboli ° ' " (45°07'12.3"N 9°10'05"E);
+    //  - link di Google Maps (@45.1,9.2 · q=45.1,9.2 · !3d45.1!4d9.2);
+    //  - ordine invertito (longitudine prima): riconosciuto dalle
+    //    etichette o, senza etichette, perché il primo numero sta nelle
+    //    longitudini italiane (6-19) e il secondo nelle latitudini (35-48).
+    // Il campo NON è .coord-campo-num: quel filtro toglierebbe le virgole.
     // ==========================================================
     const TESTO_ERRORE_APPUNTI =
-        "Formato coordinate appunti errato: attesa una coppia \"latitudine, longitudine\" " +
-        "in gradi decimali, esempio 45.123456789012, 9.123456789012";
+        "Coordinate non riconosciute negli appunti: servono due numeri, latitudine e longitudine " +
+        "(es. 45.123456, 9.123456 — vanno bene anche virgola decimale, N/E, x/y, gradi ° ' \" e link di Maps)";
 
-    function leggiCoppiaAppunti(testo) {
-        const parti = String(testo || "").trim().split(/\s*,\s*/);
-        if (parti.length !== 2) return null;
+    const ITALIA_LAT = [35, 48];
+    const ITALIA_LON = [6, 19];
+    const dentro = (v, [a, b]) => v >= a && v <= b;
+    const valida = c => c && Number.isFinite(c.lat) && Number.isFinite(c.lon)
+        && Math.abs(c.lat) <= 90 && Math.abs(c.lon) <= 180;
 
-        const numeri = parti.map(p => (/^[+-]?\d{1,3}(\.\d+)?$/.test(p.trim()) ? parseFloat(p) : NaN));
-        if (numeri.some(Number.isNaN)) return null;
+    function numeroAppunti(t) { return parseFloat(String(t).replace(",", ".")); }
 
-        const [lat, lon] = numeri;
-        if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
-        return { lat, lon };
+    function leggiCoppiaAppunti(testoOriginale) {
+        let t = String(testoOriginale || "")
+            .replace(/[−‒–—]/g, "-")      // meno tipografici
+            .replace(/[   ]/g, " ")
+            .replace(/[º˚]/g, "°").replace(/[′’‘`´]/g, "'").replace(/[″“”]|''/g, '"')
+            .trim();
+        if (!t) return null;
+
+        // 1. Link di Google Maps e simili
+        const url = t.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/)
+            || t.match(/[?&](?:q|query|ll|destination|daddr|center)=(-?\d+(?:\.\d+)?)\s*(?:,|%2C)\s*(-?\d+(?:\.\d+)?)/i)
+            || t.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+        if (url) {
+            const c = { lat: parseFloat(url[1]), lon: parseFloat(url[2]) };
+            if (valida(c)) return c;
+        }
+
+        // 2. Sigle con numeri attaccati (SO115, A14, SP26...) non sono coordinate;
+        //    una lettera di emisfero attaccata al numero (N45.1) invece sì
+        t = t.replace(/\b(?![NSEWO]\d)[A-Za-z]{2,}\d+\w*/g, " ")
+             .replace(/\b(?![NSEWO]\d)[A-DF-MPQRT-VX-Z]\d+\b/gi, " ");
+
+        // 3. Virgola decimale: "45,123,9,456" (tutto attaccato) sono due numeri;
+        //    altrove una virgola fra due cifre è decimale se il testo non usa
+        //    già il punto come decimale
+        const attaccate = t.match(/^(-?\d+),(\d+),(-?\d+),(\d+)$/);
+        if (attaccate) t = `${attaccate[1]}.${attaccate[2]} ${attaccate[3]}.${attaccate[4]}`;
+        else if (!/\d\.\d/.test(t)) t = t.replace(/(\d),(\d)/g, "$1.$2");
+
+        const NUM = "([+-]?\\d+(?:\\.\\d+)?)";
+
+        // 4. Etichette: lat/latitudine/y e lon/lng/longitudine/x
+        const etLat = t.match(new RegExp(`\\b(?:lat(?:itudine|itude)?|y)\\b\\.?\\s*[:=]?\\s*${NUM}`, "i"));
+        const etLon = t.match(new RegExp(`\\b(?:lon(?:gitudine|gitude)?|lng|long|x)\\b\\.?\\s*[:=]?\\s*${NUM}`, "i"));
+        if (etLat || etLon) {
+            const tuttiNumeri = [...t.matchAll(new RegExp(NUM, "g"))].map(m => ({ v: parseFloat(m[1]), i: m.index }));
+            const posizione = m => m.index + m[0].length - m[1].length;
+            const lat = etLat ? parseFloat(etLat[1]) : null;
+            const lon = etLon ? parseFloat(etLon[1]) : null;
+            // Una sola etichetta ("12,13391 y = 44,02339"): l'altro numero è quello rimasto
+            const usate = [etLat, etLon].filter(Boolean).map(posizione);
+            const altro = tuttiNumeri.find(n => !usate.includes(n.i));
+            const c = {
+                lat: lat !== null ? lat : (altro ? altro.v : NaN),
+                lon: lon !== null ? lon : (altro ? altro.v : NaN),
+            };
+            const posLat = etLat ? etLat.index : (altro ? altro.i : 0);
+            const posLon = etLon ? etLon.index : (altro ? altro.i : 0);
+            if (valida(c)) return { ...c, invertite: posLon < posLat };
+        }
+
+        // 5. Coordinate libere, con eventuali ° ' " e lettere di emisfero
+        const EMI = "(N|S|E|W|O|Nord|Sud|Est|Ovest|North|South|East|West)";
+        const re = new RegExp(
+            `(?<![A-Za-z])${EMI}?\\s*${NUM}\\s*(°)?\\s*(?:(\\d+(?:\\.\\d+)?)\\s*'\\s*)?(?:(\\d+(?:\\.\\d+)?)\\s*"\\s*)?${EMI}?(?![A-Za-z])`,
+            "gi");
+        const voci = [];
+        for (const m of t.matchAll(re)) {
+            const [, prima, gradi, , primi, secondi, dopo] = m;
+            let v = Math.abs(parseFloat(gradi)) + (primi ? parseFloat(primi) / 60 : 0) + (secondi ? parseFloat(secondi) / 3600 : 0);
+            if (/^-/.test(gradi)) v = -v;
+            const emi = (dopo || prima || "").charAt(0).toUpperCase();
+            if (emi === "S" || emi === "W" || emi === "O") v = -Math.abs(v);
+            voci.push({ v, tipo: "NS".includes(emi) && emi ? "lat" : ("EWO".includes(emi) && emi ? "lon" : null) });
+        }
+        if (voci.length < 2) return null;
+
+        const latEmi = voci.find(x => x.tipo === "lat");
+        const lonEmi = voci.find(x => x.tipo === "lon");
+        if (latEmi && lonEmi) {
+            const c = { lat: latEmi.v, lon: lonEmi.v };
+            return valida(c) ? { ...c, invertite: voci.indexOf(lonEmi) < voci.indexOf(latEmi) } : null;
+        }
+
+        const [a, b] = voci;
+        if (Math.abs(a.v) > 90 && Math.abs(b.v) <= 90) return valida({ lat: b.v, lon: a.v }) ? { lat: b.v, lon: a.v, invertite: true } : null;
+        if (dentro(a.v, ITALIA_LON) && dentro(b.v, ITALIA_LAT)) return { lat: b.v, lon: a.v, invertite: true };
+        const c = { lat: a.v, lon: b.v };
+        return valida(c) ? c : null;
     }
 
     function convertiDaAppunti() {
         const campo = document.getElementById("coord-appunti");
+        const esito = document.getElementById("coord-appunti-esito");
         const testo = (campo && campo.value || "").trim();
         if (!testo) return;
 
         const coord = leggiCoppiaAppunti(testo);
         if (!coord) {
-            alert("Formato coordinate appunti errato!\n\nAtteso: 45.123456789012, 9.123456789012");
+            if (esito) esito.textContent = "";
             mostraErrore(TESTO_ERRORE_APPUNTI);
             return;
         }
         nascondiErrore();
+        // Si dice cosa si è letto: con una lettura tollerante l'operatore
+        // deve poter controllare a colpo d'occhio
+        if (esito) {
+            esito.textContent = `Letto: latitudine ${coord.lat.toFixed(6)}, longitudine ${coord.lon.toFixed(6)}`
+                + (coord.invertite ? " (erano in ordine longitudine, latitudine)" : "");
+        }
         elaboraCoordinateConvertite(coord.lat, coord.lon);
     }
 
@@ -3644,6 +4646,11 @@ function disegnaGraficoAltimetria(geojson) {
         // Il valore del campo arriva DOPO l'evento paste: si legge al giro
         // successivo dell'event loop, altrimenti si legge il testo di prima
         inputAppunti.addEventListener("paste", () => setTimeout(convertiDaAppunti, 0));
+        // Testo cambiato a mano: il "Letto: ..." di prima non vale più
+        inputAppunti.addEventListener("input", () => {
+            const esito = document.getElementById("coord-appunti-esito");
+            if (esito) esito.textContent = "";
+        });
         inputAppunti.addEventListener("keydown", (e) => {
             if (e.key === "Enter") { e.preventDefault(); convertiDaAppunti(); }
         });

@@ -9464,3 +9464,380 @@ body.pros-pop-aperto { overflow: hidden; }
 #pros-app .pros-man-avviso { margin: 6px 0; padding: 7px 10px; border-radius: 6px; background: #fff4e5; border: 1px solid #f0c48a; color: #6b3b00; font-size: 12.5px; line-height: 1.5; }
 #pros-app .pros-man-avviso.blocco { background: #fdecea; border-color: #e2a3a3; color: #8a1c13; }
 #pros-app .pros-cf-nota { margin: 2px 0 4px; }
+
+/* ==========================================================
+   CONVERTITORE — Sedi di primo intervento (convertitore.js)
+   ========================================================== */
+.modal-content .spi-titolo {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    color: var(--text-muted);
+    margin: 16px 0 8px;
+    text-align: left;
+}
+
+/* Riga di dettaglio sempre visibile sotto la testata: tipo, km, tempi */
+.modal-content .spi-dettaglio {
+    padding: 0 14px 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-muted);
+    text-align: left;
+}
+
+.modal-content .spi-sede-testata,
+.modal-content .spi-volo-testata {
+    padding-bottom: 6px;
+}
+
+/* Il numero della sede ha il colore della tipologia, come il quadrato sulla carta */
+.modal-content .spi-distintivo-sede {
+    color: #fff;
+}
+
+.spi-tipo {
+    display: inline-block;
+    border: 1px solid var(--c);
+    color: var(--c);
+    border-radius: 999px;
+    padding: 0 7px;
+    font-size: 11px;
+    font-weight: bold;
+    filter: brightness(1.35);
+}
+
+.spi-stima {
+    color: var(--primary-color);
+}
+
+.modal-content .spi-note {
+    margin-top: 14px;
+    font-size: 11px;
+}
+
+/* Nomi delle sedi lunghi: vanno a capo invece di tagliarsi (telefono) */
+.modal-content .spi-sede-testata .nome,
+.modal-content .spi-volo-testata .nome {
+    white-space: normal;
+    overflow: visible;
+}
+
+/* Sede centrale nell'elenco Sedi di primo intervento: bordo giallo a sinistra */
+.modal-content .spi-scheda-centrale {
+    border-left: 4px solid var(--primary-color);
+}
+.modal-content .spi-centrale {
+    box-shadow: 0 0 0 2px var(--primary-color);
+}
+.modal-content .spi-in-corso {
+    font-style: italic;
+}
+
+/* Convertitore: misure del camion solo con "Camion" scelto nell'elenco */
+.coord-mappa-pulsantiera:not(.camion-visibile) #camion-test {
+    visibility: hidden;   /* la casella resta: la griglia non si sposta */
+}
+
+/* Elenco a comparsa delle modalità, nello stile dei pulsanti della griglia */
+.coord-mappa-griglia .coord-select-modalita {
+    width: 100%;
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: var(--dark-color);
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+}
+.coord-mappa-griglia .coord-select-modalita {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 28px;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' fill='none' stroke='%23ffd700' stroke-width='2'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+}
+
+/* Convertitore: un riquadro unico con modalità, misure del camion e Calcola,
+   largo tre caselle della griglia */
+.coord-mappa-griglia > .coord-modalita-gruppo {
+    grid-column: span 12;
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+    min-width: 0;
+    padding: 4px;
+    border: 1px solid var(--primary-color);
+    border-radius: 8px;
+    box-sizing: border-box;
+}
+.coord-modalita-gruppo > * {
+    flex: 1 1 0;
+    min-width: 0;
+}
+/* dentro il riquadro le misure non hanno un bordo loro */
+.coord-modalita-gruppo #camion-test {
+    border: 0;
+    padding: 0 4px;
+}
+@container (max-width: 480px) {
+    /* telefono: tutta la larghezza; elenco e Calcola sopra, misure sotto */
+    .coord-mappa-griglia > .coord-modalita-gruppo {
+        grid-column: span 2;
+        flex-wrap: wrap;
+    }
+    .coord-modalita-gruppo > .coord-select-modalita,
+    .coord-modalita-gruppo > #btn-coord-calcola-modalita {
+        flex: 1 1 40%;
+    }
+    .coord-modalita-gruppo > .coord-camion-misure {
+        flex: 1 1 100%;
+        order: 3;
+        min-height: 34px;
+    }
+}
+
+/* Caselle della griglia tutte uguali: stessa altezza su ogni riga e, sul
+   telefono, anche Soccorso largo come gli altri (due per riga, 5 righe) */
+.coord-mappa-griglia {
+    grid-auto-rows: 1fr;
+}
+@container (max-width: 480px) {
+    /* telefono: Soccorso a tutta larghezza sopra il riquadro modalità; righe
+       alte quanto serve (il riquadro modalità è su due righe) */
+    .coord-mappa-griglia {
+        grid-auto-rows: auto;
+    }
+    .coord-mappa-griglia > [data-profilo="soccorso"] {
+        grid-column: span 2;
+    }
+}
+
+/* Sedi di primo intervento evidenziato: bordo e scritta gialli */
+.coord-mappa-griglia > #btn-coord-reparti-volo:not(:disabled) {
+    border: 2px solid var(--primary-color);
+    color: var(--primary-color);
+    font-weight: bold;
+}
+
+/* Chiudi/Espandi pagina: staccato dai pulsanti sottostanti */
+.btn-toggle-radar.btn-fullscreen-pagina {
+    margin-bottom: 12px;
+}
+.coord-tab-bar .btn-fullscreen-pagina,
+.pannello-fullscreen .coord-tab-bar .btn-fullscreen-pagina {
+    margin-bottom: 10px;   /* staccato dalla prima riga di pulsanti della mappa */
+}
+
+/* ---- Convertitore: righello (coordinate, distanza, area) ----
+   Stessi colori del selettore sfondi (fireops-sfondi.js): fondo #1b1f24 */
+.leaflet-bar.righello-ctrl {
+    display: flex;
+    background: #1b1f24;
+    border: 0;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .45);
+    overflow: hidden;
+}
+.leaflet-bar.righello-ctrl a,
+.leaflet-bar.righello-ctrl a:hover {
+    width: 36px;
+    height: 36px;
+    line-height: 36px;
+    text-align: center;
+    font-size: 17px;
+    text-decoration: none;
+    color: #fff;
+    background: #1b1f24;
+    border: 0;
+    border-radius: 0;
+}
+.leaflet-bar.righello-ctrl a:hover {
+    background: #262b31;
+}
+.righello-ctrl .righello-menu {
+    display: none;
+    border-left: 1px solid #3a414a;
+}
+.righello-ctrl.aperto .righello-menu {
+    display: flex;
+}
+.leaflet-bar.righello-ctrl a.attivo,
+.leaflet-bar.righello-ctrl.in-misura .righello-apri {
+    background: #c8102e;
+    color: #fff;
+}
+/* mentre si misura i clic passano alla carta, anche sopra marker e sedi */
+#coord-mappa.coord-cur-misura,
+#coord-mappa.coord-cur-misura .leaflet-grab {
+    cursor: crosshair;
+}
+#coord-mappa.coord-cur-misura .leaflet-marker-pane,
+#coord-mappa.coord-cur-misura .leaflet-overlay-pane {
+    pointer-events: none;
+}
+#coord-mappa.coord-cur-misura .leaflet-marker-pane * ,
+#coord-mappa.coord-cur-misura .leaflet-overlay-pane * {
+    pointer-events: none !important;
+}
+.righello-popup .leaflet-popup-content {
+    margin: 8px 10px;
+    font-size: 12px;
+    line-height: 1.5;
+    min-width: 250px;
+}
+.righello-popup .righello-et {
+    display: inline-block;
+    min-width: 78px;
+    color: #666;
+}
+.righello-popup .cliccabile-copia {
+    cursor: pointer;
+    font-weight: bold;
+}
+.righello-popup .righello-centra {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: #AF2B1E;
+    color: #fff;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+/* ---- Convertitore: in basso a sinistra, in fila, sfondi · + − · righello.
+   Il pannello degli sfondi si apre SOPRA la fila, senza coprire zoom e righello. ---- */
+#coord-mappa .leaflet-bottom.leaflet-left {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-end;
+}
+#coord-mappa .leaflet-bottom.leaflet-left .fos { order: 1; position: relative; }
+#coord-mappa .leaflet-bottom.leaflet-left .leaflet-control-zoom { order: 2; }
+#coord-mappa .leaflet-bottom.leaflet-left .righello-ctrl { order: 3; }
+#coord-mappa .leaflet-bottom.leaflet-left > .leaflet-control {
+    margin-right: 0;
+}
+/* zoom orizzontale, alto quanto gli altri pulsanti */
+#coord-mappa .leaflet-control-zoom {
+    display: flex;
+    border: 0;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .45);
+}
+#coord-mappa .leaflet-control-zoom a {
+    width: 36px;
+    height: 36px;
+    line-height: 36px;
+    font-size: 20px;
+    border: 0;
+    border-radius: 0;
+    background: #1b1f24;
+    color: #fff;
+}
+#coord-mappa .leaflet-control-zoom a:hover { background: #262b31; }
+#coord-mappa .leaflet-control-zoom a + a { border-left: 1px solid #3a414a; }
+#coord-mappa .leaflet-control-zoom a.leaflet-disabled { color: #666; background: #1b1f24; }
+/* pannello sfondi: il pulsante resta, il pannello sale sopra la fila */
+#coord-mappa .fos.aperto .fos-btn { display: block; }
+#coord-mappa .fos.aperto .fos-pan {
+    position: absolute;
+    left: 0;
+    bottom: 44px;
+    background: #1b1f24;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .45);
+}
+#coord-mappa .leaflet-bar.righello-ctrl,
+#coord-mappa .leaflet-bar.leaflet-control-zoom {
+    border: 0 !important;
+}
+
+/* Barra unica: sfondi, zoom e righello attaccati; il pannello sfondi poggia
+   direttamente sulla barra, senza spazi in cui il mouse "esce" */
+#coord-mappa .leaflet-bottom.leaflet-left > .leaflet-control {
+    margin-left: 0;
+    box-shadow: none;
+}
+#coord-mappa .leaflet-bottom.leaflet-left > .leaflet-control.fos {
+    margin-left: 10px;
+    border-radius: 8px 0 0 8px;
+}
+#coord-mappa .leaflet-bottom.leaflet-left > .fos .fos-btn { border-radius: 8px 0 0 8px; }
+#coord-mappa .leaflet-bottom.leaflet-left > .leaflet-control-zoom {
+    border-radius: 0;
+    border-left: 1px solid #3a414a !important;
+}
+#coord-mappa .leaflet-bottom.leaflet-left > .righello-ctrl {
+    border-radius: 0 8px 8px 0;
+    border-left: 1px solid #3a414a !important;
+}
+#coord-mappa .leaflet-bottom.leaflet-left {
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .45));
+}
+#coord-mappa .fos.aperto .fos-pan {
+    bottom: 36px;
+    box-shadow: none;
+    border-radius: 8px 8px 8px 0;
+}
+
+/* Tasti della barra tutti alti 36 px: l'id serve a battere
+   ".leaflet-touch .leaflet-bar a" (30 px) di leaflet.css, caricato dopo */
+#coord-mappa .leaflet-bottom.leaflet-left {
+    align-items: stretch;
+}
+#coord-mappa .leaflet-bar.righello-ctrl a,
+#coord-mappa .leaflet-bar.leaflet-control-zoom a,
+#coord-mappa .fos .fos-btn {
+    width: 36px;
+    height: 36px;
+    line-height: 36px;
+    box-sizing: border-box;
+}
+
+/* Hover dei tasti della barra: si schiarisce di poco, resta scuro
+   (batte il #f4f4f4 di ".leaflet-bar a:hover" di leaflet.css) */
+#coord-mappa .leaflet-bar.righello-ctrl a:hover,
+#coord-mappa .leaflet-bar.leaflet-control-zoom a:hover,
+#coord-mappa .fos .fos-btn:hover {
+    background: #2f353d;
+    color: #fff;
+}
+#coord-mappa .leaflet-bar.righello-ctrl a.attivo:hover { background: #a50d26; }
+
+/* Pannello sfondi aperto: un unico riquadro che scende fino in fondo e
+   comprende la barra dei tasti (che resta sopra, cliccabile) */
+/* ogni controllo Leaflet ha z-index 800: zoom e righello sopra il pannello
+   (che vive dentro il controllo sfondi), il pulsante sfondi sopra il suo pannello */
+#coord-mappa .leaflet-bottom.leaflet-left > .leaflet-control-zoom,
+#coord-mappa .leaflet-bottom.leaflet-left > .righello-ctrl {
+    position: relative;
+    z-index: 802;
+}
+#coord-mappa .fos .fos-btn {
+    position: relative;
+    z-index: 2;
+}
+#coord-mappa .fos.aperto .fos-pan {
+    z-index: 1;
+    bottom: -6px;
+    left: -6px;
+    padding-bottom: 50px;        /* spazio per la barra dei tasti */
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .45);
+    border: 1px solid #3a414a;
+}
+/* Larghezza fissa del pannello sfondi: quella della barra col righello aperto
+   (sfondi + ＋ − + 6 tasti del righello, più i 6 px di bordo per lato) */
+#coord-mappa .fos.aperto .fos-pan {
+    width: 340px;
+    min-width: 0;
+    max-width: calc(100vw - 20px);
+}

@@ -2496,7 +2496,7 @@ assign initialcost =
     }
 
     /* Aggancio per il controllo camion (sottopassi, altezza, larghezza): lo fornisce
-       percorso-camion-bis.js, caricato solo in index-bis (modalità test). In produzione
+       percorso-camion-bis.js, caricato da index.html e da index-bis.html. Se manca,
        window.FireOps.PercorsoCamion non esiste e il percorso resta quello di sempre. */
     const camion = () => (window.FireOps && window.FireOps.PercorsoCamion) || null;
 
