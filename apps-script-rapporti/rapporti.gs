@@ -18,6 +18,8 @@
  *       CHIAVE       una password a scelta: la inserisci una volta nella pagina rapporti.html
  *       CLAUDE_KEY / GEMINI_KEY / GROQ_KEY / MISTRAL_KEY   almeno una (si provano in quest'ordine)
  *       Per trascrivere i vocali serve GROQ_KEY o GEMINI_KEY (Claude non ascolta l'audio).
+ *     PULIZIA_GIORNI (di base 15): dopo quanti giorni dalla chiusura di un rapporto si cancellano i suoi file da Drive.
+ *     TIENI_VOCALI = 1 per tenere su Drive anche l'audio dei vocali trascritti (di base si tiene solo se la trascrizione fallisce).
  *     ANONIMIZZA = 0 per mandare all'AI i testi senza togliere i dati personali (di base vengono tolti).
  *     Facoltative: CLAUDE_MODELLO, GEMINI_MODELLO, GROQ_MODELLO, MISTRAL_MODELLO, WHISPER_MODELLO.
  *  3) Esegui una volta la funzione setup() (menu in alto: scegli "setup", poi "Esegui", e autorizza).
@@ -150,7 +152,9 @@ function setup() {
   const vuoto = rapSS_().getSheetByName("Foglio1") || rapSS_().getSheetByName("Sheet1");
   if (vuoto && vuoto.getLastRow() === 0 && rapSS_().getSheets().length > 1) rapSS_().deleteSheet(vuoto);
   rapCartella_();
-  ScriptApp.getProjectTriggers();   // chiede l'autorizzazione per gli attivatori (coda dei vocali)
+  // pulizia notturna di Drive (rapporti chiusi da piu' di PULIZIA_GIORNI giorni)
+  if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === "pulisciDrive"))
+    ScriptApp.newTrigger("pulisciDrive").timeBased().everyDays(1).atHour(3).create();
   if (!rapProp_("TG_SEGRETO")) rapSetProp_("TG_SEGRETO", Utilities.getUuid().replace(/-/g, ""));
   const manca = ["TG_TOKEN", "TG_CHAT_ID", "CHIAVE"].filter(p => !rapProp_(p));
   if (!rapProp_("CLAUDE_KEY") && !rapProp_("GEMINI_KEY") && !rapProp_("GROQ_KEY") && !rapProp_("MISTRAL_KEY")) manca.push("CLAUDE_KEY o GEMINI_KEY o GROQ_KEY o MISTRAL_KEY");
@@ -281,7 +285,61 @@ function rapSegnaMateriale_(idMat, escluso) {
 }
 
 
-// elimina un elemento del materiale (e il suo file su Drive, che va nel cestino)
+// cancella DEFINITIVAMENTE un file o una cartella di Drive (il cestino occupa spazio anche lui).
+// Se non riesce, lo mette almeno nel cestino.
+function rapCancellaDrive_(id) {
+  if (!id) return;
+  const r = UrlFetchApp.fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id) + "?supportsAllDrives=true", {
+    method: "delete", headers: {Authorization: "Bearer " + ScriptApp.getOAuthToken()}, muteHttpExceptions: true
+  });
+  if (r.getResponseCode() === 204 || r.getResponseCode() === 404) return;
+  console.log("Drive delete " + r.getResponseCode() + ": " + r.getContentText().slice(0, 200));
+  try { DriveApp.getFileById(id).setTrashed(true); } catch (e) { try { DriveApp.getFolderById(id).setTrashed(true); } catch (x) {} }
+}
+
+// toglie i file di un rapporto (foto, video, documenti, vocali) lasciando testi e trascrizioni
+function rapSvuotaAllegati_(idRap) {
+  const sh = rapFoglio_(RAP_F_MATERIALE_, RAP_MAT_);
+  const testa = rapTesta_(sh);
+  const n = sh.getLastRow();
+  let tolti = 0;
+  if (n > 1) {
+    const cR = testa.indexOf("Rapporto"), cF = testa.indexOf("FileID"), cU = testa.indexOf("FileURL"), cT = testa.indexOf("Testo");
+    const v = sh.getRange(2, 1, n - 1, testa.length).getValues();
+    v.forEach((r, i) => {
+      if (String(r[cR]) !== idRap || !r[cF]) return;
+      rapCancellaDrive_(String(r[cF]));
+      sh.getRange(i + 2, cF + 1).setValue("");
+      sh.getRange(i + 2, cU + 1).setValue("");
+      sh.getRange(i + 2, cT + 1).setNumberFormat("@").setValue(String(r[cT] || "") + (r[cT] ? " " : "") + "(file eliminato)");
+      tolti++;
+    });
+  }
+  try { const it = rapCartella_().getFoldersByName(idRap); while (it.hasNext()) rapCancellaDrive_(it.next().getId()); } catch (e) {}
+  return tolti;
+}
+
+// ogni notte: i rapporti CHIUSI da piu' di PULIZIA_GIORNI giorni (di base 15) perdono i file su Drive.
+// Testi, trascrizioni e campi della scheda restano nel foglio.
+function pulisciDrive() {
+  const giorni = Number(rapProp_("PULIZIA_GIORNI") || 15);
+  const limite = Date.now() - giorni * 86400000;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(60000);
+  try {
+    rapLeggiTutti_().forEach(r => {
+      if (r.Stato !== "chiuso") return;
+      const m = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(r.Aggiornato || "");
+      const quando = m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])).getTime() : 0;
+      if (quando && quando < limite) {
+        const n = rapSvuotaAllegati_(r.ID);
+        if (n) console.log(r.ID + ": eliminati " + n + " file");
+      }
+    });
+  } finally { lock.releaseLock(); }
+}
+
+// elimina un elemento del materiale (e il suo file su Drive, definitivamente)
 function rapEliminaMateriale_(idMat) {
   const sh = rapFoglio_(RAP_F_MATERIALE_, RAP_MAT_);
   const testa = rapTesta_(sh);
@@ -291,14 +349,15 @@ function rapEliminaMateriale_(idMat) {
   const i = righe.findIndex(r => String(r[0]) === String(idMat));
   if (i < 0) throw new Error("Elemento non trovato");
   const fileId = String(righe[i][testa.indexOf("FileID")] || "");
-  if (fileId) { try { DriveApp.getFileById(fileId).setTrashed(true); } catch (e) { console.log("file non cestinato: " + e.message); } }
+  if (fileId) rapCancellaDrive_(fileId);
   sh.deleteRow(i + 2);
 }
 
-// elimina un rapporto intero: riga, materiale e cartella degli allegati (nel cestino di Drive per 30 giorni)
+// elimina un rapporto intero: riga, materiale e file su Drive (definitivamente)
 function rapEliminaRapporto_(id) {
   const r = rapTrova_(id);
   if (!r) throw new Error("Rapporto non trovato");
+  rapSvuotaAllegati_(r.ID);
   const sh = rapFoglio_(RAP_F_MATERIALE_, RAP_MAT_);
   const n = sh.getLastRow();
   if (n > 1) {
@@ -306,9 +365,79 @@ function rapEliminaRapporto_(id) {
     const v = sh.getRange(2, col + 1, n - 1, 1).getValues();
     for (let i = v.length - 1; i >= 0; i--) if (String(v[i][0]) === r.ID) sh.deleteRow(i + 2);
   }
-  try { const it = rapCartella_().getFoldersByName(r.ID); while (it.hasNext()) it.next().setTrashed(true); } catch (e) { console.log("cartella: " + e.message); }
   rapFoglio_(RAP_F_RAPPORTI_, rapColonneRapporti_()).deleteRow(r._riga);
   if (rapProp_("ATTIVO") === r.ID) rapSetProp_("ATTIVO", "");
+}
+
+
+/* ============================== scheda intervento inoltrata ==============================
+ * Il messaggio della scheda (Intervento / Numero / Squadra / Capo partenza / Richiedente / Tipologia /
+ * Note / Coordinate / Indirizzo) apre da solo un rapporto con i campi gia' compilati, senza AI.
+ * Se esiste gia' un rapporto con lo stesso numero e anno, si torna su quello. */
+function rapLeggiScheda_(t) {
+  t = String(t || "").replace(/`/g, "").replace(/\r/g, "");
+  if (!/Numero:\s*\d+/i.test(t) || !/(Richiedente|Tipologia intervento|Capo partenza)/i.test(t)) return null;
+  const righe = t.split("\n").map(x => x.trim());
+  const dopo = (titolo, fino) => {   // righe sotto un'intestazione, fino alla successiva
+    const i = righe.findIndex(x => new RegExp("^" + titolo + "\\b", "i").test(x));
+    if (i < 0) return [];
+    const out = [];
+    for (let j = i + 1; j < righe.length; j++) {
+      if (fino.test(righe[j])) break;
+      if (righe[j]) out.push(righe[j]);
+    }
+    return out;
+  };
+  const INTEST = /^(Intervento|Richiedente|Tipologia intervento|Note|Coordinate|Indirizzo|Telefono:|Squadra:|Capo partenza:|Numero:)/i;
+  const o = {};
+  let m = /Numero:\s*(\d+)(?:\s*del\s*(\d{1,2}\/\d{1,2}\/\d{4})(?:\s+(\d{1,2}[:.]\d{2}))?)?/i.exec(t);
+  if (m) { o.numero = m[1]; o.data = m[2] || ""; o.ora = (m[3] || "").replace(".", ":"); }
+  if ((m = /Squadra:\s*(.+)/i.exec(t))) o.squadra = m[1].trim();
+  if ((m = /Capo partenza:\s*(.+)/i.exec(t))) o.capoPartenza = m[1].trim();
+  if ((m = /Telefono:\s*([+\d][\d\s./-]{5,})/i.exec(t))) o.telefono = m[1].trim();
+  const ric = dopo("Richiedente", INTEST);
+  if (ric.length) o.richiedente = ric[0];
+  const tip = dopo("Tipologia intervento", INTEST);
+  if (tip.length) o.tipologia = tip[0];
+  o.note = dopo("Note", /^(Coordinate|Indirizzo)/i).join("\n");
+  if ((m = /Lat\.?\s*=\s*(-?\d+[.,]\d+)\s*Long\.?\s*=\s*(-?\d+[.,]\d+)/i.exec(t))) { o.lat = m[1].replace(",", "."); o.lon = m[2].replace(",", "."); }
+  const ind = dopo("Indirizzo", /^(Coordinate|Note|Richiedente|Tipologia)/i);
+  if (ind.length) {
+    const a = ind[0].replace(/^[_\s]+/, "");
+    const c = /^(.*?),\s*([\dA-Za-z\/]+)\s*$/.exec(a);
+    o.indirizzo = c ? c[1].trim() : a;
+    o.civico = c ? c[2] : "";
+    if (ind[1]) {
+      const cm = /^(\d{5})?\s*(.+?)\s+([A-Z]{2})$/.exec(ind[1].replace(/^[_\s]+/, ""));
+      o.comune = cm ? cm[2] + " (" + cm[3] + ")" : ind[1];
+    }
+  }
+  return o;
+}
+
+function rapApriDaScheda_(chat, sc, testoOriginale, mat) {
+  const anno = (sc.data || "").split("/")[2] || "";
+  let r = rapLeggiTutti_().find(x => sc.numero && x.numero === sc.numero && (!anno || (x.data || "").split("/")[2] === anno));
+  let nuovo = false;
+  if (!r) {
+    const titolo = [sc.tipologia, (sc.indirizzo || "").split("-")[0].replace(/^_/, ""), sc.comune].filter(Boolean).join(" - ");
+    rapNuovo_(titolo);
+    r = rapTrova_(rapProp_("ATTIVO"));
+    nuovo = true;
+  } else rapSetProp_("ATTIVO", r.ID);
+  const v = {
+    numero: sc.numero, data: sc.data, oraChiamata: sc.data && sc.ora ? sc.data + " " + sc.ora : "",
+    capoPartenza: sc.capoPartenza, richiedente: sc.richiedente, telefono1: sc.telefono, codTipologia: sc.tipologia,
+    indirizzo: sc.indirizzo, civico: sc.civico, comune: sc.comune
+  };
+  // i campi gia' scritti a mano non si toccano
+  Object.keys(v).forEach(k => { if (!v[k] || (r[k] || "").trim()) delete v[k]; });
+  rapAggiorna_(r.ID, v);
+  rapAggiungiMateriale_(Object.assign({}, mat, {Rapporto: r.ID, Tipo: "scheda intervento" + (mat.Mittente ? " inoltrato" : ""), Testo: testoOriginale +
+    (sc.lat ? "\nPosizione: " + sc.lat + ", " + sc.lon : "")}));
+  rapScrivi_(chat, (nuovo ? "📂 Aperto " : "▶️ Torno su ") + r.ID + " — intervento n. " + sc.numero + (sc.data ? " del " + sc.data : "") + "\n" +
+    (Object.keys(v).length ? "Compilati: " + Object.keys(v).map(k => (RAP_CAMPI_.find(c => c.k === k) || {}).l || k).join(", ") : "Campi gia' compilati, non li ho toccati") +
+    (sc.squadra ? "\nSquadra: " + sc.squadra : "") + "\nOra mandami il resto (vocali, foto, messaggi).");
 }
 
 /* ============================== Telegram ============================== */
@@ -396,6 +525,20 @@ function rapGestisciMessaggio_(m) {
   const testo = String(m.text || "");
   if (testo.charAt(0) === "/") { rapComando_(chat, testo); return; }
 
+  // scheda dell'intervento inoltrata: apre (o riprende) il rapporto con i campi compilati
+  const scheda = rapLeggiScheda_(testo || m.caption);
+  if (scheda) {
+    const mat0 = {UpdateID: m.message_id};
+    const fo0 = m.forward_origin;
+    if (fo0) {
+      const u0 = fo0.sender_user;
+      mat0.Mittente = u0 ? [u0.first_name, u0.last_name].filter(Boolean).join(" ") : fo0.sender_user_name || (fo0.chat && fo0.chat.title) || (fo0.sender_chat && fo0.sender_chat.title) || "inoltrato";
+      if (fo0.date) mat0.DataOriginale = rapData_(fo0.date);
+    }
+    rapApriDaScheda_(chat, scheda, testo || m.caption, mat0);
+    return;
+  }
+
   let id = rapProp_("ATTIVO");
   if (!id || !rapTrova_(id)) {
     id = rapNuovo_("");
@@ -422,14 +565,15 @@ function rapGestisciMessaggio_(m) {
       const v = m.voice || m.audio || m.video_note;
       rapPasso_("vocale: scarico " + v.file_id + " (" + (v.mime_type || "?") + ", " + (v.file_size || "?") + " byte)");
       const d = rapScaricaTg_(v.file_id);
-      rapPasso_("vocale: scaricato " + d.percorso + " (" + d.blob.getBytes().length + " byte), salvo su Drive");
+      rapPasso_("vocale: scaricato " + d.percorso + " (" + d.blob.getBytes().length + " byte), trascrivo con " + (rapProp_("GROQ_KEY") ? "Groq" : "Gemini"));
       const est = (d.percorso.split(".").pop() || "ogg").toLowerCase();
-      const salvato = rapSalvaFile_(id, d.blob, (m.video_note ? "videonota_" : "vocale_") + m.message_id + "." + est);
       let tr = "";
-      rapPasso_("vocale: salvato su Drive, trascrivo con " + (rapProp_("GROQ_KEY") ? "Groq" : "Gemini"));
       try { tr = rapTrascrivi_(d.blob, m.video_note ? "video/mp4" : (v.mime_type || "audio/ogg")); } catch (e) { tr = ""; risposta = "⚠️ Trascrizione non riuscita: " + e.message; rapPasso_("trascrizione: " + e.message); }
       rapPasso_("vocale: trascritto " + tr.length + " caratteri");
       if (!tr && !risposta) risposta = "⚠️ Trascrizione vuota (audio non capito?)";
+      // l'audio si tiene su Drive solo se la trascrizione non e' riuscita (o con TIENI_VOCALI = 1): risparmia spazio
+      let salvato = {id: "", url: ""};
+      if (!tr || rapProp_("TIENI_VOCALI") === "1") salvato = rapSalvaFile_(id, d.blob, (m.video_note ? "videonota_" : "vocale_") + m.message_id + "." + est);
       Object.assign(mat, {Tipo: m.video_note ? "videonota" : "vocale", Testo: tr, FileID: salvato.id, FileURL: salvato.url});
       if (tr) risposta = "🎙️ Trascritto: «" + (tr.length > 600 ? tr.slice(0, 600) + "…" : tr) + "»";
     } else if (m.photo) {
@@ -654,6 +798,9 @@ const RAP_NO_MASCHERA_ = ("VIA VIALE PIAZZA PIAZZALE CORSO STRADA STRADALE STATA
   "LUNEDI MARTEDI MERCOLEDI GIOVEDI VENERDI SABATO DOMENICA GENNAIO FEBBRAIO MARZO APRILE MAGGIO GIUGNO LUGLIO AGOSTO SETTEMBRE " +
   "OTTOBRE NOVEMBRE DICEMBRE ORE CIRCA NOTE OK SOS GPS WHATSAPP TELEGRAM").split(" ");
 
+// parole comuni che dopo "proprietario", "richiedente"... non sono un nome
+const RAP_PAROLE_COMUNI_ = /^(del|della|dello|dei|degli|delle|dell|di|da|dal|dalla|che|non|era|sono|aveva|ha|hanno|riferiva|riferisce|dichiarava|dichiara|presente|assente|sul|sulla|nel|nella|con|per|tra|fra|anche|gia|già|stesso|stessa|del|immobile|abitazione|edificio|fondo|terreno|veicolo|mezzo|auto|casa|comune|comunale|tecnico|sconosciuto|ignoto|non|forse|il|lo|la|gli|le|un|una|uno|ed|e|o|a|al|alla|ai|agli|alle|in|su|sig|signor|signora)$/i;
+
 function rapAnonimo_() {
   const attivo = rapProp_("ANONIMIZZA") !== "0";
   const mappa = {}, inversa = {}, conta = {};
@@ -696,6 +843,13 @@ function rapAnonimo_() {
       if (!parole.length) return m;
       const resto = nome.trim().split(/\s+/).slice(parole.length).join(" ");
       return cue + " " + segnaposto("P", parole.join(" ")) + (resto ? " " + resto : "") + (/\s$/.test(nome) ? " " : "");
+    });
+    // nomi scritti in minuscolo dopo proprietario/richiedente/sig... (es. "proprietario agnoletti matteo")
+    t = t.replace(/\b(sig\.?(?:ra|na)?|signor[ae]?|propriet[aà]ri[oa]|richiedent[ei]|conducent[ei]|testimon[ei]|titolare|inquilin[oa])\s+([a-zàèéìòù]{3,}(?:\s+[a-zàèéìòù]{3,})?)\b/gi, (m, cue, nome) => {
+      const prime = nome.split(/\s+/);
+      if (RAP_PAROLE_COMUNI_.test(prime[0])) return m;
+      const tenute = RAP_PAROLE_COMUNI_.test(prime[1] || "") ? prime.slice(0, 1) : prime;
+      return cue + " " + segnaposto("P", tenute.join(" ")) + (tenute.length < prime.length ? " " + prime.slice(tenute.length).join(" ") : "");
     });
     t = t.replace(reCapsGruppo, m => m.split(/\s+/).some(parolaStop) ? m : segnaposto("P", m));
     t = t.replace(reIniziali, (m, pos, tutto) => {
@@ -904,6 +1058,7 @@ function doPost(e) {
       rapAggiungiMateriale_({Rapporto: dati.id, Tipo: "nota", Testo: String(dati.testo || "").slice(0, 20000)});
       return rapJson_({ok: true});
     }
+    if (dati.azione === "svuotaAllegati") { return rapJson_({ok: true, n: rapSvuotaAllegati_(dati.id)}); }
     if (dati.azione === "eliminaMat") { rapEliminaMateriale_(dati.idMat); return rapJson_({ok: true}); }
     if (dati.azione === "eliminaRapporto") { rapEliminaRapporto_(dati.id); return rapJson_({ok: true}); }
     if (dati.azione === "escludi") { rapSegnaMateriale_(dati.idMat, !!dati.escluso); return rapJson_({ok: true}); }

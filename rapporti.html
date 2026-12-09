@@ -302,7 +302,7 @@ a { color: #8fd3ff; }
           <button class="btn" id="bStampa">🖨️ Stampa / PDF</button>
           <button class="btn" id="bStato">${r.Stato === "chiuso" ? "🔓 Riapri" : "🔒 Chiudi"}</button>
         </div>
-        <div class="riga" style="margin-top:8px"><button class="btn r" id="bElimina">🗑️ Elimina rapporto</button></div>
+        <div class="riga" style="margin-top:8px"><button class="btn" id="bSvuota">🧹 Libera Drive</button><button class="btn r" id="bElimina">🗑️ Elimina rapporto</button></div>
       </div>
       <div class="tabs" role="tablist">
         <button role="tab" data-t="campi" aria-selected="${scheda === "campi"}">Scheda STAT-RI</button>
@@ -323,8 +323,15 @@ a { color: #8fd3ff; }
       if (!t) { stato("La relazione è ancora vuota", "err"); return; }
       await copia(t); stato("Relazione copiata ✓", "ok");
     };
+    $("#bSvuota").onclick = async () => {
+      const nf = R.materiale.filter(x => x.FileID).length;
+      if (!nf) { stato("Questo rapporto non ha file su Drive", "info"); return; }
+      if (!confirm("Cancellare definitivamente da Drive i " + nf + " file di questo rapporto (foto, video, documenti)?\n\nTesti, trascrizioni e campi della scheda restano.")) return;
+      try { stato("Libero spazio…", "info", 0); const d = await apiPost({azione: "svuotaAllegati", id: r.ID}); stato("Eliminati " + d.n + " file ✓", "ok"); vistaRapporto(r.ID); }
+      catch (e) { stato(e.message, "err", 5000); }
+    };
     $("#bElimina").onclick = async () => {
-      if (!confirm("Eliminare " + r.ID + (r.Titolo ? " — " + r.Titolo : "") + "?\n\nSi cancellano la scheda e tutto il materiale; foto e vocali vanno nel cestino di Drive (recuperabili per 30 giorni).")) return;
+      if (!confirm("Eliminare " + r.ID + (r.Titolo ? " — " + r.Titolo : "") + "?\n\nSi cancellano DEFINITIVAMENTE la scheda, tutto il materiale e i file su Drive.")) return;
       try { stato("Elimino…", "info", 0); sporchi = {}; await apiPost({azione: "eliminaRapporto", id: r.ID}); R = null; stato("Rapporto eliminato", "ok"); location.hash = "#/"; }
       catch (e) { stato(e.message, "err", 5000); }
     };
@@ -436,7 +443,7 @@ a { color: #8fd3ff; }
     };
     $("#corpo").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
       const x = R.materiale.find(y => y.IDMat === b.dataset.del) || {};
-      if (!confirm("Eliminare questo elemento?" + (x.FileID ? "\nIl file va nel cestino di Drive (recuperabile per 30 giorni)." : ""))) return;
+      if (!confirm("Eliminare questo elemento?" + (x.FileID ? "\nAnche il file su Drive viene cancellato definitivamente." : ""))) return;
       try {
         stato("Elimino…", "info", 0);
         await apiPost({azione: "eliminaMat", idMat: b.dataset.del});
