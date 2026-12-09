@@ -3154,7 +3154,7 @@ function disegnaGraficoAltimetria(geojson) {
     // Minuti dall'allarme alla partenza, per tipo di sede: si leggono da
     // db/competenze/config.json (voce "tipi" → uscita_min), così competenze e
     // convertitore danno gli stessi tempi. Questi sono i valori di riserva.
-    const USCITA_PREDEFINITA_MIN = { volontario: 5 };
+    const USCITA_PREDEFINITA_MIN = { volontario: 0 };   // nessun minuto di uscita (su richiesta)
     let uscitaPerTipo = { ...USCITA_PREDEFINITA_MIN };
     FireOps.caricaJson("/FireOps/db/competenze/config.json").then(cfg => {
         const tipi = cfg && cfg.tipi;
