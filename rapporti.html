@@ -302,6 +302,7 @@ a { color: #8fd3ff; }
           <button class="btn" id="bStampa">🖨️ Stampa / PDF</button>
           <button class="btn" id="bStato">${r.Stato === "chiuso" ? "🔓 Riapri" : "🔒 Chiudi"}</button>
         </div>
+        <div class="riga" style="margin-top:8px"><button class="btn r" id="bElimina">🗑️ Elimina rapporto</button></div>
       </div>
       <div class="tabs" role="tablist">
         <button role="tab" data-t="campi" aria-selected="${scheda === "campi"}">Scheda STAT-RI</button>
@@ -321,6 +322,11 @@ a { color: #8fd3ff; }
         .map(c => c.l.toUpperCase() + "\n" + r[c.k]).join("\n\n");
       if (!t) { stato("La relazione è ancora vuota", "err"); return; }
       await copia(t); stato("Relazione copiata ✓", "ok");
+    };
+    $("#bElimina").onclick = async () => {
+      if (!confirm("Eliminare " + r.ID + (r.Titolo ? " — " + r.Titolo : "") + "?\n\nSi cancellano la scheda e tutto il materiale; foto e vocali vanno nel cestino di Drive (recuperabili per 30 giorni).")) return;
+      try { stato("Elimino…", "info", 0); sporchi = {}; await apiPost({azione: "eliminaRapporto", id: r.ID}); R = null; stato("Rapporto eliminato", "ok"); location.hash = "#/"; }
+      catch (e) { stato(e.message, "err", 5000); }
     };
     $("#bStampa").onclick = async () => { await salvaOra(); preparaStampa(); window.print(); };
     vista.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { scheda = b.dataset.t; disegnaRapporto(); });
@@ -404,6 +410,7 @@ a { color: #8fd3ff; }
             ${x.FileID && /foto|vocale|videonota|video/.test(tipo) ? `<button class="btn" data-vedi="${esc(x.FileID)}" data-tipo="${tipo}" data-dove="m_${esc(x.IDMat)}">${tipo === "foto" ? "Mostra foto" : "Ascolta / guarda"}</button>` : ""}
             ${x.FileURL ? `<a class="btn" href="${esc(x.FileURL)}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">Apri in Drive</a>` : ""}
             ${geo ? `<a class="btn" href="https://www.google.com/maps?q=${geo[1]},${geo[2]}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">Mappa</a>` : ""}
+            <button class="btn r" data-del="${esc(x.IDMat)}" title="Elimina">🗑️</button>
             <button class="btn" data-esc="${esc(x.IDMat)}" data-v="${x.Escluso === "1" ? "" : "1"}">${x.Escluso === "1" ? "Rimetti" : "Escludi dall'AI"}</button>
           </div>
         </div>`;
@@ -427,6 +434,16 @@ a { color: #8fd3ff; }
       try { await apiPost({azione: "nota", id: R.rapporto.ID, testo: v}); stato("Nota aggiunta ✓", "ok"); vistaRapporto(R.rapporto.ID); }
       catch (e) { stato(e.message, "err", 5000); }
     };
+    $("#corpo").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+      const x = R.materiale.find(y => y.IDMat === b.dataset.del) || {};
+      if (!confirm("Eliminare questo elemento?" + (x.FileID ? "\nIl file va nel cestino di Drive (recuperabile per 30 giorni)." : ""))) return;
+      try {
+        stato("Elimino…", "info", 0);
+        await apiPost({azione: "eliminaMat", idMat: b.dataset.del});
+        R.materiale = R.materiale.filter(y => y.IDMat !== b.dataset.del);
+        stato("Eliminato", "ok"); disegnaRapporto();
+      } catch (e) { stato(e.message, "err", 5000); }
+    });
     $("#corpo").querySelectorAll("[data-esc]").forEach(b => b.onclick = async () => {
       try {
         await apiPost({azione: "escludi", idMat: b.dataset.esc, escluso: b.dataset.v === "1"});

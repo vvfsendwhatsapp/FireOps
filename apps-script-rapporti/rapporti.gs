@@ -280,6 +280,37 @@ function rapSegnaMateriale_(idMat, escluso) {
   sh.getRange(i + 2, testa.indexOf("Escluso") + 1).setValue(escluso ? "1" : "");
 }
 
+
+// elimina un elemento del materiale (e il suo file su Drive, che va nel cestino)
+function rapEliminaMateriale_(idMat) {
+  const sh = rapFoglio_(RAP_F_MATERIALE_, RAP_MAT_);
+  const testa = rapTesta_(sh);
+  const n = sh.getLastRow();
+  if (n < 2) throw new Error("Elemento non trovato");
+  const righe = sh.getRange(2, 1, n - 1, testa.length).getValues();
+  const i = righe.findIndex(r => String(r[0]) === String(idMat));
+  if (i < 0) throw new Error("Elemento non trovato");
+  const fileId = String(righe[i][testa.indexOf("FileID")] || "");
+  if (fileId) { try { DriveApp.getFileById(fileId).setTrashed(true); } catch (e) { console.log("file non cestinato: " + e.message); } }
+  sh.deleteRow(i + 2);
+}
+
+// elimina un rapporto intero: riga, materiale e cartella degli allegati (nel cestino di Drive per 30 giorni)
+function rapEliminaRapporto_(id) {
+  const r = rapTrova_(id);
+  if (!r) throw new Error("Rapporto non trovato");
+  const sh = rapFoglio_(RAP_F_MATERIALE_, RAP_MAT_);
+  const n = sh.getLastRow();
+  if (n > 1) {
+    const col = rapTesta_(sh).indexOf("Rapporto");
+    const v = sh.getRange(2, col + 1, n - 1, 1).getValues();
+    for (let i = v.length - 1; i >= 0; i--) if (String(v[i][0]) === r.ID) sh.deleteRow(i + 2);
+  }
+  try { const it = rapCartella_().getFoldersByName(r.ID); while (it.hasNext()) it.next().setTrashed(true); } catch (e) { console.log("cartella: " + e.message); }
+  rapFoglio_(RAP_F_RAPPORTI_, rapColonneRapporti_()).deleteRow(r._riga);
+  if (rapProp_("ATTIVO") === r.ID) rapSetProp_("ATTIVO", "");
+}
+
 /* ============================== Telegram ============================== */
 
 function rapTg_(metodo, dati) {
@@ -873,6 +904,8 @@ function doPost(e) {
       rapAggiungiMateriale_({Rapporto: dati.id, Tipo: "nota", Testo: String(dati.testo || "").slice(0, 20000)});
       return rapJson_({ok: true});
     }
+    if (dati.azione === "eliminaMat") { rapEliminaMateriale_(dati.idMat); return rapJson_({ok: true}); }
+    if (dati.azione === "eliminaRapporto") { rapEliminaRapporto_(dati.id); return rapJson_({ok: true}); }
     if (dati.azione === "escludi") { rapSegnaMateriale_(dati.idMat, !!dati.escluso); return rapJson_({ok: true}); }
     if (dati.azione === "compila") {
       lock.releaseLock();   // l'AI puo' metterci un po': non si blocca il bot nel frattempo
