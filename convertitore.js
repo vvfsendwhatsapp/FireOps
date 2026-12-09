@@ -3169,7 +3169,7 @@ function disegnaGraficoAltimetria(geojson) {
     const minutiUscita = tipo => uscitaPerTipo[tipo] || 0;
     // Elenco a due tempi: prima le 3 squadre più veloci (se ne calcolano 4,
     // una di margine) e si mostrano subito; poi si continua finché le 6 più
-    // veloci sono sicure. In più, se non c'è già, la Sede centrale più vicina.
+    // veloci sono sicure. In più, se mancano, la Centrale e la sede più vicine.
     const N_PRIME_SQUADRE = 3;
     const N_PRIMO_GIRO = N_PRIME_SQUADRE + 1;
     const N_SEDI_ELENCO = 6;              // sedi di primo intervento in elenco (più la Centrale più vicina)
@@ -3311,10 +3311,11 @@ function disegnaGraficoAltimetria(geojson) {
             return;
         }
 
+        // Solo percorrenza: niente minuti di uscita per volontari o presidi.
         // Ordine di calcolo: tempo STIMATO (linea d'aria × tortuosità a
-        // velocità ordinaria, più l'uscita), così un volontario vicino ma
+        // velocità ordinaria), così un volontario vicino ma
         // lento scende già nella coda
-        const stimaMin = s => s.distanzaAriaKm * FATTORE_TORTUOSITA_STIMA / velocitaMezzo.ordinaria * 60 + minutiUscita(s.tipo);
+        const stimaMin = s => s.distanzaAriaKm * FATTORE_TORTUOSITA_STIMA / velocitaMezzo.ordinaria * 60;
         const coda = sedi
             .filter(s => TIPI_PRIMO_INTERVENTO.has(s.tipo))
             .map(s => ({ ...s, distanzaAriaKm: distanzaKmHaversine(s.lat, s.lon, latT, lonT) }))
@@ -3344,7 +3345,7 @@ function disegnaGraficoAltimetria(geojson) {
             }
             const tempi = await Promise.all(gruppo.map(s => tempoMezzoDaSede(s, latT, lonT)));
             gruppo.forEach((sede, n) => {
-                const ritardo = minutiUscita(sede.tipo);
+                const ritardo = 0;   // solo percorrenza
                 calcolate.push({
                     sede, tempi: tempi[n], ritardo,
                     totale: tempi[n].minutiPercorso + ritardo,
@@ -3361,7 +3362,7 @@ function disegnaGraficoAltimetria(geojson) {
         function soglia() {
             return calcolate.length >= N_SEDI_ELENCO ? calcolate[N_SEDI_ELENCO - 1].totale : Infinity;
         }
-        const ottimista = s => s.distanzaAriaKm * FATTORE_TORTUOSITA_OTTIMISTA / velocitaMezzo.ordinaria * 60 + minutiUscita(s.tipo);
+        const ottimista = s => s.distanzaAriaKm * FATTORE_TORTUOSITA_OTTIMISTA / velocitaMezzo.ordinaria * 60;
         const prossimaInCoda = () => {
             for (let j = k; j < coda.length; j++) {
                 const s = coda[j];
@@ -3378,15 +3379,25 @@ function disegnaGraficoAltimetria(geojson) {
         // dopo la 3ª permanente: è il riferimento della Sala
         const centralePiuVicina = coda.filter(s => s.tipo === "centrale")
             .sort((a, b) => a.distanzaAriaKm - b.distanzaAriaKm)[0] || null;
+        // Anche la sede più vicina in linea d'aria è sempre in elenco, pure
+        // se per strada arriva dopo le prime 6
+        const sedePiuVicina = coda.slice().sort((a, b) => a.distanzaAriaKm - b.distanzaAriaKm)[0] || null;
+        const stessa = (a, b) => a.tipo === b.tipo && distanzaKmHaversine(a.lat, a.lon, b.lat, b.lon) < 0.15;
         const conCentrale = out => {
-            if (!centralePiuVicina || out.some(v => v.sede.tipo === "centrale")) return out;
-            const c = calcolate.find(v => v.sede.tipo === "centrale"
-                && distanzaKmHaversine(v.sede.lat, v.sede.lon, centralePiuVicina.lat, centralePiuVicina.lon) < 0.15);
-            return c ? [...out, c].sort((a, b) => a.totale - b.totale) : out;
+            const extra = [];
+            if (centralePiuVicina && !out.some(v => v.sede.tipo === "centrale")) {
+                const c = calcolate.find(v => stessa(v.sede, centralePiuVicina));
+                if (c) extra.push(c);
+            }
+            if (sedePiuVicina && !out.some(v => stessa(v.sede, sedePiuVicina)) && !extra.some(v => stessa(v.sede, sedePiuVicina))) {
+                const c = calcolate.find(v => stessa(v.sede, sedePiuVicina));
+                if (c) extra.push(c);
+            }
+            return extra.length ? [...out, ...extra].sort((a, b) => a.totale - b.totale) : out;
         };
 
-        // Elenco da mostrare: le 6 più veloci, in ordine di tempo (più la
-        // Centrale più vicina, se non è già fra queste).
+        // Elenco da mostrare: le 6 più veloci per percorrenza (più la
+        // Centrale e la sede più vicine, se non sono già fra queste).
         function elencoFinale() {
             return conCentrale(calcolate.slice(0, N_SEDI_ELENCO));
         }
@@ -3415,14 +3426,14 @@ function disegnaGraficoAltimetria(geojson) {
             if (token !== tokenPrimoIntervento) return;
             mostra(elencoFinale(), true);
         }
-        // Centrale più vicina non ancora calcolata: la si calcola ora
-        if (centralePiuVicina && !prese.some(c => c.tipo === "centrale"
-                && distanzaKmHaversine(c.lat, c.lon, centralePiuVicina.lat, centralePiuVicina.lon) < 0.15)) {
-            prese.push(centralePiuVicina);
-            const t = await tempoMezzoDaSede(centralePiuVicina, latT, lonT);
-            calcolate.push({ sede: centralePiuVicina, tempi: t, ritardo: minutiUscita("centrale"),
-                totale: t.minutiPercorso + minutiUscita("centrale"),
-                azimut: calcolaAzimut(centralePiuVicina.lat, centralePiuVicina.lon, latT, lonT) });
+        // Centrale più vicina e sede più vicina non ancora calcolate: si calcolano ora
+        for (const s of [centralePiuVicina, sedePiuVicina]) {
+            if (!s || prese.some(c => stessa(c, s))) continue;
+            prese.push(s);
+            const t = await tempoMezzoDaSede(s, latT, lonT);
+            if (token !== tokenPrimoIntervento) return;
+            calcolate.push({ sede: s, tempi: t, ritardo: 0, totale: t.minutiPercorso,
+                azimut: calcolaAzimut(s.lat, s.lon, latT, lonT) });
             calcolate.sort((a, b) => a.totale - b.totale);
         }
         if (token !== tokenPrimoIntervento) return;
@@ -3485,11 +3496,11 @@ function disegnaGraficoAltimetria(geojson) {
             <div id="spi-sedi"><p class="pagina-nota">Caricamento sedi…</p></div>
             <h3 class="spi-titolo">🚁 Reparti Volo — elicottero ${ELI_MODELLO}</h3>
             <div id="spi-volo"><p class="pagina-nota">Caricamento Reparti Volo…</p></div>
-            <p class="pagina-nota spi-note">Sedi: ordinate per tempo di arrivo del mezzo (uscita + solo mezzo,
-            come il tasto "Solo mezzo": niente tratto a piedi). Mezzo VVF a ${velocitaMezzo.ordinaria} km/h su strada ordinaria,
-            ${velocitaMezzo.superstrada} in superstrada, ${velocitaMezzo.autostrada} in autostrada, sbarre +${TEMPO_SBARRA_MIN} min;
-            volontari +${minutiUscita("volontario")} min di uscita. Prima le ${N_PRIME_SQUADRE} più veloci, poi le altre fino a
-            ${N_SEDI_ELENCO} sedi, più la Sede centrale più vicina se non è già fra queste.
+            <p class="pagina-nota spi-note">Sedi: ordinate per tempo di percorrenza del mezzo (solo mezzo,
+            come il tasto "Solo mezzo": niente tratto a piedi né minuti di uscita di volontari o presidi). Mezzo VVF a ${velocitaMezzo.ordinaria} km/h su strada ordinaria,
+            ${velocitaMezzo.superstrada} in superstrada, ${velocitaMezzo.autostrada} in autostrada, sbarre +${TEMPO_SBARRA_MIN} min.
+            Prima le ${N_PRIME_SQUADRE} più veloci, poi le altre fino a ${N_SEDI_ELENCO} sedi; in più, se non sono già fra
+            queste, la Sede centrale più vicina e la sede più vicina in linea d'aria.
             Elicottero: tempo di volo indicativo stimato in linea d'aria alla crociera di ${ELI_CROCIERA_KT} kt
             (${NOTA_OPV01}); non conta meteo, spazi aerei, autonomia né disponibilità del mezzo.</p>`);
 
@@ -3648,7 +3659,7 @@ function disegnaGraficoAltimetria(geojson) {
     }
 
     // Clic su una sede nell'elenco: percorso di soccorso dalla sede (mezzo
-    // fin dove arriva, poi a piedi), con l'uscita della sede
+    // fin dove arriva, poi a piedi), solo percorrenza come l'elenco
     function tracciaPercorsoDaSede(voce) {
         if (!coordinateTargetCorrenti || !voce) return;
         profiloPercorsoAttivo = "soccorso";
@@ -3657,7 +3668,7 @@ function disegnaGraficoAltimetria(geojson) {
         evidenziaProfiloPercorso();
         if (contenitoreControlliPercorsoAttivo) contenitoreControlliPercorsoAttivo.classList.add("visibile");
         popupPuntoPartenza = popupSede(voce.sede, voce);
-        uscitaPartenza = { lat: voce.sede.lat, lon: voce.sede.lon, minuti: minutiUscita(voce.sede.tipo) };
+        uscitaPartenza = { lat: voce.sede.lat, lon: voce.sede.lon, minuti: 0 };   // come l'elenco: solo percorrenza
         tempoAttesoDaElenco = voce.tempi.stimato ? null : { lat: voce.sede.lat, lon: voce.sede.lon, minuti: voce.totale };
         chiudiModaleRepartiVolo();
         impostaSchedaColonnaAttiva("mappa");
