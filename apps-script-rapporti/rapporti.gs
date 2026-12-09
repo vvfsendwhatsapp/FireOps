@@ -16,8 +16,9 @@
  *       TG_TOKEN     token del bot dato da BotFather
  *       TG_CHAT_ID   il tuo ID Telegram (solo tu puoi usare il bot)
  *       CHIAVE       una password a scelta: la inserisci una volta nella pagina rapporti.html
- *       GEMINI_KEY / GROQ_KEY / MISTRAL_KEY   almeno una (la stessa del Comunicato va bene)
- *     Facoltative: GEMINI_MODELLO, GROQ_MODELLO, MISTRAL_MODELLO, WHISPER_MODELLO.
+ *       CLAUDE_KEY / GEMINI_KEY / GROQ_KEY / MISTRAL_KEY   almeno una (si provano in quest'ordine)
+ *       Per trascrivere i vocali serve GROQ_KEY o GEMINI_KEY (Claude non ascolta l'audio).
+ *     Facoltative: CLAUDE_MODELLO, GEMINI_MODELLO, GROQ_MODELLO, MISTRAL_MODELLO, WHISPER_MODELLO.
  *  3) Esegui una volta la funzione setup() (menu in alto: scegli "setup", poi "Esegui", e autorizza).
  *  4) Distribuisci > Nuova distribuzione > Applicazione web: Esegui come "Me", Accesso "Chiunque".
  *     Copia l'URL .../exec e mettilo nella proprieta' script URL_WEBAPP.
@@ -150,7 +151,7 @@ function setup() {
   rapCartella_();
   if (!rapProp_("TG_SEGRETO")) rapSetProp_("TG_SEGRETO", Utilities.getUuid().replace(/-/g, ""));
   const manca = ["TG_TOKEN", "TG_CHAT_ID", "CHIAVE"].filter(p => !rapProp_(p));
-  if (!rapProp_("GEMINI_KEY") && !rapProp_("GROQ_KEY") && !rapProp_("MISTRAL_KEY")) manca.push("GEMINI_KEY o GROQ_KEY o MISTRAL_KEY");
+  if (!rapProp_("CLAUDE_KEY") && !rapProp_("GEMINI_KEY") && !rapProp_("GROQ_KEY") && !rapProp_("MISTRAL_KEY")) manca.push("CLAUDE_KEY o GEMINI_KEY o GROQ_KEY o MISTRAL_KEY");
   Logger.log(manca.length ? "Fatto. Mancano ancora le proprieta' script: " + manca.join(", ") : "Fatto: tutto pronto.");
 }
 
@@ -496,15 +497,27 @@ function rapOpenAI_(p, chiave, sistema, utente, json) {
   return d.choices[0].message.content;
 }
 
+function rapClaude_(chiave, sistema, utente, json) {
+  const corpo = {model: rapProp_("CLAUDE_MODELLO") || "claude-sonnet-5-5", max_tokens: 8000, temperature: 0.3, system: sistema,
+    messages: [{role: "user", content: utente + (json ? "\n\nRispondi solo con il JSON, senza altro testo." : "")}]};
+  const r = UrlFetchApp.fetch("https://api.anthropic.com/v1/messages", {
+    method: "post", contentType: "application/json", muteHttpExceptions: true,
+    headers: {"x-api-key": chiave, "anthropic-version": "2023-06-01"}, payload: JSON.stringify(corpo)
+  });
+  const d = JSON.parse(r.getContentText() || "{}");
+  if (r.getResponseCode() !== 200) throw new Error("Claude " + r.getResponseCode() + ": " + ((d.error && d.error.message) || "").slice(0, 160));
+  return (d.content || []).map(c => c.text || "").join("");
+}
+
 // prova i servizi in ordine (quelli con la chiave): se uno fallisce o ha finito la quota, passa al successivo
 function rapAI_(sistema, utente, json) {
-  const ordine = [["gemini", "GEMINI_KEY"], ["groq", "GROQ_KEY"], ["mistral", "MISTRAL_KEY"]].filter(x => rapProp_(x[1]));
+  const ordine = [["claude", "CLAUDE_KEY"], ["gemini", "GEMINI_KEY"], ["groq", "GROQ_KEY"], ["mistral", "MISTRAL_KEY"]].filter(x => rapProp_(x[1]));
   if (!ordine.length) throw new Error("manca una chiave AI nelle proprieta' script");
   const errori = [];
   for (let i = 0; i < ordine.length; i++) {
     const p = ordine[i][0], k = rapProp_(ordine[i][1]);
     try {
-      return p === "gemini" ? rapGeminiConRiserva_(k, [{text: sistema + "\n\n" + utente}], json) : rapOpenAI_(p, k, sistema, utente, json);
+      return p === "claude" ? rapClaude_(k, sistema, utente, json) : p === "gemini" ? rapGeminiConRiserva_(k, [{text: sistema + "\n\n" + utente}], json) : rapOpenAI_(p, k, sistema, utente, json);
     } catch (e) { errori.push(e.message); }
   }
   throw new Error(errori.join(" | "));
