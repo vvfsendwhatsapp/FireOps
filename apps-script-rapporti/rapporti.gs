@@ -300,6 +300,30 @@ function rapScrivi_(chat, testo) {
   }
 }
 
+// modalita' diagnosi (/diagnosi): per 15 minuti ogni passaggio viene scritto anche in chat
+let RAP_DIAG_CHAT_ = "";
+function rapPasso_(t) {
+  console.log(t);
+  if (RAP_DIAG_CHAT_) try { rapTg_("sendMessage", {chat_id: RAP_DIAG_CHAT_, text: "🔧 " + String(t).slice(0, 3500)}); } catch (e) {}
+}
+
+function rapDiagnosi_(chat) {
+  RAP_DIAG_CHAT_ = chat;
+  CacheService.getScriptCache().put("diag", "1", 900);
+  const ok = x => "✅ " + x, ko = x => "❌ " + x;
+  const r = [];
+  ["TG_TOKEN", "TG_CHAT_ID", "CHIAVE", "URL_WEBAPP", "TG_SEGRETO", "FOGLIO_ID", "CARTELLA_ID"].forEach(n => r.push(rapProp_(n) ? ok(n) : ko(n + " manca")));
+  ["CLAUDE_KEY", "GEMINI_KEY", "GROQ_KEY", "MISTRAL_KEY"].forEach(n => { if (rapProp_(n)) r.push(ok(n + " (" + rapProp_(n).length + " caratteri)")); });
+  try { const me = rapTg_("getMe", {}); r.push(me.ok ? ok("bot @" + me.result.username) : ko("getMe: " + me.description)); } catch (e) { r.push(ko("Telegram: " + e.message)); }
+  try { const f = rapCartella_().createFile(Utilities.newBlob("prova", "text/plain", "prova.txt")); f.setTrashed(true); r.push(ok("Drive: scrittura")); } catch (e) { r.push(ko("Drive: " + e.message)); }
+  try { rapSS_().getName(); r.push(ok("Foglio")); } catch (e) { r.push(ko("Foglio: " + e.message)); }
+  if (rapProp_("GEMINI_KEY")) {
+    try { const t = rapGeminiConRiserva_(rapProp_("GEMINI_KEY"), [{text: "Rispondi solo: OK"}], false); r.push(ok("Gemini risponde: " + t.trim().slice(0, 40))); }
+    catch (e) { r.push(ko("Gemini: " + e.message)); }
+  }
+  rapScrivi_(chat, "🔧 Diagnosi\n" + r.join("\n") + "\n\nPer 15 minuti scrivo qui ogni passaggio: ora mandami un vocale breve.");
+}
+
 function rapScaricaTg_(fileId) {
   const f = rapTg_("getFile", {file_id: fileId});
   if (!f.ok) throw new Error("File non scaricabile (oltre 20 MB?)");
@@ -336,6 +360,7 @@ function rapGestisciMessaggio_(m) {
   if (!io) { rapScrivi_(chat, "Il tuo ID Telegram e' " + chat + ". Mettilo nella proprieta' script TG_CHAT_ID."); return; }
   if (chat !== io) { console.log("messaggio da " + chat + " ignorato (TG_CHAT_ID = " + io + ")"); return; }   // il bot risponde solo a te
 
+  if (CacheService.getScriptCache().get("diag")) RAP_DIAG_CHAT_ = chat;
   const testo = String(m.text || "");
   if (testo.charAt(0) === "/") { rapComando_(chat, testo); return; }
 
@@ -364,15 +389,15 @@ function rapGestisciMessaggio_(m) {
     if (m.voice || m.audio || m.video_note) {
       const v = m.voice || m.audio || m.video_note;
       rapScrivi_(chat, "🎙️ Ricevuto, trascrivo…");
-      console.log("vocale: scarico " + v.file_id);
+      rapPasso_("vocale: scarico " + v.file_id + " (" + (v.mime_type || "?") + ", " + (v.file_size || "?") + " byte)");
       const d = rapScaricaTg_(v.file_id);
-      console.log("vocale: scaricato " + d.percorso + ", salvo su Drive");
+      rapPasso_("vocale: scaricato " + d.percorso + " (" + d.blob.getBytes().length + " byte), salvo su Drive");
       const est = (d.percorso.split(".").pop() || "ogg").toLowerCase();
       const salvato = rapSalvaFile_(id, d.blob, (m.video_note ? "videonota_" : "vocale_") + m.message_id + "." + est);
       let tr = "";
-      console.log("vocale: salvato, trascrivo");
-      try { tr = rapTrascrivi_(d.blob, m.video_note ? "video/mp4" : (v.mime_type || "audio/ogg")); } catch (e) { tr = ""; risposta = "⚠️ Trascrizione non riuscita: " + e.message; console.log("trascrizione: " + e.message); }
-      console.log("vocale: trascritto " + tr.length + " caratteri");
+      rapPasso_("vocale: salvato su Drive, trascrivo con " + (rapProp_("GROQ_KEY") ? "Groq" : "Gemini"));
+      try { tr = rapTrascrivi_(d.blob, m.video_note ? "video/mp4" : (v.mime_type || "audio/ogg")); } catch (e) { tr = ""; risposta = "⚠️ Trascrizione non riuscita: " + e.message; rapPasso_("trascrizione: " + e.message); }
+      rapPasso_("vocale: trascritto " + tr.length + " caratteri");
       if (!tr && !risposta) risposta = "⚠️ Trascrizione vuota (audio non capito?)";
       Object.assign(mat, {Tipo: m.video_note ? "videonota" : "vocale", Testo: tr, FileID: salvato.id, FileURL: salvato.url});
       if (tr) risposta = "🎙️ Trascritto: «" + (tr.length > 600 ? tr.slice(0, 600) + "…" : tr) + "»";
@@ -406,12 +431,14 @@ function rapGestisciMessaggio_(m) {
       return;
     }
   } catch (e) {
-    console.log("errore materiale: " + e.message + "\n" + e.stack);
+    rapPasso_("errore: " + e.message + "\n" + e.stack);
     rapScrivi_(chat, "❌ Non sono riuscito a salvarlo: " + e.message);
     return;
   }
   if (mat.Mittente) mat.Tipo += " inoltrato";
+  rapPasso_("salvo nel foglio");
   rapAggiungiMateriale_(mat);
+  rapPasso_("rispondo");
   rapScrivi_(chat, risposta + " → " + id + (mat.Mittente ? " (da " + mat.Mittente + ")" : ""));
 }
 
@@ -419,6 +446,7 @@ function rapComando_(chat, testo) {
   const cmd = testo.split(/\s+/)[0].replace(/@.*/, "").toLowerCase();
   const arg = testo.slice(testo.split(/\s+/)[0].length).trim();
   if (cmd === "/start" || cmd === "/aiuto" || cmd === "/help") { rapScrivi_(chat, RAP_AIUTO_); return; }
+  if (cmd === "/diagnosi") { rapDiagnosi_(chat); return; }
   if (cmd === "/nuovo") { const id = rapNuovo_(arg); rapScrivi_(chat, "📂 Aperto " + id + (arg ? " — " + arg : "") + ". Mandami pure il materiale."); return; }
   if (cmd === "/attivo") {
     const r = rapTrova_(rapProp_("ATTIVO"));
@@ -472,6 +500,7 @@ function rapComando_(chat, testo) {
 /* ============================== AI ============================== */
 
 function rapGemini_(modello, chiave, parti, json) {
+  rapPasso_("Gemini: chiamo " + modello);
   const corpo = {contents: [{role: "user", parts: parti}], generationConfig: {temperature: 0.3}};
   if (json) corpo.generationConfig.responseMimeType = "application/json";
   const r = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + modello + ":generateContent?key=" + encodeURIComponent(chiave), {
