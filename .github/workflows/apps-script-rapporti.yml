@@ -1,0 +1,60 @@
+# Pubblica apps-script-rapporti/rapporti.gs nel progetto Apps Script "FireOps Rapporti" (quello del foglio
+# dei rapporti di intervento, separato dalla Web App di Messaggistica) e aggiorna la sua distribuzione.
+# Finche' mancano i secrets non pubblica nulla (e non risulta fallito): il primo giro si incolla a mano.
+#   Secrets del repo: CLASPRC_JSON (lo stesso dell'altra Action)
+#                     SCRIPT_ID_RAPPORTI      = ID dello script (Apps Script > Impostazioni progetto > ID script)
+#                     DEPLOYMENT_ID_RAPPORTI  = il codice nell'URL .../macros/s/<ID>/exec
+# Nel progetto online il file deve chiamarsi "rapporti".
+name: Apps Script Rapporti
+
+on:
+  push:
+    branches: [FireOps]
+    paths:
+      - "apps-script-rapporti/**"
+      - ".github/workflows/apps-script-rapporti.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: apps-script-rapporti
+  cancel-in-progress: false
+
+jobs:
+  pubblica:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Installa clasp
+        run: npm install -g @google/clasp@2.4.2
+      - name: Credenziali
+        id: cred
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID_RAPPORTI }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ] || [ -z "$SCRIPT_ID" ]; then
+            echo "::warning::Mancano i secrets CLASPRC_JSON e/o SCRIPT_ID_RAPPORTI: niente pubblicato"
+            echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          mkdir -p "$RUNNER_TEMP/gas"
+          printf '{"scriptId":"%s","rootDir":"."}' "$SCRIPT_ID" > "$RUNNER_TEMP/gas/.clasp.json"
+      - name: Scarica, sostituisci, carica
+        if: steps.cred.outputs.ok == 'true'
+        working-directory: ${{ runner.temp }}/gas
+        env:
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID_RAPPORTI }}
+        run: |
+          clasp pull
+          if [ -f rapporti.js ]; then dest=rapporti.js; elif [ -f rapporti.gs ]; then dest=rapporti.gs; else
+            echo "::error::Nel progetto Apps Script non c'e' un file chiamato 'rapporti'"; exit 1; fi
+          cp "$GITHUB_WORKSPACE/apps-script-rapporti/rapporti.gs" "$dest"
+          clasp push --force
+          if [ -n "$DEPLOYMENT_ID" ]; then clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "repo ${GITHUB_SHA::7}"; fi
+      - name: Pulizia credenziali
+        if: always()
+        run: rm -f "$HOME/.clasprc.json"

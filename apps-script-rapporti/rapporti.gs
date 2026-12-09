@@ -1,0 +1,682 @@
+/* FireOps VVF - Rapporti di intervento (uso personale)
+ *
+ * Progetto Apps Script A PARTE, collegato al foglio Google "FireOps Rapporti" (NON quello della Web App
+ * di Messaggistica/Locator/SAR: qui ci sono dati personali degli interventi).
+ *
+ * Cosa fa
+ *  - Bot Telegram (webhook): tutto quello che mandi (testo, vocali, foto, video, documenti, posizioni,
+ *    messaggi inoltrati) finisce nel rapporto ATTIVO. I vocali vengono trascritti.
+ *  - Comandi: /nuovo [titolo], /elenco, /apri <n>, /attivo, /annulla, /compila, /chiudi, /aiuto
+ *  - L'AI (Gemini, Groq o Mistral: il primo con la chiave che risponde) compila i campi della scheda STAT-RI.
+ *  - La pagina rapporti.html del repo legge e salva i rapporti passando da qui, con la CHIAVE.
+ *
+ * Installazione (una volta sola)
+ *  1) Crea un foglio Google vuoto "FireOps Rapporti" > Estensioni > Apps Script > incolla questo file.
+ *  2) Impostazioni progetto (ingranaggio) > Proprieta' script, aggiungi:
+ *       TG_TOKEN     token del bot dato da BotFather
+ *       TG_CHAT_ID   il tuo ID Telegram (solo tu puoi usare il bot)
+ *       CHIAVE       una password a scelta: la inserisci una volta nella pagina rapporti.html
+ *       GEMINI_KEY / GROQ_KEY / MISTRAL_KEY   almeno una (la stessa del Comunicato va bene)
+ *     Facoltative: GEMINI_MODELLO, GROQ_MODELLO, MISTRAL_MODELLO, WHISPER_MODELLO.
+ *  3) Esegui una volta la funzione setup() (menu in alto: scegli "setup", poi "Esegui", e autorizza).
+ *  4) Distribuisci > Nuova distribuzione > Applicazione web: Esegui come "Me", Accesso "Chiunque".
+ *     Copia l'URL .../exec e mettilo nella proprieta' script URL_WEBAPP.
+ *  5) Esegui una volta collegaBot(): collega il bot a questo script. Scrivi /aiuto al bot per provare.
+ *  Ogni volta che cambi il codice: Distribuisci > Gestisci distribuzioni > matita > Nuova versione
+ *  (l'URL resta lo stesso).
+ */
+
+const RAP_FUSO_ = "Europe/Rome";
+const RAP_F_RAPPORTI_ = "Rapporti";
+const RAP_F_MATERIALE_ = "Materiale";
+const RAP_BASE_ = ["ID", "Titolo", "Stato", "Creato", "Aggiornato"];
+const RAP_MAT_ = ["IDMat", "Rapporto", "UpdateID", "Data", "Tipo", "Mittente", "DataOriginale", "Testo", "FileID", "FileURL", "Escluso"];
+
+/* Voci della scheda STAT-RI web, nell'ordine della scheda. Per aggiungere una voce basta aggiungerla qui:
+ * la colonna nel foglio si crea da sola (le colonne si cercano per nome, l'ordine nel foglio non conta).
+ * tipo: "riga" = campo breve, "testo" = relazione (riscritto in modo forbito). */
+const RAP_CAMPI_ = [
+  // Dati generali
+  {k: "numero", s: "Dati generali", l: "Numero scheda", t: "riga", h: "Numero della scheda / intervento"},
+  {k: "data", s: "Dati generali", l: "Data intervento", t: "riga", h: "gg/mm/aaaa"},
+  {k: "sede", s: "Dati generali", l: "Sede di servizio", t: "riga", h: "Es. Centrale (FO.1000)"},
+  {k: "funzionario", s: "Dati generali", l: "Funzionario di guardia", t: "riga", h: "COGNOME NOME"},
+  // Dati temporali
+  {k: "oraChiamata", s: "Dati temporali", l: "Istante della chiamata", t: "riga", h: "gg/mm/aaaa hh:mm"},
+  {k: "oraUscita", s: "Dati temporali", l: "Uscita dalla sede", t: "riga", h: "gg/mm/aaaa hh:mm (o: proveniente da altro intervento)"},
+  {k: "oraArrivo", s: "Dati temporali", l: "Arrivo sul luogo", t: "riga", h: "gg/mm/aaaa hh:mm"},
+  {k: "oraPartenza", s: "Dati temporali", l: "Partenza dal luogo", t: "riga", h: "gg/mm/aaaa hh:mm"},
+  {k: "oraRientro", s: "Dati temporali", l: "Rientro in sede", t: "riga", h: "gg/mm/aaaa hh:mm (o: rediretto su altro intervento)"},
+  // Codici
+  {k: "codLuogo", s: "Codici intervento", l: "Luogo", t: "riga", h: "Es. Strade e/o piazze cittadine"},
+  {k: "codTipologia", s: "Codici intervento", l: "Tipologia", t: "riga", h: "Es. Alberi pericolanti"},
+  {k: "codSostanza", s: "Codici intervento", l: "Sostanza", t: "riga", h: "Es. Alberi"},
+  {k: "codCausa", s: "Codici intervento", l: "Causa", t: "riga", h: "Es. Non potute accertare nell'immediatezza dell'evento"},
+  // Localizzazione
+  {k: "comune", s: "Dati localizzazione", l: "Comune", t: "riga", h: "Es. BAGNO DI ROMAGNA (FC)"},
+  {k: "indirizzo", s: "Dati localizzazione", l: "Indirizzo", t: "riga", h: "Via / strada"},
+  {k: "civico", s: "Dati localizzazione", l: "Numero civico", t: "riga", h: ""},
+  {k: "km", s: "Dati localizzazione", l: "Chilometro", t: "riga", h: ""},
+  {k: "ubicazione", s: "Dati localizzazione", l: "Palazzina / Scala / Piano / Interno", t: "riga", h: ""},
+  {k: "proprietario", s: "Dati localizzazione", l: "Propr./Titol./Rag. Soc.", t: "riga", h: ""},
+  {k: "richiedente", s: "Dati localizzazione", l: "Richiedente", t: "riga", h: "COGNOME NOME (qualifica/ente)"},
+  {k: "telefono1", s: "Dati localizzazione", l: "Recapito telefonico 1", t: "riga", h: ""},
+  {k: "telefono2", s: "Dati localizzazione", l: "Recapito telefonico 2", t: "riga", h: ""},
+  // Enti, personale, mezzi
+  {k: "enti", s: "Enti intervenuti", l: "Enti intervenuti", t: "riga", h: "Polizia di Stato, Polizia Locale, Carabinieri, ASL/118, ..."},
+  {k: "ros", s: "Personale partecipante", l: "R.O.S.", t: "riga", h: "COGNOME NOME"},
+  {k: "capoPartenza", s: "Personale partecipante", l: "Capo partenza", t: "riga", h: "COGNOME NOME"},
+  {k: "autisti", s: "Personale partecipante", l: "Autisti", t: "riga", h: "COGNOME NOME, ..."},
+  {k: "altroPersonale", s: "Personale partecipante", l: "Altro personale", t: "riga", h: "COGNOME NOME, ..."},
+  {k: "funzionari", s: "Personale partecipante", l: "Funzionari", t: "riga", h: "COGNOME NOME"},
+  {k: "mezzi", s: "Automezzi", l: "Automezzi utilizzati dalla squadra", t: "riga", h: "Sigla e targa, es. APS 24034"},
+  // Voci SI/NO della scheda
+  {k: "infortuniPersonale", s: "Voci SI/NO", l: "Infortuni o decessi tra il personale", t: "riga", h: "NO / SI e chi"},
+  {k: "evacuazioni", s: "Voci SI/NO", l: "Evacuazioni / allontanamenti persone", t: "riga", h: "NO / SI: quante, precauzionale o no"},
+  {k: "danniCivili", s: "Voci SI/NO", l: "Infortuni o decessi tra i civili", t: "riga", h: "NO / SI"},
+  {k: "anzianiDisabili", s: "Voci SI/NO", l: "Persone anziane e/o disabili coinvolte", t: "riga", h: "NO / SI"},
+  {k: "prevenzione", s: "Voci SI/NO", l: "Prevenzione incendi (attività soggetta / segnalazione)", t: "riga", h: "NO / SI"},
+  {k: "viabilita", s: "Voci SI/NO", l: "Viabilità e trasporti (chiusura strade, autostrade, ferrovie)", t: "riga", h: "NO / SI: quale e per quanto"},
+  {k: "mezziAerei", s: "Voci SI/NO", l: "Interventi mezzi aerei", t: "riga", h: "NO / COAU / regionali / elicottero VVF"},
+  {k: "schedeSpecialistiche", s: "Voci SI/NO", l: "Schede specialistiche", t: "riga", h: "SAF, Sommozzatori, TAS, SAPR, ..."},
+  // Relazione di intervento
+  {k: "situazioneArrivo", s: "Relazione di intervento", l: "Informazioni e situazione all'arrivo sul posto", t: "testo",
+    h: "Si descriva la situazione rilevata all'arrivo sul posto e si riportino tutte le informazioni acquisite"},
+  {k: "siProvvedevaA", s: "Relazione di intervento", l: "In considerazione di quanto sopra si provvedeva a", t: "testo",
+    h: "Si descrivano le azioni intraprese per la risoluzione dell'intervento"},
+  {k: "risultati", s: "Relazione di intervento", l: "Risultati ottenuti", t: "testo",
+    h: "Elencare tutti i risultati ottenuti durante l'intervento"},
+  {k: "danni", s: "Relazione di intervento", l: "Danni a persone, beni, risorse ambientali o naturali", t: "testo",
+    h: "Si descrivano i danni occorsi a persone, beni, risorse ambientali e/o naturali"},
+  {k: "personeInfortunate", s: "Relazione di intervento", l: "Persone infortunate e/o decedute", t: "testo",
+    h: "Si riportino i dati delle persone infortunate e/o decedute"},
+  {k: "causa", s: "Relazione di intervento", l: "Presumibile causa del sinistro", t: "testo",
+    h: "Si precisino quali sono le cause presumibili che hanno determinato l'evento incidentale"},
+  {k: "provvedimentiTutela", s: "Relazione di intervento", l: "Provvedimenti di tutela adottati", t: "testo",
+    h: "Si riepiloghino i provvedimenti adottati a tutela della pubblica e privata incolumità"},
+  {k: "attivitaPG", s: "Relazione di intervento", l: "Attività di Polizia Giudiziaria", t: "testo",
+    h: "Si evidenzino tutti gli adempimenti di polizia giudiziaria messi in atto"},
+  {k: "informativaAG", s: "Relazione di intervento", l: "Inviata informativa all'Autorità Giudiziaria", t: "riga", h: "NO / SI"},
+  // Ultime sezioni
+  {k: "personeIdentificate", s: "Persone identificate", l: "Persone identificate", t: "testo",
+    h: "Nominativo, data e luogo di nascita, residenza, documento, ruolo (proprietario, conducente, testimone...)"},
+  {k: "segnalazione", s: "Segnalazione d'intervento", l: "Segnalazione d'intervento", t: "testo",
+    h: "Segnalazioni da inoltrare (Comune, Ufficio Tecnico, Prevenzione Incendi, ...) e motivo"},
+  {k: "allegati", s: "Allegati", l: "Allegati", t: "testo", h: "Elenco di foto e documenti da allegare"}
+];
+
+const RAP_QUALIFICHE_ = "VF, VE, VESC (vigile del fuoco esperto scatto convenzionale), VC, CS, CSE, CR, IA (ispettore antincendi), D (direttore)";
+
+/* ============================== proprieta' e fogli ============================== */
+
+function rapProp_(n) {
+  try { return String(PropertiesService.getScriptProperties().getProperty(n) || "").trim(); } catch (e) { return ""; }
+}
+function rapSetProp_(n, v) { PropertiesService.getScriptProperties().setProperty(n, String(v)); }
+
+function rapSS_() {
+  const id = rapProp_("FOGLIO_ID");
+  return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
+}
+
+// foglio con intestazioni: aggiunge le colonne che mancano (cosi' le voci nuove si aggiungono da sole)
+function rapFoglio_(nome, colonne) {
+  const ss = rapSS_();
+  let sh = ss.getSheetByName(nome);
+  if (!sh) { sh = ss.insertSheet(nome); sh.appendRow(colonne); sh.setFrozenRows(1); return sh; }
+  const lc = Math.max(1, sh.getLastColumn());
+  const testa = sh.getRange(1, 1, 1, lc).getValues()[0].map(String);
+  const mancano = colonne.filter(c => testa.indexOf(c) < 0);
+  if (mancano.length) sh.getRange(1, testa.filter(String).length + 1, 1, mancano.length).setValues([mancano]);
+  return sh;
+}
+function rapTesta_(sh) {
+  return sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+}
+function rapColonneRapporti_() { return RAP_BASE_.concat(RAP_CAMPI_.map(c => c.k)); }
+
+function rapOra_() { return Utilities.formatDate(new Date(), RAP_FUSO_, "dd/MM/yyyy HH:mm:ss"); }
+function rapData_(sec) { return Utilities.formatDate(new Date(sec * 1000), RAP_FUSO_, "dd/MM/yyyy HH:mm"); }
+
+/* ============================== installazione ============================== */
+
+function setup() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (ss) rapSetProp_("FOGLIO_ID", ss.getId());
+  rapFoglio_(RAP_F_RAPPORTI_, rapColonneRapporti_());
+  rapFoglio_(RAP_F_MATERIALE_, RAP_MAT_);
+  const vuoto = rapSS_().getSheetByName("Foglio1") || rapSS_().getSheetByName("Sheet1");
+  if (vuoto && vuoto.getLastRow() === 0 && rapSS_().getSheets().length > 1) rapSS_().deleteSheet(vuoto);
+  rapCartella_();
+  if (!rapProp_("TG_SEGRETO")) rapSetProp_("TG_SEGRETO", Utilities.getUuid().replace(/-/g, ""));
+  const manca = ["TG_TOKEN", "TG_CHAT_ID", "CHIAVE"].filter(p => !rapProp_(p));
+  if (!rapProp_("GEMINI_KEY") && !rapProp_("GROQ_KEY") && !rapProp_("MISTRAL_KEY")) manca.push("GEMINI_KEY o GROQ_KEY o MISTRAL_KEY");
+  Logger.log(manca.length ? "Fatto. Mancano ancora le proprieta' script: " + manca.join(", ") : "Fatto: tutto pronto.");
+}
+
+// collega il bot a questa Web App (serve URL_WEBAPP). Il parametro tg segreto evita messaggi falsi.
+function collegaBot() {
+  const url = rapProp_("URL_WEBAPP") || ScriptApp.getService().getUrl();
+  if (!url) throw new Error("Manca URL_WEBAPP nelle proprieta' script");
+  if (!rapProp_("TG_SEGRETO")) rapSetProp_("TG_SEGRETO", Utilities.getUuid().replace(/-/g, ""));
+  const r = rapTg_("setWebhook", {url: url + "?tg=" + rapProp_("TG_SEGRETO"), allowed_updates: ["message"], drop_pending_updates: true});
+  rapTg_("setMyCommands", {commands: [
+    {command: "nuovo", description: "Apre un nuovo rapporto (es. /nuovo Albero via Battisti)"},
+    {command: "attivo", description: "Rapporto su cui sto scrivendo"},
+    {command: "elenco", description: "Ultimi rapporti"},
+    {command: "apri", description: "Torna su un rapporto (es. /apri 3)"},
+    {command: "annulla", description: "Toglie l'ultimo messaggio aggiunto"},
+    {command: "compila", description: "L'AI compila la scheda"},
+    {command: "chiudi", description: "Chiude il rapporto attivo"},
+    {command: "aiuto", description: "Come funziona"}
+  ]});
+  Logger.log(JSON.stringify(r));
+  Logger.log(JSON.stringify(rapTg_("getWebhookInfo", {})));
+}
+
+function scollegaBot() { Logger.log(JSON.stringify(rapTg_("deleteWebhook", {}))); }
+
+function rapCartella_() {
+  const id = rapProp_("CARTELLA_ID");
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* cancellata: se ne crea un'altra */ } }
+  const c = DriveApp.createFolder("FireOps Rapporti - allegati");
+  rapSetProp_("CARTELLA_ID", c.getId());
+  return c;
+}
+function rapCartellaRapporto_(idRap) {
+  const padre = rapCartella_();
+  const it = padre.getFoldersByName(idRap);
+  return it.hasNext() ? it.next() : padre.createFolder(idRap);
+}
+
+/* ============================== rapporti ============================== */
+
+function rapLeggiTutti_() {
+  const sh = rapFoglio_(RAP_F_RAPPORTI_, rapColonneRapporti_());
+  const n = sh.getLastRow();
+  if (n < 2) return [];
+  const testa = rapTesta_(sh);
+  return sh.getRange(2, 1, n - 1, testa.length).getDisplayValues().map((r, i) => {
+    const o = {_riga: i + 2};
+    testa.forEach((h, j) => { if (h) o[h] = r[j]; });
+    return o;
+  }).filter(o => o.ID);
+}
+
+function rapTrova_(idOnum) {
+  const tutti = rapLeggiTutti_();
+  const s = String(idOnum || "").trim().toUpperCase();
+  if (!s) return null;
+  let r = tutti.find(o => o.ID.toUpperCase() === s);
+  if (!r && /^\d+$/.test(s)) {
+    // solo il numero: il piu' recente che finisce con quel progressivo
+    r = tutti.slice().reverse().find(o => Number(o.ID.split("-").pop()) === Number(s));
+  }
+  return r || null;
+}
+
+function rapNuovo_(titolo) {
+  const sh = rapFoglio_(RAP_F_RAPPORTI_, rapColonneRapporti_());
+  const anno = Utilities.formatDate(new Date(), RAP_FUSO_, "yyyy");
+  const nAnno = rapLeggiTutti_().filter(o => o.ID.indexOf("R-" + anno + "-") === 0)
+    .reduce((m, o) => Math.max(m, Number(o.ID.split("-").pop()) || 0), 0);
+  const id = "R-" + anno + "-" + ("00" + (nAnno + 1)).slice(-3);
+  const testa = rapTesta_(sh);
+  const riga = testa.map(h => ({ID: id, Titolo: titolo || "", Stato: "aperto", Creato: rapOra_(), Aggiornato: rapOra_()}[h] || ""));
+  sh.getRange(sh.getLastRow() + 1, 1, 1, testa.length).setNumberFormat("@").setValues([riga]);
+  rapSetProp_("ATTIVO", id);
+  return id;
+}
+
+function rapAggiorna_(id, valori) {
+  const sh = rapFoglio_(RAP_F_RAPPORTI_, rapColonneRapporti_());
+  const r = rapTrova_(id);
+  if (!r) throw new Error("Rapporto " + id + " non trovato");
+  const testa = rapTesta_(sh);
+  const consentite = ["Titolo", "Stato"].concat(RAP_CAMPI_.map(c => c.k));
+  Object.keys(valori).forEach(k => {
+    if (consentite.indexOf(k) < 0) return;
+    const j = testa.indexOf(k);
+    if (j >= 0) sh.getRange(r._riga, j + 1).setNumberFormat("@").setValue(String(valori[k] == null ? "" : valori[k]));
+  });
+  const ja = testa.indexOf("Aggiornato");
+  if (ja >= 0) sh.getRange(r._riga, ja + 1).setValue(rapOra_());
+}
+
+function rapMateriale_(id, ancheEsclusi) {
+  const sh = rapFoglio_(RAP_F_MATERIALE_, RAP_MAT_);
+  const n = sh.getLastRow();
+  if (n < 2) return [];
+  const testa = rapTesta_(sh);
+  return sh.getRange(2, 1, n - 1, testa.length).getDisplayValues().map((r, i) => {
+    const o = {_riga: i + 2};
+    testa.forEach((h, j) => { if (h) o[h] = r[j]; });
+    return o;
+  }).filter(o => o.Rapporto === id && (ancheEsclusi || o.Escluso !== "1"));
+}
+
+function rapAggiungiMateriale_(m) {
+  const sh = rapFoglio_(RAP_F_MATERIALE_, RAP_MAT_);
+  const testa = rapTesta_(sh);
+  m.IDMat = m.IDMat || Utilities.getUuid().slice(0, 8);
+  m.Data = m.Data || rapOra_();
+  const riga = testa.map(h => m[h] == null ? "" : String(m[h]));
+  sh.getRange(sh.getLastRow() + 1, 1, 1, testa.length).setNumberFormat("@").setValues([riga]);
+  rapAggiorna_(m.Rapporto, {});
+  return m.IDMat;
+}
+
+function rapSegnaMateriale_(idMat, escluso) {
+  const sh = rapFoglio_(RAP_F_MATERIALE_, RAP_MAT_);
+  const testa = rapTesta_(sh);
+  const n = sh.getLastRow();
+  if (n < 2) return;
+  const ids = sh.getRange(2, 1, n - 1, 1).getValues().map(r => String(r[0]));
+  const i = ids.indexOf(String(idMat));
+  if (i < 0) throw new Error("Elemento non trovato");
+  sh.getRange(i + 2, testa.indexOf("Escluso") + 1).setValue(escluso ? "1" : "");
+}
+
+/* ============================== Telegram ============================== */
+
+function rapTg_(metodo, dati) {
+  const tok = rapProp_("TG_TOKEN");
+  if (!tok) throw new Error("Manca TG_TOKEN");
+  const r = UrlFetchApp.fetch("https://api.telegram.org/bot" + tok + "/" + metodo, {
+    method: "post", contentType: "application/json", payload: JSON.stringify(dati), muteHttpExceptions: true
+  });
+  try { return JSON.parse(r.getContentText()); } catch (e) { return {ok: false}; }
+}
+
+function rapScrivi_(chat, testo) {
+  // i messaggi lunghi si spezzano (limite Telegram 4096)
+  for (let i = 0; i < testo.length; i += 3900) {
+    rapTg_("sendMessage", {chat_id: chat, text: testo.slice(i, i + 3900), disable_web_page_preview: true});
+  }
+}
+
+function rapScaricaTg_(fileId) {
+  const f = rapTg_("getFile", {file_id: fileId});
+  if (!f.ok) throw new Error("File non scaricabile (oltre 20 MB?)");
+  const r = UrlFetchApp.fetch("https://api.telegram.org/file/bot" + rapProp_("TG_TOKEN") + "/" + f.result.file_path, {muteHttpExceptions: true});
+  if (r.getResponseCode() !== 200) throw new Error("Download non riuscito");
+  return {blob: r.getBlob(), percorso: f.result.file_path};
+}
+
+function rapSalvaFile_(idRap, blob, nome) {
+  blob.setName(nome);
+  const f = rapCartellaRapporto_(idRap).createFile(blob);
+  return {id: f.getId(), url: f.getUrl()};
+}
+
+const RAP_AIUTO_ = [
+  "📝 FireOps Rapporti di intervento",
+  "",
+  "Tutto quello che mi mandi finisce nel rapporto attivo: testi, vocali (li trascrivo), foto, video, documenti, posizioni e messaggi inoltrati da altre chat.",
+  "",
+  "/nuovo titolo — apre un rapporto nuovo",
+  "/attivo — dice su quale rapporto sto scrivendo",
+  "/elenco — ultimi rapporti",
+  "/apri 3 — torna sul rapporto n. 3",
+  "/annulla — toglie l'ultimo messaggio aggiunto",
+  "/compila — l'AI compila la scheda STAT-RI",
+  "/chiudi — chiude il rapporto attivo",
+  "",
+  "Poi apri la pagina Rapporti di FireOps per rivedere i campi e copiarli in STAT-RI."
+].join("\n");
+
+function rapGestisciMessaggio_(m) {
+  const chat = String(m.chat && m.chat.id);
+  const io = rapProp_("TG_CHAT_ID");
+  if (!io) { rapScrivi_(chat, "Il tuo ID Telegram e' " + chat + ". Mettilo nella proprieta' script TG_CHAT_ID."); return; }
+  if (chat !== io) return;   // il bot risponde solo a te
+
+  const testo = String(m.text || "");
+  if (testo.charAt(0) === "/") { rapComando_(chat, testo); return; }
+
+  let id = rapProp_("ATTIVO");
+  if (!id || !rapTrova_(id)) {
+    id = rapNuovo_("");
+    rapScrivi_(chat, "📂 Nessun rapporto aperto: ho aperto " + id + ". Con /nuovo titolo puoi aprirne uno con il nome.");
+  }
+
+  const mat = {Rapporto: id, UpdateID: m.message_id};
+  // messaggio inoltrato: chi l'ha scritto e quando
+  const fo = m.forward_origin;
+  if (fo) {
+    const u = fo.sender_user;
+    mat.Mittente = u ? [u.first_name, u.last_name].filter(Boolean).join(" ") + (u.username ? " (@" + u.username + ")" : "")
+      : fo.sender_user_name || (fo.chat && fo.chat.title) || (fo.sender_chat && fo.sender_chat.title) || "inoltrato";
+    if (fo.date) mat.DataOriginale = rapData_(fo.date);
+  } else if (m.forward_date) {
+    const u = m.forward_from;
+    mat.Mittente = u ? [u.first_name, u.last_name].filter(Boolean).join(" ") : m.forward_sender_name || (m.forward_from_chat && m.forward_from_chat.title) || "inoltrato";
+    mat.DataOriginale = rapData_(m.forward_date);
+  }
+
+  let risposta = "";
+  try {
+    if (m.voice || m.audio || m.video_note) {
+      const v = m.voice || m.audio || m.video_note;
+      const d = rapScaricaTg_(v.file_id);
+      const est = (d.percorso.split(".").pop() || "ogg").toLowerCase();
+      const salvato = rapSalvaFile_(id, d.blob, (m.video_note ? "videonota_" : "vocale_") + m.message_id + "." + est);
+      let tr = "";
+      try { tr = rapTrascrivi_(d.blob, m.video_note ? "video/mp4" : (v.mime_type || "audio/ogg")); } catch (e) { tr = ""; risposta = "⚠️ Trascrizione non riuscita: " + e.message; }
+      Object.assign(mat, {Tipo: m.video_note ? "videonota" : "vocale", Testo: tr, FileID: salvato.id, FileURL: salvato.url});
+      if (tr) risposta = "🎙️ Trascritto: «" + (tr.length > 600 ? tr.slice(0, 600) + "…" : tr) + "»";
+    } else if (m.photo) {
+      const p = m.photo[m.photo.length - 1];
+      const d = rapScaricaTg_(p.file_id);
+      const s = rapSalvaFile_(id, d.blob, "foto_" + m.message_id + ".jpg");
+      Object.assign(mat, {Tipo: "foto", Testo: m.caption || "", FileID: s.id, FileURL: s.url});
+      risposta = "📷 Foto salvata";
+    } else if (m.video || m.document || m.animation) {
+      const f = m.video || m.document || m.animation;
+      const d = rapScaricaTg_(f.file_id);
+      const nome = f.file_name || ((m.video ? "video_" : "file_") + m.message_id + "." + (d.percorso.split(".").pop() || "bin"));
+      const s = rapSalvaFile_(id, d.blob, nome);
+      Object.assign(mat, {Tipo: m.video ? "video" : "documento", Testo: m.caption || nome, FileID: s.id, FileURL: s.url});
+      risposta = m.video ? "🎬 Video salvato" : "📎 Documento salvato";
+    } else if (m.location) {
+      const l = m.location;
+      Object.assign(mat, {Tipo: "posizione", Testo: "Posizione: " + l.latitude.toFixed(6) + ", " + l.longitude.toFixed(6) +
+        (m.venue ? " — " + m.venue.title + ", " + m.venue.address : "")});
+      risposta = "📍 Posizione salvata";
+    } else if (m.contact) {
+      const c = m.contact;
+      Object.assign(mat, {Tipo: "contatto", Testo: "Contatto: " + [c.first_name, c.last_name].filter(Boolean).join(" ") + " " + (c.phone_number || "")});
+      risposta = "👤 Contatto salvato";
+    } else if (testo || m.caption) {
+      Object.assign(mat, {Tipo: "testo", Testo: testo || m.caption});
+      risposta = "✅ Aggiunto";
+    } else {
+      rapScrivi_(chat, "Questo tipo di messaggio non lo so salvare.");
+      return;
+    }
+  } catch (e) {
+    rapScrivi_(chat, "❌ Non sono riuscito a salvarlo: " + e.message);
+    return;
+  }
+  if (mat.Mittente) mat.Tipo += " inoltrato";
+  rapAggiungiMateriale_(mat);
+  rapScrivi_(chat, risposta + " → " + id + (mat.Mittente ? " (da " + mat.Mittente + ")" : ""));
+}
+
+function rapComando_(chat, testo) {
+  const cmd = testo.split(/\s+/)[0].replace(/@.*/, "").toLowerCase();
+  const arg = testo.slice(testo.split(/\s+/)[0].length).trim();
+  if (cmd === "/start" || cmd === "/aiuto" || cmd === "/help") { rapScrivi_(chat, RAP_AIUTO_); return; }
+  if (cmd === "/nuovo") { const id = rapNuovo_(arg); rapScrivi_(chat, "📂 Aperto " + id + (arg ? " — " + arg : "") + ". Mandami pure il materiale."); return; }
+  if (cmd === "/attivo") {
+    const r = rapTrova_(rapProp_("ATTIVO"));
+    rapScrivi_(chat, r ? "Sto scrivendo su " + r.ID + (r.Titolo ? " — " + r.Titolo : "") + " (" + rapMateriale_(r.ID).length + " elementi)" : "Nessun rapporto aperto. Usa /nuovo.");
+    return;
+  }
+  if (cmd === "/elenco") {
+    const t = rapLeggiTutti_().slice(-10).reverse();
+    const att = rapProp_("ATTIVO");
+    rapScrivi_(chat, t.length ? t.map(o => (o.ID === att ? "▶️ " : "• ") + o.ID + (o.Titolo ? " — " + o.Titolo : "") + " [" + o.Stato + "]").join("\n") + "\n\n/apri <numero> per tornarci" : "Nessun rapporto.");
+    return;
+  }
+  if (cmd === "/apri") {
+    const r = rapTrova_(arg);
+    if (!r) { rapScrivi_(chat, "Non trovo il rapporto " + arg + ". Guarda /elenco."); return; }
+    rapSetProp_("ATTIVO", r.ID);
+    if (r.Stato === "chiuso") rapAggiorna_(r.ID, {Stato: "aperto"});
+    rapScrivi_(chat, "▶️ Ora scrivo su " + r.ID + (r.Titolo ? " — " + r.Titolo : ""));
+    return;
+  }
+  if (cmd === "/annulla") {
+    const id = rapProp_("ATTIVO");
+    const mat = id ? rapMateriale_(id) : [];
+    if (!mat.length) { rapScrivi_(chat, "Niente da togliere."); return; }
+    const ult = mat[mat.length - 1];
+    rapSegnaMateriale_(ult.IDMat, true);
+    rapScrivi_(chat, "↩️ Tolto: " + ult.Tipo + (ult.Testo ? " «" + ult.Testo.slice(0, 80) + "»" : ""));
+    return;
+  }
+  if (cmd === "/compila") {
+    const id = arg ? (rapTrova_(arg) || {}).ID : rapProp_("ATTIVO");
+    if (!id) { rapScrivi_(chat, "Nessun rapporto da compilare."); return; }
+    rapScrivi_(chat, "✨ Compilo " + id + "…");
+    try {
+      const n = rapCompila_(id, null);
+      rapScrivi_(chat, "✅ " + id + ": compilati " + n + " campi. Rivedili nella pagina Rapporti di FireOps.");
+    } catch (e) { rapScrivi_(chat, "❌ AI non riuscita: " + e.message); }
+    return;
+  }
+  if (cmd === "/chiudi") {
+    const id = rapProp_("ATTIVO");
+    if (!id) { rapScrivi_(chat, "Nessun rapporto aperto."); return; }
+    rapAggiorna_(id, {Stato: "chiuso"});
+    rapSetProp_("ATTIVO", "");
+    rapScrivi_(chat, "🔒 Chiuso " + id + ". Con /apri lo riapri.");
+    return;
+  }
+  rapScrivi_(chat, "Comando non riconosciuto. /aiuto");
+}
+
+/* ============================== AI ============================== */
+
+function rapGemini_(modello, chiave, parti, json) {
+  const corpo = {contents: [{role: "user", parts: parti}], generationConfig: {temperature: 0.3}};
+  if (json) corpo.generationConfig.responseMimeType = "application/json";
+  const r = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + modello + ":generateContent?key=" + encodeURIComponent(chiave), {
+    method: "post", contentType: "application/json", payload: JSON.stringify(corpo), muteHttpExceptions: true
+  });
+  const d = JSON.parse(r.getContentText() || "{}");
+  if (r.getResponseCode() !== 200) throw new Error("Gemini " + r.getResponseCode() + ": " + ((d.error && d.error.message) || "").slice(0, 160));
+  const c = d.candidates && d.candidates[0] && d.candidates[0].content;
+  const t = c && c.parts ? c.parts.map(p => p.text || "").join("") : "";
+  if (!t) throw new Error("Gemini: risposta vuota");
+  return t;
+}
+
+function rapGeminiConRiserva_(chiave, parti, json) {
+  const modelli = [rapProp_("GEMINI_MODELLO") || "gemini-flash-latest", "gemini-3.8-flash", "gemini-2.5-flash"];
+  let err;
+  for (let i = 0; i < modelli.length; i++) {
+    try { return rapGemini_(modelli[i], chiave, parti, json); } catch (e) { err = e; if (!/40[04]/.test(e.message)) break; }
+  }
+  throw err;
+}
+
+function rapOpenAI_(p, chiave, sistema, utente, json) {
+  const url = p === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://api.mistral.ai/v1/chat/completions";
+  const modello = p === "groq" ? (rapProp_("GROQ_MODELLO") || "llama-3.3-70b-versatile") : (rapProp_("MISTRAL_MODELLO") || "mistral-small-latest");
+  const corpo = {model: modello, temperature: 0.3, messages: [{role: "system", content: sistema}, {role: "user", content: utente}]};
+  if (json) corpo.response_format = {type: "json_object"};
+  const r = UrlFetchApp.fetch(url, {
+    method: "post", contentType: "application/json", headers: {Authorization: "Bearer " + chiave},
+    payload: JSON.stringify(corpo), muteHttpExceptions: true
+  });
+  const d = JSON.parse(r.getContentText() || "{}");
+  if (r.getResponseCode() !== 200) throw new Error(p + " " + r.getResponseCode() + ": " + ((d.error && d.error.message) || "").slice(0, 160));
+  return d.choices[0].message.content;
+}
+
+// prova i servizi in ordine (quelli con la chiave): se uno fallisce o ha finito la quota, passa al successivo
+function rapAI_(sistema, utente, json) {
+  const ordine = [["gemini", "GEMINI_KEY"], ["groq", "GROQ_KEY"], ["mistral", "MISTRAL_KEY"]].filter(x => rapProp_(x[1]));
+  if (!ordine.length) throw new Error("manca una chiave AI nelle proprieta' script");
+  const errori = [];
+  for (let i = 0; i < ordine.length; i++) {
+    const p = ordine[i][0], k = rapProp_(ordine[i][1]);
+    try {
+      return p === "gemini" ? rapGeminiConRiserva_(k, [{text: sistema + "\n\n" + utente}], json) : rapOpenAI_(p, k, sistema, utente, json);
+    } catch (e) { errori.push(e.message); }
+  }
+  throw new Error(errori.join(" | "));
+}
+
+// vocale -> testo: Whisper su Groq se c'e' la chiave, altrimenti Gemini (che capisce l'audio)
+function rapTrascrivi_(blob, mime) {
+  const groq = rapProp_("GROQ_KEY");
+  const prompt = "Vigili del fuoco, rapporto di intervento. Sigle: VVF, APS, ABP, AS, AF, SAF, TAS, SAPR, NBCR, CS, CR, VF, VE, VESC, ROS, 118, COAU, DOS.";
+  if (groq) {
+    try {
+      const nome = "audio." + (/mp4/.test(mime) ? "mp4" : /mpeg|mp3/.test(mime) ? "mp3" : /m4a|aac/.test(mime) ? "m4a" : "ogg");
+      const r = UrlFetchApp.fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+        method: "post", headers: {Authorization: "Bearer " + groq}, muteHttpExceptions: true,
+        payload: {file: blob.copyBlob().setName(nome), model: rapProp_("WHISPER_MODELLO") || "whisper-large-v3-turbo", language: "it", prompt: prompt, response_format: "json"}
+      });
+      if (r.getResponseCode() === 200) return String(JSON.parse(r.getContentText()).text || "").trim();
+      if (!rapProp_("GEMINI_KEY")) throw new Error("Groq " + r.getResponseCode());
+    } catch (e) { if (!rapProp_("GEMINI_KEY")) throw e; }
+  }
+  const gem = rapProp_("GEMINI_KEY");
+  if (!gem) throw new Error("serve GROQ_KEY o GEMINI_KEY per trascrivere");
+  return rapGeminiConRiserva_(gem, [
+    {text: "Trascrivi fedelmente in italiano questo messaggio vocale. Scrivi solo il testo parlato, senza commenti. " + prompt},
+    {inline_data: {mime_type: (mime || "audio/ogg").split(";")[0], data: Utilities.base64Encode(blob.getBytes())}}
+  ], false).trim();
+}
+
+function rapSistema_() {
+  return [
+    "Sei un Capo Squadra esperto del Corpo Nazionale dei Vigili del Fuoco e redigi la scheda di intervento STAT-RI.",
+    "Ricevi il materiale raccolto sull'intervento (messaggi, trascrizioni di vocali con possibili errori di dettatura, messaggi inoltrati da colleghi o enti, didascalie di foto, posizioni) e i valori gia' presenti nei campi.",
+    "REGOLE:",
+    "1. Usa SOLO informazioni presenti nel materiale o nei campi gia' compilati. Non inventare mai nomi, orari, indirizzi, targhe, numeri o fatti. Se un'informazione manca lascia la stringa vuota.",
+    "2. I valori gia' presenti nei campi sono stati scritti o corretti dall'operatore: mantienine il contenuto, integrali con le informazioni nuove e migliorane solo la forma.",
+    "3. Correggi gli errori di dettatura in base al contesto (es. 'WWF' = 'VVF', sigle dei mezzi e qualifiche). Qualifiche VVF: " + RAP_QUALIFICHE_ + ".",
+    "4. Campi di tipo 'testo' (relazione): italiano formale tecnico-amministrativo, forbito ma chiaro, in forma impersonale e all'imperfetto narrativo tipico dei rapporti VVF (es. 'Giunti sul posto si constatava...', 'si provvedeva a...', 'si procedeva al...'). Frasi complete e ordinate cronologicamente, senza elenchi puntati (in 'Risultati ottenuti' sono ammessi brevi punti). Nessuna ripetizione tra un campo e l'altro: ogni informazione va nel campo a cui appartiene.",
+    "5. Campi di tipo 'riga': solo il dato, breve. Nominativi in MAIUSCOLO come COGNOME NOME. Date gg/mm/aaaa, orari gg/mm/aaaa hh:mm. Per le voci SI/NO scrivi 'NO' solo se il materiale lo dice o e' evidente, altrimenti lascia vuoto.",
+    "6. Dati di persone (nomi, documenti, telefoni) riportali esattamente come nel materiale.",
+    "7. Il materiale marcato come inoltrato riporta il mittente: usalo per attribuire correttamente le informazioni (es. richiedente, ente)."
+  ].join("\n");
+}
+
+function rapTestoMateriale_(mat) {
+  return mat.map((x, i) => "[" + (i + 1) + "] " + (x.DataOriginale || x.Data) + " — " + x.Tipo +
+    (x.Mittente ? " da " + x.Mittente : "") + ": " + (x.Testo || "(nessun testo)")).join("\n");
+}
+
+// compila tutti i campi (soloCampo = null) o uno solo. Ritorna quanti campi ha scritto.
+function rapCompila_(id, soloCampo) {
+  const r = rapTrova_(id);
+  if (!r) throw new Error("Rapporto non trovato");
+  const mat = rapMateriale_(id);
+  const campi = soloCampo ? RAP_CAMPI_.filter(c => c.k === soloCampo) : RAP_CAMPI_;
+  if (!campi.length) throw new Error("Campo sconosciuto");
+  if (!mat.length && !campi.some(c => r[c.k])) throw new Error("nel rapporto non c'e' ancora materiale");
+
+  // allegati: l'elenco dei file lo conosce lo script, non serve l'AI
+  const allegati = mat.filter(x => x.FileID && !/vocale|videonota/.test(x.Tipo)).map(x => x.Tipo.replace(" inoltrato", "") + (x.Testo && x.Tipo.indexOf("vocale") < 0 ? " — " + x.Testo : "") + " (" + (x.DataOriginale || x.Data) + ")");
+
+  const schema = campi.filter(c => c.k !== "allegati").map(c => '- "' + c.k + '" (' + c.t + "): " + c.l + (c.h ? " — " + c.h : "") +
+    (r[c.k] ? "\n    valore attuale: " + r[c.k] : "")).join("\n");
+  const utente = "TITOLO: " + (r.Titolo || "-") + "\n\nMATERIALE:\n" + (rapTestoMateriale_(mat) || "(nessuno)") +
+    "\n\nCAMPI DA COMPILARE:\n" + schema +
+    "\n\nRispondi SOLO con un oggetto JSON che ha come chiavi esattamente i nomi tra virgolette qui sopra e come valori stringhe.";
+  const valori = {};
+  if (campi.some(c => c.k !== "allegati")) {
+    let testo = rapAI_(rapSistema_(), utente, true).trim().replace(/^```(json)?/i, "").replace(/```$/, "").trim();
+    const d = JSON.parse(testo.slice(testo.indexOf("{"), testo.lastIndexOf("}") + 1));
+    campi.forEach(c => { if (c.k !== "allegati" && typeof d[c.k] === "string") valori[c.k] = d[c.k].trim(); });
+  }
+  if (campi.some(c => c.k === "allegati") && allegati.length) valori.allegati = allegati.join("\n");
+  // non si cancella mai un campo gia' scritto con una risposta vuota
+  Object.keys(valori).forEach(k => { if (!valori[k] && r[k]) delete valori[k]; });
+  rapAggiorna_(id, valori);
+  return Object.keys(valori).filter(k => valori[k]).length;
+}
+
+/* ============================== Web App ============================== */
+
+function rapJson_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function rapChiaveOk_(k) {
+  const c = rapProp_("CHIAVE");
+  return !!c && String(k || "") === c;
+}
+
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  if (!rapChiaveOk_(p.k)) return rapJson_({ok: false, errore: "chiave"});
+  try {
+    if (p.azione === "elenco") {
+      return rapJson_({ok: true, attivo: rapProp_("ATTIVO"), rapporti: rapLeggiTutti_().reverse().map(o => ({
+        ID: o.ID, Titolo: o.Titolo, Stato: o.Stato, Creato: o.Creato, Aggiornato: o.Aggiornato,
+        data: o.data, comune: o.comune, indirizzo: o.indirizzo, codTipologia: o.codTipologia
+      }))});
+    }
+    if (p.azione === "rapporto") {
+      const r = rapTrova_(p.id);
+      if (!r) return rapJson_({ok: false, errore: "Rapporto non trovato"});
+      delete r._riga;
+      return rapJson_({ok: true, campi: RAP_CAMPI_, rapporto: r, attivo: rapProp_("ATTIVO"),
+        materiale: rapMateriale_(r.ID, true).map(x => { delete x._riga; return x; })});
+    }
+    if (p.azione === "file") {
+      // solo file che stanno nel materiale dei rapporti
+      const sh = rapFoglio_(RAP_F_MATERIALE_, RAP_MAT_);
+      const col = rapTesta_(sh).indexOf("FileID") + 1;
+      const ids = sh.getLastRow() > 1 ? sh.getRange(2, col, sh.getLastRow() - 1, 1).getValues().map(x => String(x[0])) : [];
+      if (!p.id || ids.indexOf(String(p.id)) < 0) return rapJson_({ok: false, errore: "File non trovato"});
+      const f = DriveApp.getFileById(p.id);
+      const b = f.getBlob();
+      if (b.getBytes().length > 8 * 1024 * 1024) return rapJson_({ok: false, errore: "File troppo grande: aprilo da Drive", url: f.getUrl()});
+      return rapJson_({ok: true, mime: b.getContentType(), dati: Utilities.base64Encode(b.getBytes())});
+    }
+    return rapJson_({ok: true, campi: RAP_CAMPI_});
+  } catch (err) { return rapJson_({ok: false, errore: err.message}); }
+}
+
+function doPost(e) {
+  const p = (e && e.parameter) || {};
+  let dati = {};
+  try { dati = JSON.parse((e && e.postData && e.postData.contents) || "{}"); } catch (x) { dati = {}; }
+
+  // ---- aggiornamento dal bot Telegram ----
+  if (dati.update_id !== undefined) {
+    if (!rapProp_("TG_SEGRETO") || p.tg !== rapProp_("TG_SEGRETO")) return rapJson_({ok: false});
+    // Telegram puo' rimandare lo stesso aggiornamento: si lavora una volta sola
+    const cache = CacheService.getScriptCache();
+    const chiaveU = "u" + dati.update_id;
+    if (cache.get(chiaveU)) return rapJson_({ok: true});
+    cache.put(chiaveU, "1", 21600);
+    const lock = LockService.getScriptLock();
+    try {
+      lock.waitLock(30000);
+      if (dati.message) rapGestisciMessaggio_(dati.message);
+    } catch (err) {
+      try { if (dati.message) rapScrivi_(String(dati.message.chat.id), "❌ Errore: " + err.message); } catch (x) {}
+    } finally { try { lock.releaseLock(); } catch (x) {} }
+    return rapJson_({ok: true});
+  }
+
+  // ---- richieste della pagina rapporti.html ----
+  if (!rapChiaveOk_(dati.k)) return rapJson_({ok: false, errore: "chiave"});
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(30000);
+    if (dati.azione === "nuovo") return rapJson_({ok: true, id: rapNuovo_(String(dati.titolo || ""))});
+    if (dati.azione === "salva") { rapAggiorna_(dati.id, dati.valori || {}); return rapJson_({ok: true}); }
+    if (dati.azione === "attiva") {
+      const r = rapTrova_(dati.id);
+      if (!r) throw new Error("Rapporto non trovato");
+      rapSetProp_("ATTIVO", r.ID);
+      if (r.Stato === "chiuso") rapAggiorna_(r.ID, {Stato: "aperto"});
+      return rapJson_({ok: true});
+    }
+    if (dati.azione === "nota") {
+      if (!rapTrova_(dati.id)) throw new Error("Rapporto non trovato");
+      rapAggiungiMateriale_({Rapporto: dati.id, Tipo: "nota", Testo: String(dati.testo || "").slice(0, 20000)});
+      return rapJson_({ok: true});
+    }
+    if (dati.azione === "escludi") { rapSegnaMateriale_(dati.idMat, !!dati.escluso); return rapJson_({ok: true}); }
+    if (dati.azione === "compila") {
+      lock.releaseLock();   // l'AI puo' metterci un po': non si blocca il bot nel frattempo
+      const n = rapCompila_(dati.id, dati.campo || null);
+      const r = rapTrova_(dati.id); delete r._riga;
+      return rapJson_({ok: true, n: n, rapporto: r});
+    }
+    return rapJson_({ok: false, errore: "azione sconosciuta"});
+  } catch (err) {
+    return rapJson_({ok: false, errore: err.message});
+  } finally { try { lock.releaseLock(); } catch (x) {} }
+}

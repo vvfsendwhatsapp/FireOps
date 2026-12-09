@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>FireOps VVF - Rapporti di intervento</title>
+<link rel="icon" type="image/png" href="images/icon-192.png">
+<link rel="apple-touch-icon" href="images/icon-192.png">
+<meta name="theme-color" content="#10141a">
+<style>
+/* FireOps VVF - Rapporti di intervento: pagina personale, non collegata alla home.
+   Colori e intestazione come app/css/fireops-app.css */
+:root {
+  --bg: #10141a; --panel: #171d25; --panel-2: #1d242e; --line: #2a323d;
+  --text: #eceff3; --text-dim: #8b96a3; --yellow: #ffd700; --ok: #2f9e5b; --err: #d8262f; --blu: #2b73d6; --tg: #29a9eb;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; overflow-x: clip; }
+body { background: var(--bg); color: var(--text); font-family: var(--sans); -webkit-font-smoothing: antialiased; min-height: 100dvh; }
+[hidden] { display: none !important; }
+button, input, textarea, select { font: inherit; color: inherit; }
+
+.foh { position: sticky; top: 0; z-index: 50; background: var(--bg); border-bottom: 1px solid var(--line);
+  box-shadow: 0 6px 16px rgba(0,0,0,.35); padding-top: env(safe-area-inset-top, 0px); }
+.foh-in { max-width: 760px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 10px; }
+.foh-logo { width: 32px; height: 32px; object-fit: contain; flex: none; cursor: pointer; }
+.foh-t { flex: 1; min-width: 0; }
+.foh-t h1 { margin: 0; font-size: 15.5px; line-height: 1.2; font-weight: 700; }
+.foh-t p { margin: 2px 0 0; font-size: 12px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.foh-btn { flex: none; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 50%;
+  background: var(--panel-2); border: 1px solid var(--line); color: var(--text); text-decoration: none; cursor: pointer; }
+.foh-btn:active { background: var(--line); }
+
+main { max-width: 760px; margin: 0 auto; padding: 14px 16px 90px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+h2 { font-size: 16px; margin: 0 0 10px; }
+.dim { color: var(--text-dim); font-size: 13px; }
+label.f { display: block; font-size: 13px; color: var(--text-dim); margin: 12px 0 5px; }
+input[type=text], input[type=password], input[type=search], textarea {
+  width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-size: 15px; }
+input:focus, textarea:focus { outline: none; border-color: var(--yellow); }
+textarea { resize: vertical; min-height: 44px; line-height: 1.4; }
+.btn { border: 1px solid var(--line); background: var(--panel-2); border-radius: 10px; padding: 10px 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.btn:active { opacity: .8; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.y { background: var(--yellow); border-color: var(--yellow); color: #1a1400; }
+.btn.r { background: #3a1717; border-color: #6b2323; color: #ffb4b4; }
+.btn.full { width: 100%; }
+.riga { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.riga > .btn { flex: 1 1 auto; }
+
+.elenco .it { display: block; padding: 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); margin-bottom: 8px; text-decoration: none; color: inherit; }
+.elenco .it b { font-family: var(--mono); color: var(--yellow); font-size: 13px; }
+.elenco .it .t { font-weight: 600; margin: 3px 0; }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 9px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text-dim); vertical-align: 1px; }
+.badge.att { background: var(--tg); border-color: var(--tg); color: #001520; }
+.badge.ch { color: var(--text-dim); }
+.badge.ap { color: #7ee8a0; border-color: #245a36; }
+
+/* barra di stato salvataggio */
+#stato { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60;
+  padding: 8px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; background: var(--panel-2); border: 1px solid var(--line);
+  box-shadow: 0 6px 18px rgba(0,0,0,.45); max-width: calc(100% - 32px); text-align: center; }
+#stato.ok { background: #13351f; border-color: #245a36; color: #7ee8a0; }
+#stato.err { background: #3a1717; border-color: #6b2323; color: #ffb4b4; }
+#stato.info { color: var(--yellow); }
+
+.tabs { display: flex; gap: 6px; margin: 4px 0 12px; }
+.tabs button { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); font-weight: 700; font-size: 14px; cursor: pointer; }
+.tabs button[aria-selected=true] { background: var(--yellow); border-color: var(--yellow); color: #1a1400; }
+
+details.sez { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 10px; }
+details.sez > summary { list-style: none; padding: 13px 14px; font-weight: 700; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
+details.sez > summary::-webkit-details-marker { display: none; }
+details.sez > summary::after { content: "▾"; color: var(--text-dim); }
+details.sez[open] > summary::after { content: "▴"; }
+details.sez > summary .n { font-weight: 600; color: var(--text-dim); font-size: 12px; margin-left: auto; }
+.sez-c { padding: 0 14px 12px; }
+.campo { margin-top: 10px; }
+.campo-h { display: flex; align-items: flex-end; gap: 6px; margin-bottom: 5px; }
+.campo-h label { flex: 1; font-size: 13px; color: var(--text-dim); }
+.campo-h .mini { flex: none; width: 36px; height: 32px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; font-size: 15px; }
+.campo-h .mini:active { background: var(--line); }
+.campo-h .mini.fatto { background: #13351f; border-color: #245a36; }
+.campo .hint { font-size: 12px; color: #6f7a87; margin-top: 4px; }
+
+.mat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; margin-bottom: 8px; }
+.mat.esc { opacity: .45; }
+.mat .top { display: flex; gap: 8px; align-items: baseline; font-size: 12px; color: var(--text-dim); }
+.mat .top b { color: var(--text); font-size: 13px; }
+.mat .top .sp { flex: 1; }
+.mat .tx { white-space: pre-wrap; margin-top: 6px; font-size: 14.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.mat img, .mat video, .mat audio { display: block; max-width: 100%; margin-top: 8px; border-radius: 8px; }
+.mat .az { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.mat .az .btn { padding: 6px 10px; font-size: 13px; }
+a { color: #8fd3ff; }
+
+/* ------- stampa / PDF: testo giustificato, niente parole spezzate ------- */
+#stampa { display: none; }
+@media print {
+  @page { size: A4; margin: 18mm 17mm; }
+  body { background: #fff; color: #000; }
+  .foh, main, #stato { display: none !important; }
+  #stampa { display: block; font-family: "Times New Roman", Times, serif; font-size: 11.5pt; line-height: 1.35; color: #000; }
+  #stampa h1 { font-size: 15pt; margin: 0 0 2pt; text-align: center; }
+  #stampa .sub { text-align: center; font-size: 10pt; margin-bottom: 10pt; }
+  #stampa h3 { font-size: 10.5pt; text-transform: uppercase; letter-spacing: .3pt; margin: 11pt 0 3pt; border-bottom: .6pt solid #000; padding-bottom: 1.5pt; break-after: avoid; }
+  #stampa table { width: 100%; border-collapse: collapse; font-size: 10.5pt; }
+  #stampa td { padding: 1.5pt 4pt; vertical-align: top; border-bottom: .3pt solid #bbb; }
+  #stampa td:first-child { width: 38%; font-weight: bold; }
+  #stampa p { margin: 0 0 5pt; text-align: justify; text-justify: inter-word; hyphens: manual; -webkit-hyphens: manual; overflow-wrap: normal; word-break: normal; orphans: 3; widows: 3; }
+}
+</style>
+</head>
+<body>
+
+<div class="foh" role="banner">
+  <div class="foh-in">
+    <img class="foh-logo" src="images/logo.png" alt="FireOps" id="logo" title="Elenco rapporti">
+    <div class="foh-t">
+      <h1>FireOps VVF - Rapporti di intervento</h1>
+      <p id="sotto">Uso personale</p>
+    </div>
+    <a class="foh-btn" href="#/" title="Elenco rapporti" aria-label="Elenco rapporti">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+    </a>
+    <a class="foh-btn" href="#/impostazioni" title="Impostazioni" aria-label="Impostazioni">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
+    </a>
+  </div>
+</div>
+
+<main id="vista"></main>
+<div id="stato" hidden></div>
+<div id="stampa"></div>
+
+<script>
+(function () {
+  "use strict";
+  const CFG = "fo-rapporti-cfg";
+  const $ = (s, el) => (el || document).querySelector(s);
+  const vista = $("#vista");
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+
+  let cfg = {};
+  try { cfg = JSON.parse(localStorage.getItem(CFG) || "{}"); } catch (e) { cfg = {}; }
+  const salvaCfg = () => { try { localStorage.setItem(CFG, JSON.stringify(cfg)); } catch (e) {} };
+
+  let tStato = null;
+  function stato(testo, tipo, ms) {
+    const s = $("#stato");
+    s.textContent = testo; s.className = tipo || "info"; s.hidden = false;
+    clearTimeout(tStato);
+    if (ms !== 0) tStato = setTimeout(() => { s.hidden = true; }, ms || 2500);
+  }
+
+  async function apiGet(par) {
+    const q = new URLSearchParams(Object.assign({k: cfg.k}, par));
+    const r = await fetch(cfg.url + "?" + q.toString());
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.errore === "chiave" ? "Chiave sbagliata: controlla le impostazioni" : (d.errore || "errore"));
+    return d;
+  }
+  async function apiPost(dati) {
+    // text/plain: nessuna richiesta preliminare CORS verso Apps Script
+    const r = await fetch(cfg.url, {method: "POST", body: JSON.stringify(Object.assign({k: cfg.k}, dati))});
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.errore === "chiave" ? "Chiave sbagliata: controlla le impostazioni" : (d.errore || "errore"));
+    return d;
+  }
+
+  async function copia(testo) {
+    try { await navigator.clipboard.writeText(testo); }
+    catch (e) {
+      const t = document.createElement("textarea");
+      t.value = testo; t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove();
+    }
+  }
+
+  const autoAltezza = t => { t.style.height = "auto"; t.style.height = Math.max(44, t.scrollHeight + 2) + "px"; };
+
+  /* =================== impostazioni =================== */
+  function vistaImpostazioni() {
+    $("#sotto").textContent = "Impostazioni";
+    vista.innerHTML = `
+      <div class="card">
+        <h2>Collegamento</h2>
+        <p class="dim">Indirizzo della Web App dello script "FireOps Rapporti" e la chiave (proprietà script CHIAVE).
+          Restano solo su questo dispositivo.</p>
+        <label class="f" for="iUrl">URL Web App (finisce con /exec)</label>
+        <input id="iUrl" type="text" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(cfg.url)}">
+        <label class="f" for="iK">Chiave</label>
+        <input id="iK" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(cfg.k)}">
+        <div class="riga" style="margin-top:14px"><button class="btn y" id="bSalva">Salva e prova</button></div>
+      </div>
+      <div class="card">
+        <h2>Reset dati</h2>
+        <p class="dim">Cancella da questo dispositivo indirizzo e chiave. I rapporti restano nel foglio Google.</p>
+        <button class="btn r full" id="bReset">Reset dati</button>
+      </div>`;
+    $("#bSalva").onclick = async () => {
+      cfg.url = $("#iUrl").value.trim(); cfg.k = $("#iK").value.trim();
+      if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(cfg.url)) { stato("L'indirizzo deve essere quello della Web App Apps Script", "err", 4000); return; }
+      salvaCfg();
+      stato("Provo il collegamento…", "info", 0);
+      try { await apiGet({azione: "elenco"}); stato("Collegato ✓", "ok"); location.hash = "#/"; }
+      catch (e) { stato(e.message, "err", 5000); }
+    };
+    $("#bReset").onclick = () => {
+      if (!confirm("Cancellare indirizzo e chiave da questo dispositivo?")) return;
+      try { localStorage.removeItem(CFG); } catch (e) {}
+      cfg = {}; stato("Dati cancellati", "ok"); vistaImpostazioni();
+    };
+  }
+
+  /* =================== elenco =================== */
+  async function vistaElenco() {
+    $("#sotto").textContent = "Elenco rapporti";
+    vista.innerHTML = `
+      <div class="riga" style="margin-bottom:12px">
+        <button class="btn y" id="bNuovo">+ Nuovo rapporto</button>
+        <button class="btn" id="bAgg" title="Aggiorna">↻</button>
+      </div>
+      <input type="search" id="cerca" placeholder="Cerca per numero, titolo, comune…" style="margin-bottom:12px">
+      <div class="elenco" id="lista"><p class="dim">Caricamento…</p></div>`;
+    $("#bAgg").onclick = vistaElenco;
+    $("#bNuovo").onclick = async () => {
+      const t = prompt("Titolo del rapporto (es. Albero pericolante via Battisti)", "");
+      if (t === null) return;
+      try { stato("Creo…", "info", 0); const d = await apiPost({azione: "nuovo", titolo: t}); stato("Creato " + d.id + ": ora il bot scrive qui", "ok", 3500); location.hash = "#/r/" + d.id; }
+      catch (e) { stato(e.message, "err", 5000); }
+    };
+    let dati;
+    try { dati = await apiGet({azione: "elenco"}); }
+    catch (e) { $("#lista").innerHTML = `<p class="dim">${esc(e.message)}</p>`; return; }
+    const disegna = () => {
+      const q = $("#cerca").value.trim().toLowerCase();
+      const l = dati.rapporti.filter(r => !q || [r.ID, r.Titolo, r.comune, r.indirizzo, r.codTipologia, r.data].join(" ").toLowerCase().includes(q));
+      $("#lista").innerHTML = l.length ? l.map(r => `
+        <a class="it" href="#/r/${encodeURIComponent(r.ID)}">
+          <b>${esc(r.ID)}</b>
+          ${r.ID === dati.attivo ? '<span class="badge att">attivo sul bot</span>' : ""}
+          <span class="badge ${r.Stato === "chiuso" ? "ch" : "ap"}">${esc(r.Stato)}</span>
+          <div class="t">${esc(r.Titolo || r.codTipologia || "(senza titolo)")}</div>
+          <div class="dim">${esc([r.data || r.Creato.split(" ")[0], r.comune, r.indirizzo].filter(Boolean).join(" · "))}</div>
+        </a>`).join("") : '<p class="dim">Nessun rapporto. Apri il bot e scrivi /nuovo, oppure usa il tasto qui sopra.</p>';
+    };
+    $("#cerca").oninput = disegna;
+    disegna();
+  }
+
+  /* =================== rapporto =================== */
+  let R = null;           // {campi, rapporto, materiale, attivo}
+  let sporchi = {};       // campi modificati non ancora salvati
+  let tSalva = null;
+  let scheda = "campi";
+
+  async function salvaOra() {
+    clearTimeout(tSalva);
+    const valori = sporchi; sporchi = {};
+    if (!Object.keys(valori).length || !R) return;
+    stato("Salvataggio…", "info", 0);
+    try { await apiPost({azione: "salva", id: R.rapporto.ID, valori}); stato("Salvato ✓", "ok", 1500); }
+    catch (e) { Object.assign(sporchi, valori, sporchi); stato("Non salvato: " + e.message, "err", 5000); }
+  }
+  function segnaSporco(k, v) {
+    sporchi[k] = v; R.rapporto[k] = v;
+    clearTimeout(tSalva); tSalva = setTimeout(salvaOra, 1200);
+  }
+  window.addEventListener("beforeunload", e => { if (Object.keys(sporchi).length) { salvaOra(); e.preventDefault(); e.returnValue = ""; } });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) salvaOra(); });
+
+  async function vistaRapporto(id) {
+    $("#sotto").textContent = id;
+    vista.innerHTML = '<p class="dim">Caricamento…</p>';
+    try { R = await apiGet({azione: "rapporto", id}); }
+    catch (e) { vista.innerHTML = `<p class="dim">${esc(e.message)}</p>`; return; }
+    disegnaRapporto();
+  }
+
+  function disegnaRapporto() {
+    const r = R.rapporto;
+    const nMat = R.materiale.filter(m => m.Escluso !== "1").length;
+    vista.innerHTML = `
+      <div class="card">
+        <div class="riga" style="justify-content:space-between">
+          <b style="font-family:var(--mono);color:var(--yellow)">${esc(r.ID)}</b>
+          <span>${r.ID === R.attivo ? '<span class="badge att">attivo sul bot</span> ' : ""}<span class="badge ${r.Stato === "chiuso" ? "ch" : "ap"}">${esc(r.Stato)}</span></span>
+        </div>
+        <label class="f" for="cTitolo">Titolo</label>
+        <input id="cTitolo" type="text" value="${esc(r.Titolo)}" placeholder="Es. Albero pericolante SP138">
+        <div class="riga" style="margin-top:12px">
+          <button class="btn y" id="bAI">✨ Compila con AI</button>
+          ${r.ID === R.attivo ? "" : '<button class="btn" id="bAttiva">▶️ Scrivi qui dal bot</button>'}
+        </div>
+        <div class="riga" style="margin-top:8px">
+          <button class="btn" id="bCopiaRel">📋 Copia relazione</button>
+          <button class="btn" id="bStampa">🖨️ Stampa / PDF</button>
+          <button class="btn" id="bStato">${r.Stato === "chiuso" ? "🔓 Riapri" : "🔒 Chiudi"}</button>
+        </div>
+      </div>
+      <div class="tabs" role="tablist">
+        <button role="tab" data-t="campi" aria-selected="${scheda === "campi"}">Scheda STAT-RI</button>
+        <button role="tab" data-t="mat" aria-selected="${scheda === "mat"}">Materiale (${nMat})</button>
+      </div>
+      <div id="corpo"></div>`;
+
+    $("#cTitolo").oninput = e => segnaSporco("Titolo", e.target.value);
+    $("#bAI").onclick = () => compila(null, $("#bAI"));
+    if ($("#bAttiva")) $("#bAttiva").onclick = async () => {
+      try { await apiPost({azione: "attiva", id: r.ID}); R.attivo = r.ID; r.Stato = "aperto"; stato("Ora il bot scrive su " + r.ID, "ok"); disegnaRapporto(); }
+      catch (e) { stato(e.message, "err", 5000); }
+    };
+    $("#bStato").onclick = async () => { segnaSporco("Stato", r.Stato === "chiuso" ? "aperto" : "chiuso"); await salvaOra(); disegnaRapporto(); };
+    $("#bCopiaRel").onclick = async () => {
+      const t = R.campi.filter(c => c.s === "Relazione di intervento" && c.t === "testo" && r[c.k])
+        .map(c => c.l.toUpperCase() + "\n" + r[c.k]).join("\n\n");
+      if (!t) { stato("La relazione è ancora vuota", "err"); return; }
+      await copia(t); stato("Relazione copiata ✓", "ok");
+    };
+    $("#bStampa").onclick = async () => { await salvaOra(); preparaStampa(); window.print(); };
+    vista.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { scheda = b.dataset.t; disegnaRapporto(); });
+    if (scheda === "campi") disegnaCampi(); else disegnaMateriale();
+  }
+
+  function disegnaCampi() {
+    const r = R.rapporto;
+    const sezioni = [];
+    R.campi.forEach(c => { let s = sezioni.find(x => x.n === c.s); if (!s) sezioni.push(s = {n: c.s, c: []}); s.c.push(c); });
+    const aperte = JSON.parse(sessionStorage.getItem("fo-rap-aperte") || "null");
+    $("#corpo").innerHTML = sezioni.map((s, i) => {
+      const pieni = s.c.filter(c => (r[c.k] || "").trim()).length;
+      const ap = aperte ? aperte.includes(s.n) : s.n === "Relazione di intervento";
+      return `<details class="sez" data-s="${esc(s.n)}" ${ap ? "open" : ""}>
+        <summary>${esc(s.n)}<span class="n">${pieni}/${s.c.length}</span></summary>
+        <div class="sez-c">${s.c.map(c => `
+          <div class="campo">
+            <div class="campo-h">
+              <label for="f_${c.k}">${esc(c.l)}</label>
+              <button class="mini" data-ai="${c.k}" title="Riscrivi con AI" aria-label="Riscrivi ${esc(c.l)} con AI">✨</button>
+              <button class="mini" data-cp="${c.k}" title="Copia" aria-label="Copia ${esc(c.l)}">📋</button>
+            </div>
+            <textarea id="f_${c.k}" data-k="${c.k}" rows="${c.t === "testo" ? 3 : 1}" placeholder="${esc(c.t === "riga" ? c.h : "")}">${esc(r[c.k])}</textarea>
+            ${c.t === "testo" && c.h ? `<div class="hint">${esc(c.h)}</div>` : ""}
+          </div>`).join("")}</div>
+      </details>`;
+    }).join("");
+    const corpo = $("#corpo");
+    corpo.querySelectorAll("details.sez").forEach(d => d.addEventListener("toggle", () => {
+      const ap = [...corpo.querySelectorAll("details.sez[open]")].map(x => x.dataset.s);
+      sessionStorage.setItem("fo-rap-aperte", JSON.stringify(ap));
+      d.querySelectorAll("textarea").forEach(autoAltezza);
+    }));
+    corpo.querySelectorAll("textarea").forEach(t => {
+      autoAltezza(t);
+      t.oninput = () => { autoAltezza(t); segnaSporco(t.dataset.k, t.value); };
+      t.onblur = salvaOra;
+    });
+    corpo.querySelectorAll("[data-cp]").forEach(b => b.onclick = async () => {
+      const v = (R.rapporto[b.dataset.cp] || "").trim();
+      if (!v) { stato("Campo vuoto", "err", 1500); return; }
+      await copia(v); b.classList.add("fatto"); setTimeout(() => b.classList.remove("fatto"), 1200); stato("Copiato ✓", "ok", 1200);
+    });
+    corpo.querySelectorAll("[data-ai]").forEach(b => b.onclick = () => compila(b.dataset.ai, b));
+  }
+
+  async function compila(campo, bottone) {
+    await salvaOra();
+    if (!campo && !confirm("L'AI compila tutti i campi dal materiale. I testi già scritti vengono mantenuti e migliorati. Procedo?")) return;
+    bottone.disabled = true;
+    stato(campo ? "L'AI riscrive il campo…" : "L'AI compila la scheda…", "info", 0);
+    try {
+      const d = await apiPost({azione: "compila", id: R.rapporto.ID, campo});
+      R.rapporto = d.rapporto;
+      stato(d.n ? "Compilati " + d.n + " campi ✓ Ricontrollali" : "Nessun dato nuovo nel materiale", d.n ? "ok" : "info", 3500);
+      scheda = "campi"; disegnaRapporto();
+    } catch (e) { stato("AI non riuscita: " + e.message, "err", 6000); bottone.disabled = false; }
+  }
+
+  const ICONE = {testo: "💬", vocale: "🎙️", videonota: "📹", foto: "📷", video: "🎬", documento: "📎", posizione: "📍", contatto: "👤", nota: "📝"};
+
+  function disegnaMateriale() {
+    const m = R.materiale;
+    $("#corpo").innerHTML = `
+      <div class="card">
+        <label class="f" for="nNota" style="margin-top:0">Aggiungi una nota</label>
+        <textarea id="nNota" rows="3" placeholder="Testo da usare per il rapporto (anche incollato)"></textarea>
+        <button class="btn y full" id="bNota" style="margin-top:8px">Aggiungi</button>
+      </div>
+      ${m.length ? m.map(x => {
+        const tipo = x.Tipo.split(" ")[0];
+        const geo = /Posizione: (-?[\d.]+), (-?[\d.]+)/.exec(x.Testo || "");
+        return `<div class="mat ${x.Escluso === "1" ? "esc" : ""}">
+          <div class="top"><b>${ICONE[tipo] || "•"} ${esc(x.Tipo)}</b>${x.Mittente ? " da " + esc(x.Mittente) : ""}<span class="sp"></span>${esc(x.DataOriginale || x.Data)}</div>
+          ${x.Testo ? `<div class="tx">${esc(x.Testo)}</div>` : (tipo === "vocale" ? '<div class="tx dim">(trascrizione non riuscita)</div>' : "")}
+          <div class="media" id="m_${esc(x.IDMat)}"></div>
+          <div class="az">
+            ${x.FileID && /foto|vocale|videonota|video/.test(tipo) ? `<button class="btn" data-vedi="${esc(x.FileID)}" data-tipo="${tipo}" data-dove="m_${esc(x.IDMat)}">${tipo === "foto" ? "Mostra foto" : "Ascolta / guarda"}</button>` : ""}
+            ${x.FileURL ? `<a class="btn" href="${esc(x.FileURL)}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">Apri in Drive</a>` : ""}
+            ${geo ? `<a class="btn" href="https://www.google.com/maps?q=${geo[1]},${geo[2]}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">Mappa</a>` : ""}
+            <button class="btn" data-esc="${esc(x.IDMat)}" data-v="${x.Escluso === "1" ? "" : "1"}">${x.Escluso === "1" ? "Rimetti" : "Escludi dall'AI"}</button>
+          </div>
+        </div>`;
+      }).join("") : '<p class="dim">Ancora niente. Manda testi, vocali, foto o messaggi inoltrati al bot.</p>'}`;
+    const t = $("#nNota"); t.oninput = () => autoAltezza(t);
+    $("#bNota").onclick = async () => {
+      const v = t.value.trim(); if (!v) return;
+      try { await apiPost({azione: "nota", id: R.rapporto.ID, testo: v}); stato("Nota aggiunta ✓", "ok"); vistaRapporto(R.rapporto.ID); }
+      catch (e) { stato(e.message, "err", 5000); }
+    };
+    $("#corpo").querySelectorAll("[data-esc]").forEach(b => b.onclick = async () => {
+      try {
+        await apiPost({azione: "escludi", idMat: b.dataset.esc, escluso: b.dataset.v === "1"});
+        const x = R.materiale.find(y => y.IDMat === b.dataset.esc); if (x) x.Escluso = b.dataset.v;
+        disegnaRapporto();
+      } catch (e) { stato(e.message, "err", 5000); }
+    });
+    $("#corpo").querySelectorAll("[data-vedi]").forEach(b => b.onclick = async () => {
+      b.disabled = true; stato("Scarico…", "info", 0);
+      try {
+        const d = await apiGet({azione: "file", id: b.dataset.vedi});
+        const src = "data:" + d.mime + ";base64," + d.dati;
+        const dove = document.getElementById(b.dataset.dove);
+        const tipo = b.dataset.tipo;
+        dove.innerHTML = tipo === "foto" ? `<img src="${src}" alt="">` : /video/.test(d.mime) || tipo === "videonota" || tipo === "video"
+          ? `<video src="${src}" controls playsinline></video>` : `<audio src="${src}" controls></audio>`;
+        b.remove(); stato("Fatto", "ok", 800);
+      } catch (e) { b.disabled = false; stato(e.message, "err", 5000); }
+    });
+  }
+
+  function preparaStampa() {
+    const r = R.rapporto;
+    const brevi = R.campi.filter(c => c.t === "riga" && (r[c.k] || "").trim());
+    const sezBrevi = [];
+    brevi.forEach(c => { let s = sezBrevi.find(x => x.n === c.s); if (!s) sezBrevi.push(s = {n: c.s, c: []}); s.c.push(c); });
+    const testi = R.campi.filter(c => c.t === "testo" && (r[c.k] || "").trim());
+    const par = v => v.split(/\n+/).map(p => p.trim()).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join("");
+    $("#stampa").innerHTML = `
+      <h1>Rapporto di intervento${r.numero ? " n. " + esc(r.numero) : ""}</h1>
+      <div class="sub">${esc([r.data, r.comune, r.Titolo].filter(Boolean).join(" — "))}</div>
+      ${sezBrevi.map(s => `<h3>${esc(s.n)}</h3><table>${s.c.map(c => `<tr><td>${esc(c.l)}</td><td>${esc(r[c.k])}</td></tr>`).join("")}</table>`).join("")}
+      ${testi.map(c => `<h3>${esc(c.l)}</h3>${par(r[c.k])}`).join("")}`;
+    document.title = (r.numero ? "Rapporto " + r.numero : r.ID) + (r.Titolo ? " - " + r.Titolo : "");
+    setTimeout(() => { document.title = "FireOps VVF - Rapporti di intervento"; }, 3000);
+  }
+
+  /* =================== navigazione =================== */
+  async function naviga() {
+    await salvaOra();
+    const h = location.hash || "#/";
+    if (h === "#/impostazioni" || !cfg.url || !cfg.k) { if (h !== "#/impostazioni" && (!cfg.url || !cfg.k)) stato("Inserisci indirizzo e chiave", "info", 3000); vistaImpostazioni(); return; }
+    const m = /^#\/r\/(.+)$/.exec(h);
+    if (m) { if (!R || R.rapporto.ID !== decodeURIComponent(m[1])) scheda = "campi"; vistaRapporto(decodeURIComponent(m[1])); }
+    else vistaElenco();
+    window.scrollTo(0, 0);
+  }
+  $("#logo").onclick = () => { location.hash = "#/"; };
+  window.addEventListener("hashchange", naviga);
+  naviga();
+})();
+</script>
+</body>
+</html>
