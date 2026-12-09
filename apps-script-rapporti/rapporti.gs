@@ -150,6 +150,7 @@ function setup() {
   const vuoto = rapSS_().getSheetByName("Foglio1") || rapSS_().getSheetByName("Sheet1");
   if (vuoto && vuoto.getLastRow() === 0 && rapSS_().getSheets().length > 1) rapSS_().deleteSheet(vuoto);
   rapCartella_();
+  ScriptApp.getProjectTriggers();   // chiede l'autorizzazione per gli attivatori (coda dei vocali)
   if (!rapProp_("TG_SEGRETO")) rapSetProp_("TG_SEGRETO", Utilities.getUuid().replace(/-/g, ""));
   const manca = ["TG_TOKEN", "TG_CHAT_ID", "CHIAVE"].filter(p => !rapProp_(p));
   if (!rapProp_("CLAUDE_KEY") && !rapProp_("GEMINI_KEY") && !rapProp_("GROQ_KEY") && !rapProp_("MISTRAL_KEY")) manca.push("CLAUDE_KEY o GEMINI_KEY o GROQ_KEY o MISTRAL_KEY");
@@ -388,7 +389,6 @@ function rapGestisciMessaggio_(m) {
   try {
     if (m.voice || m.audio || m.video_note) {
       const v = m.voice || m.audio || m.video_note;
-      rapScrivi_(chat, "🎙️ Ricevuto, trascrivo…");
       rapPasso_("vocale: scarico " + v.file_id + " (" + (v.mime_type || "?") + ", " + (v.file_size || "?") + " byte)");
       const d = rapScaricaTg_(v.file_id);
       rapPasso_("vocale: scaricato " + d.percorso + " (" + d.blob.getBytes().length + " byte), salvo su Drive");
@@ -479,7 +479,6 @@ function rapComando_(chat, testo) {
   if (cmd === "/compila") {
     const id = arg ? (rapTrova_(arg) || {}).ID : rapProp_("ATTIVO");
     if (!id) { rapScrivi_(chat, "Nessun rapporto da compilare."); return; }
-    rapScrivi_(chat, "✨ Compilo " + id + "…");
     try {
       const n = rapCompila_(id, null);
       rapScrivi_(chat, "✅ " + id + ": compilati " + n + " campi. Rivedili nella pagina Rapporti di FireOps.");
@@ -725,6 +724,48 @@ function rapCompila_(id, soloCampo) {
   return Object.keys(valori).filter(k => valori[k]).length;
 }
 
+/* ============================== coda dei lavori lenti ============================== */
+
+function rapInCoda_(updateId, m) {
+  const chat = String(m.chat && m.chat.id);
+  if (rapProp_("TG_CHAT_ID") && chat !== rapProp_("TG_CHAT_ID")) return;   // estranei: nemmeno in coda
+  PropertiesService.getScriptProperties().setProperty("Q_" + ("000000000000" + updateId).slice(-12), JSON.stringify(m));
+  const testo = String(m.text || "");
+  rapScrivi_(chat, m.voice || m.audio || m.video_note ? "🎙️ Ricevuto, trascrivo…" : /^\/compila/i.test(testo) ? "✨ Ricevuto, compilo…" :
+    /^\/diagnosi/i.test(testo) ? "🔧 Avvio la diagnosi…" : "📥 Ricevuto, salvo…");
+  rapAvviaCoda_();
+}
+
+function rapAvviaCoda_() {
+  const gia = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === "lavoraCoda");
+  if (!gia) ScriptApp.newTrigger("lavoraCoda").timeBased().after(1000).create();
+}
+
+// la esegue da sola un attivatore a tempo, subito dopo l'arrivo di un vocale/foto/comando lento
+function lavoraCoda() {
+  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === "lavoraCoda") ScriptApp.deleteTrigger(t); });
+  const inizio = Date.now();
+  const props = PropertiesService.getScriptProperties();
+  const lock = LockService.getScriptLock();
+  for (;;) {
+    const chiavi = Object.keys(props.getProperties()).filter(k => k.indexOf("Q_") === 0).sort();
+    if (!chiavi.length) return;
+    if (Date.now() - inizio > 4 * 60 * 1000) { rapAvviaCoda_(); return; }   // si continua nel giro dopo
+    const k = chiavi[0];
+    let m = null;
+    try { m = JSON.parse(props.getProperty(k)); } catch (e) { m = null; }
+    props.deleteProperty(k);
+    if (!m) continue;
+    try {
+      lock.waitLock(60000);
+      rapGestisciMessaggio_(m);
+    } catch (err) {
+      console.log("errore coda: " + err.message + "\n" + err.stack);
+      try { rapScrivi_(String(m.chat.id), "❌ Errore: " + err.message); } catch (x) {}
+    } finally { try { lock.releaseLock(); } catch (x) {} }
+  }
+}
+
 /* ============================== Web App ============================== */
 
 function rapJson_(o) {
@@ -789,13 +830,22 @@ function doPost(e) {
     if (cache.get(chiaveU)) { console.log("aggiornamento " + dati.update_id + " gia' lavorato: salto"); return rapJson_({ok: true}); }
     console.log("aggiornamento " + dati.update_id + ": " + Object.keys(dati.message || {}).join(","));
     cache.put(chiaveU, "1", 21600);
+    const m = dati.message;
+    if (!m) return rapJson_({ok: true});
+    // Telegram vuole una risposta in pochi secondi: vocali, foto, file e AI si mettono in coda
+    // e li lavora lavoraCoda() subito dopo, cosi' il bot non resta bloccato.
+    const lento = m.voice || m.audio || m.video_note || m.photo || m.video || m.document || m.animation ||
+      /^\/(compila|diagnosi)\b/i.test(String(m.text || ""));
     const lock = LockService.getScriptLock();
+    if (lento || !lock.tryLock(20000)) {
+      rapInCoda_(dati.update_id, m);
+      return rapJson_({ok: true});
+    }
     try {
-      lock.waitLock(30000);
-      if (dati.message) rapGestisciMessaggio_(dati.message);
+      rapGestisciMessaggio_(m);
     } catch (err) {
       console.log("errore: " + err.message + "\n" + err.stack);
-      try { if (dati.message) rapScrivi_(String(dati.message.chat.id), "❌ Errore: " + err.message); } catch (x) {}
+      try { rapScrivi_(String(m.chat.id), "❌ Errore: " + err.message); } catch (x) {}
     } finally { try { lock.releaseLock(); } catch (x) {} }
     return rapJson_({ok: true});
   }
