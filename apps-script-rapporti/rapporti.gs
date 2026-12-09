@@ -18,6 +18,7 @@
  *       CHIAVE       una password a scelta: la inserisci una volta nella pagina rapporti.html
  *       CLAUDE_KEY / GEMINI_KEY / GROQ_KEY / MISTRAL_KEY   almeno una (si provano in quest'ordine)
  *       Per trascrivere i vocali serve GROQ_KEY o GEMINI_KEY (Claude non ascolta l'audio).
+ *     ANONIMIZZA = 0 per mandare all'AI i testi senza togliere i dati personali (di base vengono tolti).
  *     Facoltative: CLAUDE_MODELLO, GEMINI_MODELLO, GROQ_MODELLO, MISTRAL_MODELLO, WHISPER_MODELLO.
  *  3) Esegui una volta la funzione setup() (menu in alto: scegli "setup", poi "Esegui", e autorizza).
  *  4) Distribuisci > Nuova distribuzione > Applicazione web: Esegui come "Me", Accesso "Chiunque".
@@ -546,8 +547,8 @@ function rapTrascrivi_(blob, mime) {
   ], false).trim();
 }
 
-function rapSistema_() {
-  return [
+function rapSistema_(anonimo) {
+  return (anonimo ? ["ATTENZIONE: i dati personali sono stati sostituiti da segnaposto tra virgolette basse, es. «P1» (persona), «T1» (telefono), «TG1» (targa), «CF1», «E1», «D1», «DOC1», «IB1». Riportali IDENTICI, con le virgolette basse, dove servono (es. \"il sig. «P2»\", campo richiedente: \"«P2»\"). Non modificarli, non tradurli, non inventarne di nuovi. Un segnaposto «P» puo' essere anche un luogo o un ente: usalo come nel materiale."] : []).concat([
     "Sei un Capo Squadra esperto del Corpo Nazionale dei Vigili del Fuoco e redigi la scheda di intervento STAT-RI.",
     "Ricevi il materiale raccolto sull'intervento (messaggi, trascrizioni di vocali con possibili errori di dettatura, messaggi inoltrati da colleghi o enti, didascalie di foto, posizioni) e i valori gia' presenti nei campi.",
     "REGOLE:",
@@ -558,12 +559,104 @@ function rapSistema_() {
     "5. Campi di tipo 'riga': solo il dato, breve. Nominativi in MAIUSCOLO come COGNOME NOME. Date gg/mm/aaaa, orari gg/mm/aaaa hh:mm. Per le voci SI/NO scrivi 'NO' solo se il materiale lo dice o e' evidente, altrimenti lascia vuoto.",
     "6. Dati di persone (nomi, documenti, telefoni) riportali esattamente come nel materiale.",
     "7. Il materiale marcato come inoltrato riporta il mittente: usalo per attribuire correttamente le informazioni (es. richiedente, ente)."
-  ].join("\n");
+  ]).join("\n");
 }
 
-function rapTestoMateriale_(mat) {
+function rapTestoMateriale_(mat, an) {
   return mat.map((x, i) => "[" + (i + 1) + "] " + (x.DataOriginale || x.Data) + " — " + x.Tipo +
-    (x.Mittente ? " da " + x.Mittente : "") + ": " + (x.Testo || "(nessun testo)")).join("\n");
+    (x.Mittente ? " da " + an.noto(x.Mittente) : "") + ": " + (an.maschera(x.Testo) || "(nessun testo)")).join("\n");
+}
+
+/* ============================== anonimizzazione ==============================
+ * Prima di mandare i testi all'AI si sostituiscono i dati personali con segnaposto («P1», «T1»...),
+ * poi nella risposta si rimettono i dati veri. Proprieta' script ANONIMIZZA = "0" per spegnerla.
+ * Si mascherano: telefoni, email, codici fiscali, targhe civili, IBAN, date di nascita, numeri di documento,
+ * mittenti dei messaggi inoltrati, nominativi in MAIUSCOLO (es. ROSSI MARIO), coppie di parole con l'iniziale
+ * maiuscola (es. Mario Rossi) e i nomi dopo sig./sig.ra/dott./proprietario/richiedente/conducente...
+ * Anche qualche nome di luogo puo' finire mascherato: non e' un problema, viene rimesso uguale.
+ */
+const RAP_NO_MASCHERA_ = ("VIA VIALE PIAZZA PIAZZALE CORSO STRADA STRADALE STATALE PROVINCIALE COMUNALE VICOLO LARGO LOCALITA LOC FRAZIONE " +
+  "SP SS SR SC SPN KM VVF VV FF VF VE VESC VC CS CSE CR IA DVD D ROS APS ABP AS AF AG AV AA AGP AUTOSCALA AUTOPOMPA AUTOBOTTE " +
+  "SAF TAS SAPR NBCR USAR GOS NIA DOS COAU TPSS OSO CFBT SMZT K9 APR SO SOR CO 118 112 115 ASL AUSL ARPA ARPAE ENEL HERA SNAM ANAS RFI " +
+  "TELECOM TIM ITALGAS POLIZIA STATO LOCALE MUNICIPALE PROVINCIALE CARABINIERI GUARDIA FINANZA COSTIERA FORESTALE PROTEZIONE CIVILE " +
+  "VIGILI FUOCO VIGILE CORPO NAZIONALE COMANDO DIREZIONE REGIONALE CENTRALE DISTACCAMENTO SEDE COMUNE PREFETTURA QUESTURA PROCURA " +
+  "UFFICIO TECNICO SERVIZIO SANITARIO SOCCORSO ALPINO EMERGENZA REGIONE PROVINCIA AUTOSTRADA AUTOSTRADE SUPERSTRADA FERROVIA " +
+  "NO SI ND NON RISPOSTA ALLEGATI RAPPORTO INTERVENTO SCHEDA STAT RI ITALIA EMILIA ROMAGNA FORLI CESENA FC FO RN RA BO " +
+  "LUNEDI MARTEDI MERCOLEDI GIOVEDI VENERDI SABATO DOMENICA GENNAIO FEBBRAIO MARZO APRILE MAGGIO GIUGNO LUGLIO AGOSTO SETTEMBRE " +
+  "OTTOBRE NOVEMBRE DICEMBRE ORE CIRCA NOTE OK SOS GPS WHATSAPP TELEGRAM").split(" ");
+
+function rapAnonimo_() {
+  const attivo = rapProp_("ANONIMIZZA") !== "0";
+  const mappa = {}, inversa = {}, conta = {};
+  const norm = v => v.toUpperCase().replace(/[\s.\-\/]+/g, " ").trim();
+  function segnaposto(tipo, vero) {
+    const k = tipo + "|" + norm(vero);
+    if (!mappa[k]) { conta[tipo] = (conta[tipo] || 0) + 1; mappa[k] = "«" + tipo + conta[tipo] + "»"; inversa[mappa[k]] = vero.trim(); }
+    return mappa[k];
+  }
+  const stop = {};
+  RAP_NO_MASCHERA_.forEach(w => { stop[w] = 1; });
+  const parolaStop = w => !!stop[w.toUpperCase().normalize("NFD").replace(/[̀-ͯ']/g, "")];
+  const MAI = "A-ZÀÈÉÌÒÙ", MIN = "a-zàèéìòù";
+  const reCapsGruppo = new RegExp("\\b[" + MAI + "][" + MAI + "']{2,}(?:\\s+[" + MAI + "][" + MAI + "']{2,}){1,3}\\b", "g");
+  const reIniziali = new RegExp("\\b[" + MAI + "][" + MIN + "']{1,}(?:\\s+[" + MAI + "][" + MIN + "']{1,}){1,3}\\b", "g");
+  const reDopoCue = new RegExp("\\b(sig\\.?(?:ra|na)?|signor[ae]?|dott\\.?(?:ssa)?|dr\\.?|avv\\.?|geom\\.?|ing\\.?|arch\\.?|propriet[aà]ri[oa]|richiedent[ei]|conducent[ei]|testimon[ei]|tecnico|titolare|inquilin[oa]|nominat[oa]|tale)\\s+((?:[" + MAI + "][" + MAI + MIN + "']+\\s*){1,3})", "gi");
+
+  function maschera(t) {
+    t = String(t == null ? "" : t);
+    if (!attivo || !t) return t;
+    t = t.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, m => segnaposto("E", m));
+    t = t.replace(/\bIT\d{2}[A-Z]\d{10}[0-9A-Z]{12}\b/gi, m => segnaposto("IB", m));
+    t = t.replace(/\b[A-Z]{6}\s?\d{2}[A-Z]\d{2}\s?[A-Z]\d{3}[A-Z]\b/gi, m => segnaposto("CF", m));
+    t = t.replace(/(?:\+|00)?(?:39[\s.]?)?\b(?:3\d{2}|0\d{1,3})[\s.\/-]?\d{2,4}[\s.\/-]?\d{2,5}(?:[\s.\/-]?\d{1,4})?\b/g,
+      m => m.replace(/\D/g, "").length >= 8 && !/^\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}$/.test(m.trim()) ? segnaposto("T", m) : m);
+    // targhe civili italiane (le targhe VF dei mezzi restano)
+    t = t.replace(/\b(?!VF)[A-HJ-NPR-Z]{2}\s?\d{3}\s?[A-HJ-NPR-Z]{2}\b/g, m => segnaposto("TG", m));
+    t = t.replace(/\b(nat[oa]\s+(?:a\s+[^,;\n]{2,40}?\s+)?il\s+)(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4})/gi, (m, a, d) => a + segnaposto("D", d));
+    t = t.replace(/\b((?:patente|carta d'identit[aà]|c\.?\s?i\.?|passaporto|documento)\s+(?:n\.?|nr\.?|numero)?\s*)([A-Z0-9]{5,12})\b/gi, (m, a, n) => a + segnaposto("DOC", n));
+    t = t.replace(/\b((?:residente|domiciliat[oa]|abitante)\s+(?:in|a)\s+)([^,;\n]{3,60})/gi, (m, a, ind) => a + segnaposto("IND", ind));
+    t = t.replace(reDopoCue, (m, cue, nome) => {
+      // dopo sig./proprietario... si prendono solo le parole che iniziano davvero con la maiuscola
+      const parole = [];
+      const tutte = nome.trim().split(/\s+/);
+      for (let i = 0; i < tutte.length; i++) {
+        const w = tutte[i];
+        if (!new RegExp("^[" + MAI + "]").test(w) || parolaStop(w)) break;
+        parole.push(w);
+      }
+      if (!parole.length) return m;
+      const resto = nome.trim().split(/\s+/).slice(parole.length).join(" ");
+      return cue + " " + segnaposto("P", parole.join(" ")) + (resto ? " " + resto : "") + (/\s$/.test(nome) ? " " : "");
+    });
+    t = t.replace(reCapsGruppo, m => m.split(/\s+/).some(parolaStop) ? m : segnaposto("P", m));
+    t = t.replace(reIniziali, (m, pos, tutto) => {
+      if (m.split(/\s+/).some(parolaStop)) return m;
+      return segnaposto("P", m);
+    });
+    return t;
+  }
+  // nomi gia' noti (mittenti dei messaggi inoltrati): si mascherano ovunque compaiano
+  function noto(nome) {
+    nome = String(nome || "").replace(/\s*\(@[^)]*\)\s*/g, " ").trim();
+    if (!attivo || nome.length < 3 || nome === "inoltrato") return nome;
+    return segnaposto("P", nome);
+  }
+  function rimetti(t) {
+    if (!attivo || !t) return t;
+    return String(t).replace(/[«\[]{1,2}\s*([A-Z]{1,3}\d+)\s*[»\]]{1,2}/g, (m, k) => inversa["«" + k + "»"] || m);
+  }
+  return {attivo: attivo, maschera: maschera, noto: noto, rimetti: rimetti, mappa: () => inversa};
+}
+
+// testo mandato all'AI (gia' anonimizzato): lo stesso che si vede con "Cosa vede l'AI" nella pagina
+function rapPrompt_(r, mat, campi, an) {
+  // prima i nomi noti, cosi' nel testo vengono riconosciuti anche se scritti in minuscolo
+  mat.forEach(x => { if (x.Mittente) an.noto(x.Mittente); });
+  const schema = campi.filter(c => c.k !== "allegati").map(c => '- "' + c.k + '" (' + c.t + "): " + c.l + (c.h ? " — " + c.h : "") +
+    (r[c.k] ? "\n    valore attuale: " + an.maschera(r[c.k]) : "")).join("\n");
+  return "TITOLO: " + (an.maschera(r.Titolo) || "-") + "\n\nMATERIALE:\n" + (rapTestoMateriale_(mat, an) || "(nessuno)") +
+    "\n\nCAMPI DA COMPILARE:\n" + schema +
+    "\n\nRispondi SOLO con un oggetto JSON che ha come chiavi esattamente i nomi tra virgolette qui sopra e come valori stringhe.";
 }
 
 // compila tutti i campi (soloCampo = null) o uno solo. Ritorna quanti campi ha scritto.
@@ -578,16 +671,13 @@ function rapCompila_(id, soloCampo) {
   // allegati: l'elenco dei file lo conosce lo script, non serve l'AI
   const allegati = mat.filter(x => x.FileID && !/vocale|videonota/.test(x.Tipo)).map(x => x.Tipo.replace(" inoltrato", "") + (x.Testo && x.Tipo.indexOf("vocale") < 0 ? " — " + x.Testo : "") + " (" + (x.DataOriginale || x.Data) + ")");
 
-  const schema = campi.filter(c => c.k !== "allegati").map(c => '- "' + c.k + '" (' + c.t + "): " + c.l + (c.h ? " — " + c.h : "") +
-    (r[c.k] ? "\n    valore attuale: " + r[c.k] : "")).join("\n");
-  const utente = "TITOLO: " + (r.Titolo || "-") + "\n\nMATERIALE:\n" + (rapTestoMateriale_(mat) || "(nessuno)") +
-    "\n\nCAMPI DA COMPILARE:\n" + schema +
-    "\n\nRispondi SOLO con un oggetto JSON che ha come chiavi esattamente i nomi tra virgolette qui sopra e come valori stringhe.";
+  const an = rapAnonimo_();
+  const utente = rapPrompt_(r, mat, campi, an);
   const valori = {};
   if (campi.some(c => c.k !== "allegati")) {
-    let testo = rapAI_(rapSistema_(), utente, true).trim().replace(/^```(json)?/i, "").replace(/```$/, "").trim();
+    let testo = rapAI_(rapSistema_(an.attivo), utente, true).trim().replace(/^```(json)?/i, "").replace(/```$/, "").trim();
     const d = JSON.parse(testo.slice(testo.indexOf("{"), testo.lastIndexOf("}") + 1));
-    campi.forEach(c => { if (c.k !== "allegati" && typeof d[c.k] === "string") valori[c.k] = d[c.k].trim(); });
+    campi.forEach(c => { if (c.k !== "allegati" && typeof d[c.k] === "string") valori[c.k] = an.rimetti(d[c.k].trim()); });
   }
   if (campi.some(c => c.k === "allegati") && allegati.length) valori.allegati = allegati.join("\n");
   // non si cancella mai un campo gia' scritto con una risposta vuota
@@ -623,6 +713,13 @@ function doGet(e) {
       delete r._riga;
       return rapJson_({ok: true, campi: RAP_CAMPI_, rapporto: r, attivo: rapProp_("ATTIVO"),
         materiale: rapMateriale_(r.ID, true).map(x => { delete x._riga; return x; })});
+    }
+    if (p.azione === "anteprima") {
+      const r = rapTrova_(p.id);
+      if (!r) return rapJson_({ok: false, errore: "Rapporto non trovato"});
+      const an = rapAnonimo_();
+      const testo = rapPrompt_(r, rapMateriale_(r.ID), RAP_CAMPI_, an);
+      return rapJson_({ok: true, anonimo: an.attivo, testo: testo, sostituiti: Object.keys(an.mappa()).length});
     }
     if (p.azione === "file") {
       // solo file che stanno nel materiale dei rapporti

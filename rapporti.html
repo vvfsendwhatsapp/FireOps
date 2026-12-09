@@ -390,6 +390,8 @@ a { color: #8fd3ff; }
         <label class="f" for="nNota" style="margin-top:0">Aggiungi una nota</label>
         <textarea id="nNota" rows="3" placeholder="Testo da usare per il rapporto (anche incollato)"></textarea>
         <button class="btn y full" id="bNota" style="margin-top:8px">Aggiungi</button>
+        <button class="btn full" id="bAnte" style="margin-top:8px">👁️ Cosa vede l'AI</button>
+        <div id="ante" hidden><p class="dim" id="anteInfo" style="margin:10px 0 6px"></p><div class="tx" id="anteTx" style="white-space:pre-wrap;font-family:var(--mono);font-size:12.5px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;max-height:60vh;overflow:auto"></div></div>
       </div>
       ${m.length ? m.map(x => {
         const tipo = x.Tipo.split(" ")[0];
@@ -407,6 +409,19 @@ a { color: #8fd3ff; }
         </div>`;
       }).join("") : '<p class="dim">Ancora niente. Manda testi, vocali, foto o messaggi inoltrati al bot.</p>'}`;
     const t = $("#nNota"); t.oninput = () => autoAltezza(t);
+    $("#bAnte").onclick = async () => {
+      const box = $("#ante");
+      if (!box.hidden) { box.hidden = true; return; }
+      stato("Preparo…", "info", 0);
+      try {
+        const d = await apiGet({azione: "anteprima", id: R.rapporto.ID});
+        $("#anteInfo").textContent = d.anonimo
+          ? "Questo è il testo che parte verso l'AI: " + d.sostituiti + " dati personali sostituiti con «segnaposto», rimessi al ritorno. I vocali invece vengono trascritti così come sono."
+          : "Anonimizzazione spenta (ANONIMIZZA = 0): all'AI arriva il testo completo.";
+        $("#anteTx").textContent = d.testo.split("\n\nCAMPI DA COMPILARE")[0];
+        box.hidden = false; stato("Fatto", "ok", 800);
+      } catch (e) { stato(e.message, "err", 5000); }
+    };
     $("#bNota").onclick = async () => {
       const v = t.value.trim(); if (!v) return;
       try { await apiPost({azione: "nota", id: R.rapporto.ID, testo: v}); stato("Nota aggiunta ✓", "ok"); vistaRapporto(R.rapporto.ID); }
