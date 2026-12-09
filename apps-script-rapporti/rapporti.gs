@@ -287,7 +287,10 @@ function rapTg_(metodo, dati) {
   const r = UrlFetchApp.fetch("https://api.telegram.org/bot" + tok + "/" + metodo, {
     method: "post", contentType: "application/json", payload: JSON.stringify(dati), muteHttpExceptions: true
   });
-  try { return JSON.parse(r.getContentText()); } catch (e) { return {ok: false}; }
+  let d;
+  try { d = JSON.parse(r.getContentText()); } catch (e) { d = {ok: false, description: r.getContentText().slice(0, 200)}; }
+  if (!d.ok) console.log("Telegram " + metodo + " errore: " + (d.description || r.getResponseCode()));
+  return d;
 }
 
 function rapScrivi_(chat, testo) {
@@ -331,7 +334,7 @@ function rapGestisciMessaggio_(m) {
   const chat = String(m.chat && m.chat.id);
   const io = rapProp_("TG_CHAT_ID");
   if (!io) { rapScrivi_(chat, "Il tuo ID Telegram e' " + chat + ". Mettilo nella proprieta' script TG_CHAT_ID."); return; }
-  if (chat !== io) return;   // il bot risponde solo a te
+  if (chat !== io) { console.log("messaggio da " + chat + " ignorato (TG_CHAT_ID = " + io + ")"); return; }   // il bot risponde solo a te
 
   const testo = String(m.text || "");
   if (testo.charAt(0) === "/") { rapComando_(chat, testo); return; }
@@ -360,11 +363,17 @@ function rapGestisciMessaggio_(m) {
   try {
     if (m.voice || m.audio || m.video_note) {
       const v = m.voice || m.audio || m.video_note;
+      rapScrivi_(chat, "🎙️ Ricevuto, trascrivo…");
+      console.log("vocale: scarico " + v.file_id);
       const d = rapScaricaTg_(v.file_id);
+      console.log("vocale: scaricato " + d.percorso + ", salvo su Drive");
       const est = (d.percorso.split(".").pop() || "ogg").toLowerCase();
       const salvato = rapSalvaFile_(id, d.blob, (m.video_note ? "videonota_" : "vocale_") + m.message_id + "." + est);
       let tr = "";
-      try { tr = rapTrascrivi_(d.blob, m.video_note ? "video/mp4" : (v.mime_type || "audio/ogg")); } catch (e) { tr = ""; risposta = "⚠️ Trascrizione non riuscita: " + e.message; }
+      console.log("vocale: salvato, trascrivo");
+      try { tr = rapTrascrivi_(d.blob, m.video_note ? "video/mp4" : (v.mime_type || "audio/ogg")); } catch (e) { tr = ""; risposta = "⚠️ Trascrizione non riuscita: " + e.message; console.log("trascrizione: " + e.message); }
+      console.log("vocale: trascritto " + tr.length + " caratteri");
+      if (!tr && !risposta) risposta = "⚠️ Trascrizione vuota (audio non capito?)";
       Object.assign(mat, {Tipo: m.video_note ? "videonota" : "vocale", Testo: tr, FileID: salvato.id, FileURL: salvato.url});
       if (tr) risposta = "🎙️ Trascritto: «" + (tr.length > 600 ? tr.slice(0, 600) + "…" : tr) + "»";
     } else if (m.photo) {
@@ -397,6 +406,7 @@ function rapGestisciMessaggio_(m) {
       return;
     }
   } catch (e) {
+    console.log("errore materiale: " + e.message + "\n" + e.stack);
     rapScrivi_(chat, "❌ Non sono riuscito a salvarlo: " + e.message);
     return;
   }
@@ -747,13 +757,15 @@ function doPost(e) {
     // Telegram puo' rimandare lo stesso aggiornamento: si lavora una volta sola
     const cache = CacheService.getScriptCache();
     const chiaveU = "u" + dati.update_id;
-    if (cache.get(chiaveU)) return rapJson_({ok: true});
+    if (cache.get(chiaveU)) { console.log("aggiornamento " + dati.update_id + " gia' lavorato: salto"); return rapJson_({ok: true}); }
+    console.log("aggiornamento " + dati.update_id + ": " + Object.keys(dati.message || {}).join(","));
     cache.put(chiaveU, "1", 21600);
     const lock = LockService.getScriptLock();
     try {
       lock.waitLock(30000);
       if (dati.message) rapGestisciMessaggio_(dati.message);
     } catch (err) {
+      console.log("errore: " + err.message + "\n" + err.stack);
       try { if (dati.message) rapScrivi_(String(dati.message.chat.id), "❌ Errore: " + err.message); } catch (x) {}
     } finally { try { lock.releaseLock(); } catch (x) {} }
     return rapJson_({ok: true});
