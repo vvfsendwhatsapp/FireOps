@@ -772,6 +772,8 @@ function rapJson_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
+function rapOkTg_() { return HtmlService.createHtmlOutput("ok"); }
+
 function rapChiaveOk_(k) {
   const c = rapProp_("CHIAVE");
   return !!c && String(k || "") === c;
@@ -822,16 +824,18 @@ function doPost(e) {
   try { dati = JSON.parse((e && e.postData && e.postData.contents) || "{}"); } catch (x) { dati = {}; }
 
   // ---- aggiornamento dal bot Telegram ----
+  // Si risponde con HtmlService: ContentService fa un redirect 302 che Telegram considera un errore
+  // (rimanda i messaggi e rallenta la consegna dei successivi).
   if (dati.update_id !== undefined) {
-    if (!rapProp_("TG_SEGRETO") || p.tg !== rapProp_("TG_SEGRETO")) return rapJson_({ok: false});
+    if (!rapProp_("TG_SEGRETO") || p.tg !== rapProp_("TG_SEGRETO")) return rapOkTg_();
     // Telegram puo' rimandare lo stesso aggiornamento: si lavora una volta sola
     const cache = CacheService.getScriptCache();
     const chiaveU = "u" + dati.update_id;
-    if (cache.get(chiaveU)) { console.log("aggiornamento " + dati.update_id + " gia' lavorato: salto"); return rapJson_({ok: true}); }
+    if (cache.get(chiaveU)) { console.log("aggiornamento " + dati.update_id + " gia' lavorato: salto"); return rapOkTg_(); }
     console.log("aggiornamento " + dati.update_id + ": " + Object.keys(dati.message || {}).join(","));
     cache.put(chiaveU, "1", 21600);
     const m = dati.message;
-    if (!m) return rapJson_({ok: true});
+    if (!m) return rapOkTg_();
     // Telegram vuole una risposta in pochi secondi: vocali, foto, file e AI si mettono in coda
     // e li lavora lavoraCoda() subito dopo, cosi' il bot non resta bloccato.
     const lento = m.voice || m.audio || m.video_note || m.photo || m.video || m.document || m.animation ||
@@ -839,7 +843,7 @@ function doPost(e) {
     const lock = LockService.getScriptLock();
     if (lento || !lock.tryLock(20000)) {
       rapInCoda_(dati.update_id, m);
-      return rapJson_({ok: true});
+      return rapOkTg_();
     }
     try {
       rapGestisciMessaggio_(m);
@@ -847,7 +851,7 @@ function doPost(e) {
       console.log("errore: " + err.message + "\n" + err.stack);
       try { rapScrivi_(String(m.chat.id), "❌ Errore: " + err.message); } catch (x) {}
     } finally { try { lock.releaseLock(); } catch (x) {} }
-    return rapJson_({ok: true});
+    return rapOkTg_();
   }
 
   // ---- richieste della pagina rapporti.html ----
