@@ -3119,8 +3119,8 @@ function disegnaGraficoAltimetria(geojson) {
     // Due elenchi nello stesso modale:
     //  1. le 6 sedi VVF più vicine al target per TEMPO di arrivo col
     //     percorso di soccorso (stesso profilo BRouter e stesso modello
-    //     di velocità del tasto "Percorso di soccorso"); alle sedi
-    //     volontarie si aggiungono 5 minuti per l'uscita;
+    //     di velocità del tasto "Percorso di soccorso"); solo percorrenza,
+    //     senza minuti di uscita;
     //  2. i Reparti Volo più vicini, con distanza, azimut e tempo
     //     stimato dell'elicottero AW139 (pianificazione e decollo +
     //     volo in crociera + avvicinamento).
