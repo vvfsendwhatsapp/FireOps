@@ -3669,7 +3669,7 @@ function disegnaGraficoAltimetria(geojson) {
                 title: `${i + 1}º — ${nomeDelReparto(voce.record, i)}`,
             }).bindPopup(html);
 
-            // In modalità "crea percorso" il rombo è anche un punto di partenza:
+            // In attesa del punto di partenza (Soccorso o Calcola) il rombo è anche un punto di partenza:
             // il popup resta aperto (servono i contatti mentre si guarda la
             // rotta) e il profilo NON viene forzato — se l'operatore ha scelto
             // "automezzo" sta ragionando su una partenza via strada dalla base,
@@ -3738,7 +3738,7 @@ function disegnaGraficoAltimetria(geojson) {
         return righe.join("<br>");
     }
 
-    // In "crea percorso" anche una sede è un punto di partenza
+    // In attesa della partenza anche una sede è un punto di partenza
     function usaSedeComePartenza(lat, lon, html, tipo) {
         if (puntoInAttesa !== "partenza" || !coordinateTargetCorrenti) return;
         puntoInAttesa = null;
@@ -4513,7 +4513,7 @@ function disegnaGraficoAltimetria(geojson) {
                       CH VHF ${testoSicuro(canale)}<br>
                       TEL SO ${testoSicuro(telefono)}${distanza}`);
 
-        // In modalità "crea percorso" il marker deve comportarsi da sfondo:
+        // In attesa del punto di partenza (Soccorso o Calcola) il marker deve comportarsi da sfondo:
         // il clic appartiene alla mappa, ed è anzi il caso in cui si vuole
         // far partire la squadra proprio dal Comando. Fuori da quella
         // modalità torna consultabile col popup.
@@ -4735,8 +4735,8 @@ function disegnaGraficoAltimetria(geojson) {
     // Il campo NON è .coord-campo-num: quel filtro toglierebbe le virgole.
     // ==========================================================
     const TESTO_ERRORE_APPUNTI =
-        "Coordinate non riconosciute negli appunti: servono due numeri, latitudine e longitudine " +
-        "(es. 45.123456, 9.123456 — vanno bene anche virgola decimale, N/E, x/y, gradi ° ' \" e link di Maps)";
+        "Coordinate non riconosciute negli appunti: servono latitudine e longitudine " +
+        "(es. 45.123456, 9.123456), un link di mappa, un Plus Code o UTM";
 
     const ITALIA_LAT = [35, 48];
     const ITALIA_LON = [6, 19];
@@ -4746,7 +4746,22 @@ function disegnaGraficoAltimetria(geojson) {
 
     function numeroAppunti(t) { return parseFloat(String(t).replace(",", ".")); }
 
-    function leggiCoppiaAppunti(testoOriginale) {
+    // Lettura completa (link, Plus Code, UTM/MGRS, gradi in ogni forma, testo
+    // di un messaggio): coordinate-appunti.js. Il Comando attivo fa da
+    // riferimento per Plus Code corti e UTM senza zona.
+    function leggiTutteAppunti(testo) {
+        if (window.FireOps && typeof window.FireOps.LeggiCoordinate === "function") {
+            const rif = estraiCoordinateComando(comandoAttivoCache);
+            return window.FireOps.LeggiCoordinate(testo, { riferimento: rif });
+        }
+        const c = leggiCoppiaAppuntiSemplice(testo);
+        return c ? [{ ...c, formato: "gradi" }] : [];
+    }
+    function leggiCoppiaAppunti(testo) {
+        return leggiTutteAppunti(testo)[0] || null;
+    }
+
+    function leggiCoppiaAppuntiSemplice(testoOriginale) {
         let t = String(testoOriginale || "")
             .replace(/[−‒–—]/g, "-")      // meno tipografici
             .replace(/[   ]/g, " ")
@@ -4833,22 +4848,61 @@ function disegnaGraficoAltimetria(geojson) {
         const testo = (campo && campo.value || "").trim();
         if (!testo) return;
 
-        const coord = leggiCoppiaAppunti(testo);
-        if (!coord) {
+        const tutte = leggiTutteAppunti(testo);
+        if (!tutte.length) {
             if (esito) esito.textContent = "";
-            mostraErrore(TESTO_ERRORE_APPUNTI);
+            mostraErrore(TESTO_ERRORE_APPUNTI + (/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(testo)
+                ? ". I link brevi maps.app.goo.gl non contengono le coordinate: aprilo e copia il link completo o le coordinate."
+                : ""));
             return;
         }
         nascondiErrore();
-        // Si dice cosa si è letto: con una lettura tollerante l'operatore
-        // deve poter controllare a colpo d'occhio
+        appuntiTrovate = tutte;
+        usaCoordinataAppunti(0);
+    }
+
+    // Si dice cosa si è letto (e in che formato): con una lettura tollerante
+    // l'operatore deve poter controllare a colpo d'occhio. Se nel testo ci
+    // sono più punti, gli altri restano cliccabili sotto.
+    let appuntiTrovate = [];
+    function usaCoordinataAppunti(indice) {
+        const coord = appuntiTrovate[indice];
+        if (!coord) return;
+        const esito = document.getElementById("coord-appunti-esito");
         if (esito) {
-            esito.textContent = `Letto: latitudine ${coord.lat.toFixed(6)}, longitudine ${coord.lon.toFixed(6)}`
-                + (coord.invertite ? " (erano in ordine longitudine, latitudine)" : "");
+            const riga = `✅ Letto (${testoSicuro(coord.formato || "gradi")}): latitudine ${coord.lat.toFixed(6)}, longitudine ${coord.lon.toFixed(6)}`
+                + (coord.invertite ? " — erano in ordine longitudine, latitudine" : "");
+            const altre = appuntiTrovate.map((c, i) => i === indice ? "" :
+                `<button type="button" class="coord-appunti-alternativa" data-indice="${i}" title="Usa questo punto">`
+                + `${c.lat.toFixed(5)}, ${c.lon.toFixed(5)} · ${testoSicuro(c.formato || "gradi")}</button>`).join("");
+            esito.innerHTML = riga + (altre ? `<br>Nel testo ci sono altri punti: ${altre}` : "");
         }
         elaboraCoordinateConvertite(coord.lat, coord.lon);
     }
 
+    const esitoAppunti = document.getElementById("coord-appunti-esito");
+    if (esitoAppunti) {
+        esitoAppunti.addEventListener("click", (e) => {
+            const b = e.target.closest(".coord-appunti-alternativa");
+            if (b) usaCoordinataAppunti(parseInt(b.dataset.indice, 10));
+        });
+    }
+    // Tasto "Incolla": legge gli appunti e converte, senza Ctrl+V
+    const btnIncollaAppunti = document.getElementById("btn-coord-incolla");
+    if (btnIncollaAppunti) {
+        btnIncollaAppunti.addEventListener("click", async () => {
+            const campo = document.getElementById("coord-appunti");
+            try {
+                const testo = await navigator.clipboard.readText();
+                if (!testo || !testo.trim()) { mostraErrore("Gli appunti sono vuoti: copia prima le coordinate."); return; }
+                campo.value = testo;
+                convertiDaAppunti();
+            } catch (err) {
+                mostraErrore("Il browser non permette di leggere gli appunti: incolla nel campo con Ctrl+V.");
+                campo.focus();
+            }
+        });
+    }
     const inputAppunti = document.getElementById("coord-appunti");
     if (inputAppunti) {
         // Il valore del campo arriva DOPO l'evento paste: si legge al giro

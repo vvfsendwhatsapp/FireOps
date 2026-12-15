@@ -666,8 +666,8 @@
                     <button type="button" class="coord-tab-btn attivo" data-tab="input">📋 Input</button>
                     <button type="button" class="coord-tab-btn" data-tab="output">📐 Output</button>
                     <button type="button" class="coord-tab-btn" data-tab="messaggio">✉️ Invia dati a VVF</button>
-                    <p class="pagina-nota coord-nota-mappa">Scorri la mappa e, all'occorrenza, abilita la
-                        funzione "Crea percorso".</p>
+                    <p class="pagina-nota coord-nota-mappa">Scorri la mappa e, all'occorrenza, calcola il percorso con
+                        "🚒 Soccorso" o "▶ Calcola".</p>
                     <button class="btn-toggle-radar btn-fullscreen-pagina" type="button"
                         title="Espandi a schermo intero">⛶ Espandi</button>
                 </div>
@@ -723,13 +723,18 @@
                                     </div>
                                 </div>
                                 <div id="coord-input-appunti" class="coord-input-gruppo" style="display:none;">
-                                    <label for="coord-appunti">Coordinate copiate (latitudine e longitudine)</label>
-                                    <input type="text" id="coord-appunti" placeholder="45.123456, 9.123456"
-                                        autocomplete="off">
+                                    <label for="coord-appunti">Coordinate copiate, link di mappa o testo del messaggio</label>
+                                    <div class="coord-appunti-riga">
+                                        <textarea id="coord-appunti" rows="2" placeholder="45.123456, 9.123456 — oppure incolla un link, un Plus Code, UTM o il messaggio intero"
+                                            autocomplete="off" spellcheck="false"></textarea>
+                                        <button type="button" id="btn-coord-incolla" class="btn-toggle-radar" title="Legge gli appunti e converte">📋 Incolla</button>
+                                    </div>
                                     <p class="pagina-nota">
-                                        Incolla quello che hai copiato: la conversione parte da sé. Vanno bene
-                                        virgola o punto decimale, spazi o punto e virgola, N/E, x/y, gradi ° ' "
-                                        e link di Google Maps; l'ordine longitudine-latitudine viene riconosciuto.
+                                        Incolla quello che hai copiato: la conversione parte da sé. Riconosce gradi decimali, gradi e primi,
+                                        gradi primi secondi (con o senza ° ' ", N/E, virgola o punto), etichette lat/lon e x/y, ordine
+                                        lon-lat; link di Google Maps, Apple Maps, OpenStreetMap, Waze, Bing e geo:; Plus Code (anche corti,
+                                        vicino al Comando); UTM e MGRS (E/N senza zona: zona del Comando). Da un messaggio intero scarta
+                                        orari, date, telefoni e sigle; se trova più punti li propone sotto.
                                     </p>
                                     <p class="pagina-nota" id="coord-appunti-esito"></p>
                                 </div>
@@ -1436,6 +1441,7 @@
                 // (che espone window.FireOpsComandi/window.FireOps prima che serva qui)
                 "turnario.js",
                 "addestramenti.js",
+                "coordinate-appunti.js", // lettura coordinate da testo incollato
                 "convertitore-bis.js", // BIS: sedi di primo intervento (DB sedi + Reparti Volo AW139)
                 "fireops-sottopassi.js", // ripiego offline per il controllo camion
                 "percorso-camion-bis.js", // BIS/test: controllo camion e sottopassi nel percorso di soccorso

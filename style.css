@@ -9871,3 +9871,20 @@ body.pros-pop-aperto { overflow: hidden; }
     border-radius: 4px;
     cursor: pointer;
 }
+
+/* Convertitore: campo "Da appunti" con tasto Incolla e punti alternativi */
+.coord-appunti-riga { display: flex; gap: 8px; align-items: stretch; }
+.coord-appunti-riga textarea { flex: 1 1 auto; min-height: 44px; font-family: inherit; }
+.coord-appunti-riga #btn-coord-incolla { flex: 0 0 auto; white-space: nowrap; padding: 0 14px; }
+.coord-appunti-alternativa {
+    display: inline-block;
+    margin: 4px 6px 0 0;
+    padding: 3px 8px;
+    font-size: 12px;
+    background: var(--dark-color);
+    color: var(--text-main);
+    border: 1px solid var(--primary-color);
+    border-radius: 4px;
+    cursor: pointer;
+}
+.coord-appunti-alternativa:hover { background: var(--primary-color); color: #fff; }
