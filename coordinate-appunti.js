@@ -169,7 +169,7 @@
 
     function daUtmMgrs(t, out, rif) {
         // MGRS: 33TUN 12345 67890 / 33TUN1234567890
-        const reM = /\b([1-6]?\d)\s*([C-HJ-NP-X])\s*([A-HJ-NP-Z])([A-HJ-NP-V])\s*(\d{1,5}\s+\d{1,5}|\d{2,10})\b/gi;
+        const reM = /(?<![\d.,])([1-6]?\d)\s*([C-HJ-NP-X])\s*([A-HJ-NP-Z])([A-HJ-NP-V])\s*(\d{1,5}\s+\d{1,5}|\d{2,10})\b/gi;
         t = t.replace(reM, (tutto, z, b, c, r, num, pos) => {
             // separate da spazio: stesse cifre; attaccate: si dividono a metà
             const parti = num.trim().split(/\s+/);
@@ -183,7 +183,7 @@
             return tutto;
         });
         // UTM con zona: "33T 712345 4891234", "UTM 32N E 712345 N 4891234", "33 N 712345E 4891234N"
-        const reU = /\b(?:UTM\s*)?(?:zona\s*)?([1-6]?\d)\s*([C-HJ-NP-X])?\s*(?:WGS\s*84\s*)?[,;:]?\s*(?:E(?:st)?\s*[:=]?\s*)?(\d{6}(?:[.,]\d+)?)\s*(?:m\s*)?E?\s*[,;/]?\s*(?:N(?:ord)?\s*[:=]?\s*)?(\d{7}(?:[.,]\d+)?)\s*(?:m\s*)?N?\b/gi;
+        const reU = /(?<![\d.,])(?:UTM\s*)?(?:zona\s*)?([1-6]?\d)\s*([C-HJ-NP-X])?\s*(?:WGS\s*84\s*)?[,;:]?\s*(?:E(?:st)?\s*[:=]?\s*)?(\d{6}(?:[.,]\d+)?)\s*(?:m\s*)?E?\s*[,;/]?\s*(?:N(?:ord)?\s*[:=]?\s*)?(\d{7}(?:[.,]\d+)?)\s*(?:m\s*)?N?\b/gi;
         t = t.replace(reU, (tutto, z, b, e, n, pos) => {
             const zona = parseInt(z, 10);
             if (zona < 1 || zona > 60) return tutto;
@@ -195,7 +195,7 @@
         });
         // E/N senza zona (Est 6 cifre, Nord 7 cifre): zona del Comando
         if (rif) {
-            const reEN = /\b(?:E(?:st)?\s*[:=]?\s*)(\d{6}(?:[.,]\d+)?)\s*[,;/]?\s*(?:N(?:ord)?\s*[:=]?\s*)(\d{7}(?:[.,]\d+)?)|\b(?:N(?:ord)?\s*[:=]?\s*)(\d{7}(?:[.,]\d+)?)\s*[,;/]?\s*(?:E(?:st)?\s*[:=]?\s*)(\d{6}(?:[.,]\d+)?)/gi;
+            const reEN = /(?<![\d.,])(?:E(?:st)?\s*[:=]?\s*)(\d{6}(?:[.,]\d+)?)\s*[,;/]?\s*(?:N(?:ord)?\s*[:=]?\s*)(\d{7}(?:[.,]\d+)?)|(?<![\d.,])(?:N(?:ord)?\s*[:=]?\s*)(\d{7}(?:[.,]\d+)?)\s*[,;/]?\s*(?:E(?:st)?\s*[:=]?\s*)(\d{6}(?:[.,]\d+)?)/gi;
             t = t.replace(reEN, (tutto, e1, n1, n2, e2, pos) => {
                 const e = parseFloat((e1 || e2).replace(",", ".")), n = parseFloat((n1 || n2).replace(",", "."));
                 const ll = utmALatLon(zonaDaLon(rif.lon), rif.lat < 0, e, n);
@@ -221,28 +221,28 @@
             ? [[/\b([NSEWO])\s*(\d{1,3}):(\d{1,2}):(\d{1,2}(?:[.,]\d+)?)/gi, "$1$2°$3'$4\""],
                [/\b([NSEWO])\s*(\d{1,3})\s+(\d{1,2})\s+(\d{1,2}(?:[.,]\d+)?)\b/gi, "$1$2°$3'$4\""],
                [/\b([NSEWO])\s*(\d{1,3})\s+(\d{1,2}[.,]\d+)\b/gi, "$1$2°$3'"]]
-            : [[/\b(\d{1,3}):(\d{1,2}):(\d{1,2}(?:[.,]\d+)?)\s*([NSEWO])\b/gi, "$1°$2'$3\"$4"],
-               [/\b(\d{1,3})\s+(\d{1,2})\s+(\d{1,2}(?:[.,]\d+)?)\s*([NSEWO])\b/gi, "$1°$2'$3\"$4"],
-               [/\b(\d{1,3})\s+(\d{1,2}[.,]\d+)\s*([NSEWO])\b/gi, "$1°$2'$3"]];
+            : [[/(?<![\d.,])(\d{1,3}):(\d{1,2}):(\d{1,2}(?:[.,]\d+)?)\s*([NSEWO])\b/gi, "$1°$2'$3\"$4"],
+               [/(?<![\d.,])(\d{1,3})\s+(\d{1,2})\s+(\d{1,2}(?:[.,]\d+)?)\s*([NSEWO])\b/gi, "$1°$2'$3\"$4"],
+               [/(?<![\d.,])(\d{1,3})\s+(\d{1,2}[.,]\d+)\s*([NSEWO])\b/gi, "$1°$2'$3"]];
         dms.forEach(([re, con]) => { t = t.replace(re, con); });
         return t
             // date e orari
-            .replace(/\b\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}\b/g, " ")
-            .replace(/\b\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z?)?\b/g, " ")
-            .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, " ")
+            .replace(/(?<![\d.,])\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}\b/g, " ")
+            .replace(/(?<![\d.,])\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z?)?\b/g, " ")
+            .replace(/(?<![\d.,])\d{1,2}:\d{2}(?::\d{2})?\b/g, " ")
             // precisione GPS ("±15 m", "accuratezza 20 m")
             .replace(/(?:±|\+\/-|accuratezza|precisione|accuracy)\s*\d+(?:[.,]\d+)?\s*m\b/gi, " ")
             // telefoni (+39 333 1234567, 0543 123456)
-            .replace(/(?:\+|00)\d{2}[\s.-]?\d{2,4}[\s.-]?\d{3,4}[\s.-]?\d{0,4}/g, " ")
-            .replace(/\b0\d{1,3}[\s.-]\d{5,8}\b/g, " ")
-            .replace(/\b3\d{2}[\s.-]?\d{3}[\s.-]?\d{3,4}\b/g, " ")
+            .replace(/(?<![\d.,])(?:\+|00)\d{2}[\s.-]?\d{2,4}[\s.-]?\d{3,4}[\s.-]?\d{0,4}/g, " ")
+            .replace(/(?<![\d.,])0\d{1,3}[\s.-]\d{5,8}\b/g, " ")
+            .replace(/(?<![\d.,])3\d{2}[\s.-]?\d{3}[\s.-]?\d{3,4}\b/g, " ")
             // sigle con numeri attaccati (SO115, A14, SP26), non le lettere di emisfero
             .replace(/\b(?![NSEWO]\d)[A-Za-z]{2,}\d+\w*/g, " ")
             .replace(/\b(?![NSEWO]\d)[A-DF-MPQRT-VX-Z]\d+\b/gi, " ")
             // numeri lunghi interi (intervento, protocollo): non sono gradi
             .replace(/(?<![\d.,])\d{4,}(?![\d.,°'"])/g, " ")
             // km/m/° di temperatura e simili
-            .replace(/\b\d+(?:[.,]\d+)?\s*(?:km|m|mt|metri|°C|%)\b/gi, " ");
+            .replace(/(?<![\d.,])\d+(?:[.,]\d+)?\s*(?:km|m|mt|metri|°C|%)\b/gi, " ");
     }
 
     function daNumeri(t, out, letteraPrima) {

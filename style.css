@@ -9899,3 +9899,8 @@ body.pros-pop-aperto { overflow: hidden; }
 .formati-appunti td:first-child { white-space: nowrap; font-weight: bold; }
 .formati-appunti code { background: var(--dark-color); padding: 1px 4px; border-radius: 3px; font-size: 12px; white-space: nowrap; }
 @media (max-width: 600px) { .formati-appunti td:first-child { white-space: normal; } .formati-appunti code { white-space: normal; } }
+
+/* Street View sul target (convertitore) */
+.streetview-modale { width: min(1100px, 94vw); max-width: 94vw; }
+.streetview-modale iframe { width: 100%; height: min(70vh, 620px); border: 0; border-radius: 6px; background: #222; display: block; }
+.streetview-modale .pagina-nota { margin-top: 8px; text-align: left; }

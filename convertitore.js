@@ -1026,11 +1026,42 @@ if (contenitoreFormCoord) {
         }
     }
 
-    // Link di navigazione Google Maps verso il punto convertito (stesso
-    // pattern del "creaLinkMaps" già usato in script.js per i Comandi)
-    function urlGoogleMapsNavigazione(lat, lon) {
-        return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&travelmode=driving&dir_action=navigate`;
+    // Link Google Maps sul punto, senza calcolo del percorso (chi lo apre
+    // ha comunque il tasto "Indicazioni")
+    function urlGoogleMapsPunto(lat, lon) {
+        return `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
     }
+    // Street View: vista incorporabile senza chiave (si ruota, si avanza e
+    // si torna indietro con le frecce) e link per aprirla in Google Maps
+    function urlStreetViewIncorporata(lat, lon) {
+        return `https://maps.google.com/maps?q=&layer=c&cbll=${lat},${lon}&cbp=11,0,0,0,0&output=svembed`;
+    }
+    function urlStreetViewMaps(lat, lon) {
+        return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`;
+    }
+    function apriStreetView(lat, lon) {
+        const modale = document.getElementById("modal-streetview");
+        const cornice = document.getElementById("streetview-cornice");
+        const link = document.getElementById("streetview-link");
+        if (!modale || !cornice) { window.open(urlStreetViewMaps(lat, lon), "_blank", "noopener"); return; }
+        cornice.src = urlStreetViewIncorporata(lat, lon);
+        if (link) link.href = urlStreetViewMaps(lat, lon);
+        modale.style.display = "flex";
+    }
+    function chiudiStreetView() {
+        const modale = document.getElementById("modal-streetview");
+        const cornice = document.getElementById("streetview-cornice");
+        if (modale) modale.style.display = "none";
+        if (cornice) cornice.src = "about:blank";   // ferma il caricamento
+    }
+    (function () {
+        const modale = document.getElementById("modal-streetview");
+        if (!modale) return;
+        modale.addEventListener("click", (e) => { if (e.target === modale) chiudiStreetView(); });
+        const x = document.getElementById("modal-streetview-close");
+        if (x) x.addEventListener("click", chiudiStreetView);
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape" && modale.style.display === "flex") chiudiStreetView(); });
+    })();
 
     function mostraErrore(messaggio) {
         if (!elErrore) return;
@@ -4225,8 +4256,8 @@ function disegnaGraficoAltimetria(geojson) {
             "*Appunti*",
             formattaDD(lat, lon),
             "",
-            "*Naviga con Google Maps*",
-            urlGoogleMapsNavigazione(lat, lon),
+            "*Google Maps*",
+            urlGoogleMapsPunto(lat, lon),
             "",
             costruisciPieDiPaginaCoord(),
         ];
@@ -4597,7 +4628,10 @@ function disegnaGraficoAltimetria(geojson) {
 
         const elMaps = document.getElementById("coord-out-maps");
         if (elMaps) {
-            elMaps.innerHTML = `<a href="${urlGoogleMapsNavigazione(lat, lon)}" target="_blank" rel="noopener" class="indirizzo-link">🧭 Naviga con Google Maps</a>`;
+            elMaps.innerHTML = `<a href="${urlGoogleMapsPunto(lat, lon)}" target="_blank" rel="noopener" class="indirizzo-link">📍 Apri in Google Maps</a>`
+                + ` · <a href="#" class="indirizzo-link" id="coord-out-streetview">🚶 Street View</a>`;
+            const sv = document.getElementById("coord-out-streetview");
+            if (sv) sv.addEventListener("click", (e) => { e.preventDefault(); apriStreetView(lat, lon); });
         }
 
         ["coord-out-comando", "coord-out-comando-canale", "coord-out-comando-telefono"].forEach(id => {
