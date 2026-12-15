@@ -4849,8 +4849,6 @@ function disegnaGraficoAltimetria(geojson) {
         if (!testo) return;
 
         const tutte = leggiTutteAppunti(testo);
-        const w3w = (!tutte.length && window.FireOps && window.FireOps.TrovaW3W) ? window.FireOps.TrovaW3W(testo) : null;
-        if (w3w) { convertiW3W(w3w); return; }
         if (!tutte.length) {
             if (esito) esito.textContent = "";
             mostraErrore(TESTO_ERRORE_APPUNTI + (/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(testo)
@@ -4861,34 +4859,6 @@ function disegnaGraficoAltimetria(geojson) {
         nascondiErrore();
         appuntiTrovate = tutte;
         usaCoordinataAppunti(0);
-    }
-
-    // what3words: la conversione la fa solo il loro servizio. Con la chiave
-    // (piano a pagamento, oppure gratuito per i servizi di emergenza su
-    // richiesta a what3words) si converte qui; senza, si apre il loro sito
-    // sul punto e si copiano le coordinate da lì.
-    const W3W_CHIAVE = "";
-    async function convertiW3W(parole) {
-        const esito = document.getElementById("coord-appunti-esito");
-        const link = `https://what3words.com/${encodeURIComponent(parole)}`;
-        const apri = `<a class="coord-appunti-alternativa" href="${link}" target="_blank" rel="noopener">🌐 Apri ///${testoSicuro(parole)} su what3words</a>`;
-        if (!W3W_CHIAVE) {
-            nascondiErrore();
-            if (esito) esito.innerHTML = `ℹ️ Indirizzo what3words <strong>///${testoSicuro(parole)}</strong>: la conversione automatica `
-                + `richiede la chiave del servizio what3words. Aprilo sul loro sito, copia le coordinate e incollale qui.<br>${apri}`;
-            return;
-        }
-        if (esito) esito.textContent = `⏳ Conversione di ///${parole} con what3words…`;
-        try {
-            const r = await fetch(`https://api.what3words.com/v3/convert-to-coordinates?words=${encodeURIComponent(parole)}&key=${encodeURIComponent(W3W_CHIAVE)}`);
-            const j = await r.json();
-            if (j.error || !j.coordinates) throw new Error((j.error && j.error.message) || "risposta senza coordinate");
-            nascondiErrore();
-            appuntiTrovate = [{ lat: j.coordinates.lat, lon: j.coordinates.lng, formato: `what3words ///${parole}` }];
-            usaCoordinataAppunti(0);
-        } catch (err) {
-            if (esito) esito.innerHTML = `⚠️ what3words non ha convertito ///${testoSicuro(parole)} (${testoSicuro(err.message)}).<br>${apri}`;
-        }
     }
 
     // Si dice cosa si è letto (e in che formato): con una lettura tollerante
