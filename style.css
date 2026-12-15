@@ -9888,3 +9888,14 @@ body.pros-pop-aperto { overflow: hidden; }
     cursor: pointer;
 }
 .coord-appunti-alternativa:hover { background: var(--primary-color); color: #fff; }
+
+/* Modale "Formati" delle coordinate da appunti */
+.coord-appunti-riga #btn-coord-formati { flex: 0 0 auto; white-space: nowrap; padding: 0 12px; }
+.formati-appunti { text-align: left; }
+.formati-appunti p { line-height: 1.6; margin: 8px 0; }
+.formati-appunti table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13px; }
+.formati-appunti th, .formati-appunti td { border-bottom: 1px solid var(--border-color); padding: 6px 8px; vertical-align: top; text-align: left; }
+.formati-appunti th { color: var(--primary-color); }
+.formati-appunti td:first-child { white-space: nowrap; font-weight: bold; }
+.formati-appunti code { background: var(--dark-color); padding: 1px 4px; border-radius: 3px; font-size: 12px; white-space: nowrap; }
+@media (max-width: 600px) { .formati-appunti td:first-child { white-space: normal; } .formati-appunti code { white-space: normal; } }

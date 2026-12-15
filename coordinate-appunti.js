@@ -332,5 +332,19 @@
         return uniche.filter(c => c.punti >= 0).map(({ lat, lon, formato, invertite }) => ({ lat, lon, formato, invertite: !!invertite }));
     }
 
+    // what3words: ///parola.parola.parola, link w3w.co / what3words.com, o
+    // il testo fatto solo delle tre parole. La conversione in coordinate
+    // la fa solo il servizio what3words (algoritmo chiuso): qui si trova
+    // l'indirizzo, la chiamata la fa il Convertitore se c'è la chiave.
+    const LETTERE = "a-zà-öø-ÿ";
+    function trovaW3W(testo) {
+        const t = normalizza(testo);
+        const P = `[${LETTERE}]+`;
+        const m = t.match(new RegExp(`(?:\\/\\/\\/|w3w\\.co\\/|what3words\\.com\\/(?:[a-z]{2}\\/)?)\\s*(${P}\\.${P}\\.${P})`, "i"))
+            || t.match(new RegExp(`^\\s*(${P}\\.${P}\\.${P})\\s*$`, "i"));
+        return m ? m[1].toLowerCase() : null;
+    }
+
     NS.LeggiCoordinate = leggiCoordinate;
+    NS.TrovaW3W = trovaW3W;
 })();

@@ -728,13 +728,11 @@
                                         <textarea id="coord-appunti" rows="2" placeholder="45.123456, 9.123456 — oppure incolla un link, un Plus Code, UTM o il messaggio intero"
                                             autocomplete="off" spellcheck="false"></textarea>
                                         <button type="button" id="btn-coord-incolla" class="btn-toggle-radar" title="Legge gli appunti e converte">📋 Incolla</button>
+                                        <button type="button" id="btn-coord-formati" class="btn-toggle-radar" title="Formati riconosciuti">ⓘ Formati</button>
                                     </div>
                                     <p class="pagina-nota">
-                                        Incolla quello che hai copiato: la conversione parte da sé. Riconosce gradi decimali, gradi e primi,
-                                        gradi primi secondi (con o senza ° ' ", N/E, virgola o punto), etichette lat/lon e x/y, ordine
-                                        lon-lat; link di Google Maps, Apple Maps, OpenStreetMap, Waze, Bing e geo:; Plus Code (anche corti,
-                                        vicino al Comando); UTM e MGRS (E/N senza zona: zona del Comando). Da un messaggio intero scarta
-                                        orari, date, telefoni e sigle; se trova più punti li propone sotto.
+                                        Incolla quello che hai copiato: la conversione parte da sé. Coordinate in ogni formato, link
+                                        di mappe, Plus Code, UTM/MGRS, what3words o il messaggio intero: vedi ⓘ Formati.
                                     </p>
                                     <p class="pagina-nota" id="coord-appunti-esito"></p>
                                 </div>
@@ -1386,6 +1384,36 @@
             <span class="modal-close" id="modal-evento-rilevante-close" title="Chiudi">&times;</span>
             <h2 id="evento-rilevante-titolo">Determinazione evento rilevante</h2>
             <div id="evento-rilevante-contenuto"></div>
+        </div>
+    </div>
+
+    <!-- MODALE FORMATI DELLE COORDINATE DA APPUNTI (convertitore) -->
+    <div id="modal-formati-appunti" class="modal-overlay" style="display:none;">
+        <div class="modal-content chiudibile modal-content-largo formati-appunti">
+            <span class="modal-close" id="modal-formati-appunti-close" title="Chiudi">&times;</span>
+            <h2>📋 Coordinate da appunti: cosa si può incollare</h2>
+            <p>Incolla nel campo (o premi <b>📋 Incolla</b>): la conversione parte da sé. Va bene anche il testo intero
+                di un messaggio: se ci sono più punti, il più probabile viene usato e gli altri compaiono sotto il campo,
+                da cliccare.</p>
+            <table>
+                <tr><th>Formato</th><th>Esempi</th></tr>
+                <tr><td>Gradi decimali</td><td><code>44.2227, 12.0407</code> · <code>44,2227 12,0407</code> · <code>44.2227 N 12.0407 E</code></td></tr>
+                <tr><td>Gradi e primi</td><td><code>44° 13.362' N 12° 02.442' E</code> · <code>N44 13.362 E012 02.442</code></td></tr>
+                <tr><td>Gradi primi secondi</td><td><code>44°13'21.7"N 12°02'26.5"E</code> · <code>44 13 21.7 N 12 02 26.5 E</code> · <code>44:13:21.7N 012:02:26.5E</code></td></tr>
+                <tr><td>Con etichette</td><td><code>lat: 44.2227 lon: 12.0407</code> · <code>x=12.0407 y=44.2227</code> · <code>Lat. 44,2227 - Long. 12,0407</code></td></tr>
+                <tr><td>Ordine longitudine, latitudine</td><td><code>12.0407, 44.2227</code> (in Italia viene riconosciuto e girato)</td></tr>
+                <tr><td>Link di mappe</td><td>Google Maps (anche lunghi con @ e !3d), Apple Maps, OpenStreetMap, Waze, Bing, <code>geo:44.2227,12.0407</code></td></tr>
+                <tr><td>Plus Code</td><td><code>8FPHF2CR+3V</code> · corto <code>F2CR+3V</code> (letto vicino al Comando attivo)</td></tr>
+                <tr><td>UTM</td><td><code>33T 262816 4900312</code> · <code>UTM 32N E 742000 N 4901000</code> · solo <code>E 262816 N 4900312</code> (zona del Comando)</td></tr>
+                <tr><td>MGRS</td><td><code>33TTK6281600312</code> · <code>33T TK 62816 00312</code></td></tr>
+                <tr><td>what3words</td><td><code>///indice.leggera.ombra</code> · link <code>w3w.co/…</code>: senza chiave del servizio si apre il sito
+                    what3words sul punto, da cui copiare le coordinate</td></tr>
+            </table>
+            <p><b>Dal testo di un messaggio vengono scartati</b> orari, date, numeri di telefono, numeri di intervento e
+                protocollo, CAP, sigle (SO115, A14, SP26), precisione GPS (±15 m), km e metri.</p>
+            <p><b>Non riconosciuti:</b> i link brevi <code>maps.app.goo.gl</code> (non contengono le coordinate: aprili e
+                copia il link completo) e gli indirizzi stradali.</p>
+            <p>Sotto il campo compare sempre cosa è stato letto e in che formato: controllalo prima di inviare.</p>
         </div>
     </div>
 
