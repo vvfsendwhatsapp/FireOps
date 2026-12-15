@@ -9856,3 +9856,18 @@ body.pros-pop-aperto { overflow: hidden; }
 }
 .leaflet-tooltip.sede-etichetta::before { display: none; }
 .sedi-etichette-off .leaflet-tooltip.sede-etichetta { display: none; }
+
+/* Convertitore: scelta della sede di partenza nel riquadro del percorso */
+.coord-scelta-partenza { margin: 2px 0 6px; }
+.coord-scelta-partenza select {
+    pointer-events: auto;
+    width: 100%;
+    max-width: 100%;
+    font-size: 12px;
+    padding: 3px 4px;
+    background: #1e1e1e;
+    color: var(--text-main);
+    border: 1px solid var(--primary-color);
+    border-radius: 4px;
+    cursor: pointer;
+}

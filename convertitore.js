@@ -1192,6 +1192,7 @@ if (contenitoreFormCoord) {
     let coordLineaPercorso = null;
     let coordinateTargetCorrenti = null;
     let modalitaPercorsoAttiva = false;
+    let tokenPercorsoCarta = 0;   // ogni nuovo percorso sulla carta invalida quello in calcolo
     let ultimoGeojsonPercorso = null;
     let ultimoPuntoPartenza = null;
     let popupPuntoPartenza = null;
@@ -1856,6 +1857,72 @@ function calcolaAzimut(lat1, lon1, lat2, lon2) {
         }
     }
 
+    // ---- Cambio della sede di partenza dal riquadro del percorso ----
+    // Elenco: prima le Sedi di primo intervento (se calcolate, coi tempi),
+    // poi le sedi più vicine al target in linea d'aria. Scelta una sede, il
+    // percorso si ricalcola con la stessa modalità.
+    let datiUltimoOverlay = null;
+    let opzioniPartenza = [];
+    let sediInCaricoPerScelta = false;
+    const N_SEDI_SCELTA = 20;
+
+    function htmlSceltaPartenza() {
+        const t = coordinateTargetCorrenti;
+        if (!t) return "";
+        if (!sediCache && !sediInCaricoPerScelta) {
+            sediInCaricoPerScelta = true;
+            caricaSedi().then(() => { if (datiUltimoOverlay) aggiornaOverlayPercorso(null, datiUltimoOverlay); })
+                .catch(() => {}).finally(() => { sediInCaricoPerScelta = false; });
+        }
+        const stessa = (a, b) => distanzaKmHaversine(a.lat, a.lon, b.lat, b.lon) < 0.03;
+        opzioniPartenza = sediPrimoMostrate.map(v => ({ sede: v.sede, voce: v }));
+        if (sediCache) {
+            sediCache.filter(s => TIPI_PRIMO_INTERVENTO.has(s.tipo))
+                .map(s => ({ s, d: distanzaKmHaversine(t.lat, t.lon, s.lat, s.lon) }))
+                .sort((a, b) => a.d - b.d)
+                .forEach(x => {
+                    if (opzioniPartenza.length >= sediPrimoMostrate.length + N_SEDI_SCELTA) return;
+                    if (opzioniPartenza.some(o => stessa(o.sede, x.s))) return;
+                    opzioniPartenza.push({ sede: { ...x.s, distanzaAriaKm: x.d }, voce: null });
+                });
+        }
+        if (!opzioniPartenza.length) return "";
+        const p = ultimoPuntoPartenza;
+        const attuale = p ? opzioniPartenza.findIndex(o => stessa(o.sede, p)) : -1;
+        const opzione = (o, i) => {
+            const testo = o.voce
+                ? `${i + 1}. ${o.sede.nome} · ${o.voce.tempi.stimato ? "~" : ""}${testoDurata(o.voce.totale)}`
+                : `${o.sede.nome} · ${(o.sede.distanzaAriaKm ?? 0).toFixed(1)} km aria`;
+            return `<option value="${i}"${i === attuale ? " selected" : ""}>${testoSicuro(testo)}</option>`;
+        };
+        const primo = opzioniPartenza.map((o, i) => [o, i]).filter(([o]) => o.voce);
+        const altre = opzioniPartenza.map((o, i) => [o, i]).filter(([o]) => !o.voce);
+        return `<div class="coord-mappa-overlay-riga coord-scelta-partenza">`
+            + `<select id="coord-scelta-partenza" aria-label="Sede di partenza" title="Scegli un'altra sede: il percorso si ricalcola">`
+            + (attuale < 0 ? `<option value="" selected>🏠 Partenza: cambia sede…</option>` : "")
+            + (primo.length ? `<optgroup label="Sedi di primo intervento">${primo.map(([o, i]) => opzione(o, i)).join("")}</optgroup>` : "")
+            + (altre.length ? `<optgroup label="Altre sedi vicine (linea d'aria)">${altre.map(([o, i]) => opzione(o, i)).join("")}</optgroup>` : "")
+            + `</select></div>`;
+    }
+
+    function cambiaSedePartenza(o) {
+        if (!o || !coordinateTargetCorrenti) return;
+        modalitaPercorsoAttiva = true;
+        puntoInAttesa = null;
+        aggiornaCursoreMappa();
+        if (contenitoreControlliPercorsoAttivo) contenitoreControlliPercorsoAttivo.classList.add("visibile");
+        popupPuntoPartenza = popupSede(o.sede, o.voce);
+        uscitaPartenza = { lat: o.sede.lat, lon: o.sede.lon, minuti: 0 };   // solo percorrenza
+        tempoAttesoDaElenco = (o.voce && !o.voce.tempi.stimato)
+            ? { lat: o.sede.lat, lon: o.sede.lon, minuti: o.voce.totale } : null;
+        calcolaEDisegnaPercorso(o.sede.lat, o.sede.lon);
+    }
+
+    document.addEventListener("change", (e) => {
+        if (!e.target || e.target.id !== "coord-scelta-partenza" || e.target.value === "") return;
+        cambiaSedePartenza(opzioniPartenza[parseInt(e.target.value, 10)]);
+    });
+
     function aggiornaOverlayPercorso(messaggioSemplice, dati) {
     const overlay = document.getElementById("coord-mappa-overlay-percorso");
     if (!overlay) return;
@@ -1868,6 +1935,8 @@ function calcolaAzimut(lat1, lon1, lat2, lon2) {
 
     const titolo = dati.titolo || (dati.lineaDiretta ? "📏 Linea diretta" : "🧭 Percorso");
     const righe = [`<div class="coord-mappa-overlay-titolo">${titolo}</div>`];
+    datiUltimoOverlay = dati;
+    try { righe.push(htmlSceltaPartenza()); } catch (err) { /* sedi non ancora pronte */ }
 
     // Azimut + distanza in linea d'aria: SEMPRE presenti, indipendentemente
     // dal profilo scelto (a piedi, auto, o linea diretta)
@@ -1968,6 +2037,7 @@ function disegnaMarkerPartenza(lat, lon, azimut) {
     // Il punto di partenza resta in memoria: serve per ricalcolare quando
     // cambia la tipologia o quando la freccia viene trascinata altrove
     ultimoPuntoPartenza = { lat: latPartenza, lon: lonPartenza };
+    tokenPercorsoCarta++;
 
     // Azimut e distanza in linea d'aria: calcolati SUBITO, servono anche
     // per orientare la freccia del marker di partenza
@@ -2454,9 +2524,21 @@ assign initialcost =
     }
     const erroreDefinitivo = msg => /not mapped|no track|island|out of range|target.*not|from-position|to-position/i.test(msg);
 
-    async function richiestaBRouter(lonlats, profilo, nogos) {
+    // Stessa richiesta, stessa risposta: l'elenco Sedi di primo intervento,
+    // il clic sulla sede e il cambio di partenza riusano i percorsi già
+    // calcolati invece di richiederli a BRouter (ultimi 80)
+    const cacheBRouter = new Map();
+    function richiestaBRouter(lonlats, profilo, nogos) {
         const url = `https://brouter.de/brouter?lonlats=${lonlats}&profile=${encodeURIComponent(profilo)}&alternativeidx=0&format=geojson`
             + (nogos && nogos.length ? "&nogos=" + nogos.map(n => `${n.lon.toFixed(6)},${n.lat.toFixed(6)},${Math.round(n.r)}`).join("|") : "");
+        if (cacheBRouter.has(url)) return cacheBRouter.get(url);
+        const p = richiestaBRouterRete(url);
+        cacheBRouter.set(url, p);
+        p.catch(() => cacheBRouter.delete(url));   // gli errori non restano in memoria
+        if (cacheBRouter.size > 80) cacheBRouter.delete(cacheBRouter.keys().next().value);
+        return p;
+    }
+    async function richiestaBRouterRete(url) {
         for (let tentativo = 0; ; tentativo++) {
             await turnoBRouter();
             let errore;
@@ -2559,18 +2641,24 @@ assign initialcost =
     // Calcolo puro, senza disegnare: lo usano sia il percorso sulla carta sia
     // l'elenco delle Sedi di primo intervento, così i tempi sono identici.
     // Tratto col mezzo da P ad A, con il controllo camion (sottopassi) della modalità test
-    async function trattoMezzo(latP, lonP, latA, lonA, usaCamion = true) {
-        let auto = null;
+    async function trattoMezzoGrezzo(latP, lonP, latA, lonA) {
         try {
-            auto = await percorsoAutoSoccorso(`${lonP},${latP}|${lonA},${latA}`);
+            return await percorsoAutoSoccorso(`${lonP},${latP}|${lonA},${latA}`);
         } catch (err) {
             console.warn("Tratto col mezzo non calcolabile:", err);
-            return { auto: null, controlloCamion: null };
+            return null;
         }
-        // Ostacoli per il camion lungo il tratto; quelli che il mezzo non passa
-        // (altezza/larghezza) si evitano ricalcolando con zone vietate (nogos)
+    }
+    async function trattoMezzo(latP, lonP, latA, lonA, usaCamion = true) {
+        const auto = await trattoMezzoGrezzo(latP, lonP, latA, lonA);
+        if (!auto) return { auto: null, controlloCamion: null };
+        return usaCamion ? controllaCamionSulTratto(auto, latP, lonP, latA, lonA) : { auto, controlloCamion: null };
+    }
+    // Ostacoli per il camion lungo il tratto; quelli che il mezzo non passa
+    // (altezza/larghezza) si evitano ricalcolando con zone vietate (nogos)
+    async function controllaCamionSulTratto(auto, latP, lonP, latA, lonA) {
         let controlloCamion = null;
-        if (usaCamion && camion()) {
+        if (camion()) {
             try {
                 const ris = await camion().controlla(coordinatePercorso(auto.geojson), async nogos =>
                     percorsoAutoSoccorso(`${lonP},${latP}|${lonA},${latA}`, nogos));
@@ -2657,36 +2745,60 @@ assign initialcost =
         const conPiedi = modalita !== "auto";
 
         // 1 — Col mezzo, verso il target
+        //     Per fare prima, il controllo camion (Overpass) e il tratto a
+        //     piedi dalla fine del percorso grezzo partono insieme; il tratto
+        //     a piedi si rifà solo se il camion ha dovuto cambiare strada.
         const usaCamion = modalita === "soccorso" || veicoloScelto === "camion";
-        let { auto, controlloCamion } = conMezzo ? await trattoMezzo(latP, lonP, latT, lonT, usaCamion) : { auto: null, controlloCamion: null };
+        const grezzo = conMezzo ? await trattoMezzoGrezzo(latP, lonP, latT, lonT) : null;
+        const fineGrezza = fineDelTratto(grezzo, latP, lonP);
+        const restoGrezzo = distanzaKmHaversine(fineGrezza.lat, fineGrezza.lon, latT, lonT) * 1000;
+        const [esitoMezzo, piediGrezzi] = await Promise.all([
+            (grezzo && usaCamion) ? controllaCamionSulTratto(grezzo, latP, lonP, latT, lonT) : { auto: grezzo, controlloCamion: null },
+            (conPiedi && restoGrezzo > SOGLIA_TRATTO_PIEDI_M) ? trattoPiedi(fineGrezza.lat, fineGrezza.lon, latT, lonT) : null,
+        ]);
+        let { auto, controlloCamion } = esitoMezzo;
         let avanzato = false;   // il mezzo è andato oltre il primo punto di cambio (step 3)
         let fineAuto = fineDelTratto(auto, latP, lonP);
         let restanteM = distanzaKmHaversine(fineAuto.lat, fineAuto.lon, latT, lonT) * 1000;
 
         // 2 — A piedi: dal punto di cambio, o dalla squadra in "solo piedi"
-        let gPiedi = (conPiedi && restanteM > SOGLIA_TRATTO_PIEDI_M) ? await trattoPiedi(fineAuto.lat, fineAuto.lon, latT, lonT) : null;
+        const stessaFine = distanzaKmHaversine(fineAuto.lat, fineAuto.lon, fineGrezza.lat, fineGrezza.lon) * 1000 < 5;
+        let gPiedi = (conPiedi && restanteM > SOGLIA_TRATTO_PIEDI_M)
+            ? (stessaFine && piediGrezzi ? piediGrezzi : await trattoPiedi(fineAuto.lat, fineAuto.lon, latT, lonT))
+            : null;
 
         // 3 — Se il tratto a piedi passa ancora su strada asfaltata, il mezzo
         //     prosegue fin lì: BRouter ferma il mezzo nel punto di strada più
         //     vicino al target in linea d'aria, che non è sempre il più avanti
         //     lungo il cammino. Si accetta solo se a piedi resta meno strada
         //     e il tempo totale non peggiora.
+        //     I punti candidati si provano insieme e senza controllo camion;
+        //     il controllo si fa una volta sola, sul percorso scelto.
         if (modalita === "soccorso" && auto && gPiedi) {
             const totalePrima = minutiMezzo(auto) + minutiPiedi(gPiedi);
-            for (const punto of puntiAvanzamentoMezzo(gPiedi)) {
-                if (distanzaKmHaversine(punto.lat, punto.lon, fineAuto.lat, fineAuto.lon) * 1000 < SOGLIA_TRATTO_PIEDI_M) continue;
-                const nuovo = await trattoMezzo(latP, lonP, punto.lat, punto.lon, usaCamion);
-                if (!nuovo.auto) continue;
-                const nuovaFine = fineDelTratto(nuovo.auto, latP, lonP);
+            const punti = puntiAvanzamentoMezzo(gPiedi)
+                .filter(p => distanzaKmHaversine(p.lat, p.lon, fineAuto.lat, fineAuto.lon) * 1000 >= SOGLIA_TRATTO_PIEDI_M);
+            const prove = await Promise.all(punti.map(async punto => {
+                const nuovoAuto = await trattoMezzoGrezzo(latP, lonP, punto.lat, punto.lon);
+                if (!nuovoAuto) return null;
+                const nuovaFine = fineDelTratto(nuovoAuto, latP, lonP);
                 const nuovoResto = distanzaKmHaversine(nuovaFine.lat, nuovaFine.lon, latT, lonT) * 1000;
                 const nuoviPiedi = nuovoResto > SOGLIA_TRATTO_PIEDI_M ? await trattoPiedi(nuovaFine.lat, nuovaFine.lon, latT, lonT) : null;
-                if (nuovoResto > SOGLIA_TRATTO_PIEDI_M && !nuoviPiedi) continue;
-                const totaleDopo = minutiMezzo(nuovo.auto) + minutiPiedi(nuoviPiedi);
-                if (lunghezzaM(nuoviPiedi) < lunghezzaM(gPiedi) && totaleDopo <= totalePrima) {
-                    auto = nuovo.auto; controlloCamion = nuovo.controlloCamion; avanzato = true;
-                    fineAuto = nuovaFine; restanteM = nuovoResto; gPiedi = nuoviPiedi;
-                    break;
-                }
+                if (nuovoResto > SOGLIA_TRATTO_PIEDI_M && !nuoviPiedi) return null;
+                return { punto, nuovoAuto, nuovaFine, nuovoResto, nuoviPiedi };
+            }));
+            const scelta = prove.find(x => x && lunghezzaM(x.nuoviPiedi) < lunghezzaM(gPiedi)
+                && minutiMezzo(x.nuovoAuto) + minutiPiedi(x.nuoviPiedi) <= totalePrima);
+            if (scelta) {
+                const chk = usaCamion
+                    ? await controllaCamionSulTratto(scelta.nuovoAuto, latP, lonP, scelta.punto.lat, scelta.punto.lon)
+                    : { auto: scelta.nuovoAuto, controlloCamion: null };
+                auto = chk.auto; controlloCamion = chk.controlloCamion; avanzato = true;
+                fineAuto = fineDelTratto(auto, latP, lonP);
+                restanteM = distanzaKmHaversine(fineAuto.lat, fineAuto.lon, latT, lonT) * 1000;
+                gPiedi = distanzaKmHaversine(fineAuto.lat, fineAuto.lon, scelta.nuovaFine.lat, scelta.nuovaFine.lon) * 1000 < 5
+                    ? scelta.nuoviPiedi
+                    : (restanteM > SOGLIA_TRATTO_PIEDI_M ? await trattoPiedi(fineAuto.lat, fineAuto.lon, latT, lonT) : null);
             }
         }
 
@@ -2741,11 +2853,14 @@ assign initialcost =
         ultimoErroreBRouter = "";
         const uscita = (uscitaPartenza && Math.abs(uscitaPartenza.lat - latP) < 1e-7
             && Math.abs(uscitaPartenza.lon - lonP) < 1e-7) ? uscitaPartenza : null;
+        const mioToken = tokenPercorsoCarta;
         const r = await calcolaTrattiSoccorso(latP, lonP, latT, lonT, modalita);
+        if (mioToken !== tokenPercorsoCarta) return;   // nel frattempo è stata scelta un'altra partenza
         const { conMezzo, auto, controlloCamion, coordAuto, fineAuto, restanteM, coordPiedi,
                 haCambio, fermoPrima, sbarre, kmAuto, kmPiedi, minAuto, minPiedi } = r;
 
         const quote = await promessaQuote;
+        if (mioToken !== tokenPercorsoCarta) return;
         if (!coordAuto.length && !coordPiedi.length) {
             ultimoGeojsonPercorso = null;
             aggiornaOverlayPercorso(null, {

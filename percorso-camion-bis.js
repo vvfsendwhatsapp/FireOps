@@ -108,30 +108,81 @@
   }
 
   /* ------------------------------------------------------------ ostacoli lungo il percorso */
-  async function ostacoli(coord) {
-    if (!coord || coord.length < 2) return [];
-    const ll = coord.map(c => [c[1], c[0]]);          // [lat, lon]
-    const linea = sfoltisci(ll, 180).map(p => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join(',');
-    const A = `(around:15,${linea})`;
-    const q = `[out:json][timeout:25];(
+  // Overpass è il passo più lento: si chiede una volta sola il riquadro
+  // attorno al percorso (con 1,5 km di margine) e i percorsi successivi che
+  // ci stanno dentro (avanzamento del mezzo, ricalcoli, altre sedi vicine)
+  // si controllano in locale, senza nuove richieste.
+  const MARGINE_BBOX = 0.015, BBOX_MAX = 0.35;   // gradi
+  const cacheRiquadri = [];                      // {s, w, n, e, p: Promise<elements>}
+  function riquadro(ll) {
+    let s = 90, w = 180, n = -90, e = -180;
+    ll.forEach(p => { s = Math.min(s, p[0]); n = Math.max(n, p[0]); w = Math.min(w, p[1]); e = Math.max(e, p[1]); });
+    return {s, w, n, e};
+  }
+  function elementiOverpass(q, timeoutMs) {
+    const ac = new AbortController(), tmo = setTimeout(() => ac.abort(), timeoutMs);
+    return fetch(OVERPASS, {method: 'POST', body: 'data=' + encodeURIComponent(q), signal: ac.signal})
+      .then(r => { if (!r.ok) throw new Error('Overpass HTTP ' + r.status); return r.json(); })
+      .then(j => j.elements || [])
+      .finally(() => clearTimeout(tmo));
+  }
+  function filtriOstacoli(A) {
+    return `
       way${A}["highway"]["tunnel"~"^(yes|building_passage|avalanche_protector)$"];
       way${A}["highway"]["covered"="yes"];
       way${A}["highway"]["maxheight"]; way${A}["highway"]["maxheight:physical"];
       way${A}["highway"]["maxwidth"]; way${A}["highway"]["maxwidth:physical"];
       node${A}["maxheight"]; node${A}["maxheight:physical"]; node${A}["maxwidth"];
-      node${A}["barrier"="height_restrictor"];
-    );out tags geom;`;
-    const ac = new AbortController(), tmo = setTimeout(() => ac.abort(), 30000);
-    let j;
-    try {
-      const r = await fetch(OVERPASS, {method: 'POST', body: 'data=' + encodeURIComponent(q), signal: ac.signal});
-      if (!r.ok) throw new Error('Overpass HTTP ' + r.status);
-      j = await r.json();
-    } finally { clearTimeout(tmo); }
+      node${A}["barrier"="height_restrictor"];`;
+  }
+  function elementiPerPercorso(ll) {
+    const b = riquadro(ll);
+    const presa = cacheRiquadri.find(c => c.s <= b.s && c.w <= b.w && c.n >= b.n && c.e >= b.e);
+    if (presa) return presa.p;
+    if (b.n - b.s > BBOX_MAX || b.e - b.w > BBOX_MAX) {
+      // percorso lungo: solo la fascia attorno alla linea, come prima
+      const linea = sfoltisci(ll, 180).map(p => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join(',');
+      return elementiOverpass(`[out:json][timeout:25];(${filtriOstacoli(`(around:15,${linea})`)});out tags geom;`, 30000);
+    }
+    const c = {s: b.s - MARGINE_BBOX, w: b.w - MARGINE_BBOX, n: b.n + MARGINE_BBOX, e: b.e + MARGINE_BBOX};
+    const A = `(${c.s.toFixed(5)},${c.w.toFixed(5)},${c.n.toFixed(5)},${c.e.toFixed(5)})`;
+    c.p = elementiOverpass(`[out:json][timeout:25];(${filtriOstacoli(A)});out tags geom;`, 30000);
+    c.p.catch(() => { const i = cacheRiquadri.indexOf(c); if (i >= 0) cacheRiquadri.splice(i, 1); });
+    cacheRiquadri.push(c);
+    if (cacheRiquadri.length > 20) cacheRiquadri.shift();
+    return c.p;
+  }
+
+  // Celle di ~100 m toccate dal percorso (e le vicine): filtro veloce
+  function celleAttorno(ll) {
+    const PASSO = 0.001, celle = new Set();
+    const k = (la, lo) => Math.floor(la / PASSO) + ':' + Math.floor(lo / PASSO);
+    const segna = (la, lo) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) celle.add(k(la + i * PASSO, lo + j * PASSO)); };
+    for (let i = 0; i < ll.length; i++) {
+      segna(ll[i][0], ll[i][1]);
+      if (i) {
+        const d = Math.max(Math.abs(ll[i][0] - ll[i - 1][0]), Math.abs(ll[i][1] - ll[i - 1][1]));
+        const n = Math.ceil(d / (PASSO / 2));
+        for (let t = 1; t < n; t++) segna(ll[i - 1][0] + (ll[i][0] - ll[i - 1][0]) * t / n, ll[i - 1][1] + (ll[i][1] - ll[i - 1][1]) * t / n);
+      }
+    }
+    return (la, lo) => celle.has(k(la, lo));
+  }
+
+  async function ostacoli(coord) {
+    if (!coord || coord.length < 2) return [];
+    const ll = coord.map(c => [c[1], c[0]]);          // [lat, lon]
+    const tutti = await elementiPerPercorso(ll);
+    // Il riquadro contiene anche vie lontane dal percorso: prima di fare i
+    // conti precisi si tengono solo quelle che passano a ~100 m dalla linea
+    const vicini = celleAttorno(ll);
+    const elementi = tutti.filter(e => e.type === 'node' ? vicini(e.lat, e.lon)
+      : (e.geometry || []).some((g, i, arr) => vicini(g.lat, g.lon)
+        || (i > 0 && vicini((g.lat + arr[i - 1].lat) / 2, (g.lon + arr[i - 1].lon) / 2))));
     const P = proiettore(ll[0][0]);
     const lineaM = ll.map(p => P(p[0], p[1]));
     const out = [];
-    for (const e of j.elements || []) {
+    for (const e of elementi) {
       const t = e.tags || {};
       let vicino = null, geom = null;
       if (e.type === 'node') {
