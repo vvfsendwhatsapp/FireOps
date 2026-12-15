@@ -48,8 +48,8 @@
         { valore: "D", etichetta: "Turno D", lettere: ["D"], fasce: ["giorno", "notte"] },
         { valore: "G", etichetta: "Turno G (giornaliero lun-ven)", tipo: "giornaliero" },
         // 12/36 diurni: M nei giorni del turno B o D, N in quelli del turno A o C (si alternano un giorno sì e uno no)
-        { valore: "M", etichetta: "Turno M (12/36 diurno B-D)", lettere: ["B", "D"], fasce: ["giorno"] },
-        { valore: "N", etichetta: "Turno N (12/36 diurno A-C)", lettere: ["A", "C"], fasce: ["giorno"] },
+        { valore: "M", etichetta: "Turno M (12/36 diurno B-D, no domenica)", lettere: ["B", "D"], fasce: ["giorno"], noDomenica: true },
+        { valore: "N", etichetta: "Turno N (12/36 diurno A-C, no domenica)", lettere: ["A", "C"], fasce: ["giorno"], noDomenica: true },
         // 24/72: 24 ore dalle 08 del giorno del turno A (E), B (F), C (H), D (I)
         { valore: "E", etichetta: "Turno E (24/72, giorno A)", lettere: ["A"], fasce: ["giorno"] },
         { valore: "F", etichetta: "Turno F (24/72, giorno B)", lettere: ["B"], fasce: ["giorno"] },
@@ -93,6 +93,8 @@
             const feriale = giornoSettimana >= 1 && giornoSettimana <= 5;
             return feriale ? { fascia: "giorno", esatto: false } : nessuna;
         }
+
+        if (def.noDomenica && giornoSettimana === 0) return nessuna;   // 12/36 diurni: la domenica non si lavora
 
         const candidate = [];
         if (def.fasce.includes("giorno")) candidate.push(["giorno", turni.giorno]);
@@ -246,7 +248,7 @@
             voci.push({ colore: "giorno", testo: soloDiurno ? "stessa squadra, altro saltoturno" : "diurno, altro saltoturno" });
             if (!soloDiurno) voci.push({ colore: "notte", testo: "notturno, altro saltoturno" });
         } else {
-            voci.push({ colore: "giorno", testo: `turno ${def.lettere.join("/")} diurno (08:00-20:00)` });
+            voci.push({ colore: "giorno", testo: `turno ${def.lettere.join("/")} diurno (08:00-20:00)${def.noDomenica ? ", domenica esclusa" : ""}` });
             if (!soloDiurno) voci.push({ colore: "notte", testo: `turno ${def.lettere.join("/")} notturno (20:00-08:00)` });
             voci.push({ colore: null, testo: "Scegli un saltoturno per distinguere le tue giornate da quelle delle altre squadre con la stessa lettera." });
         }

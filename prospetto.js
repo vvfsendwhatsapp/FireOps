@@ -46,14 +46,14 @@ const LS_CODA = 'fireops_prospetto_coda';     // chiavi modificate e non ancora 
 const SYNC_MS = 120000;                       // ogni quanto si rilegge il foglio
 const LS_FILTRI = 'fireops_prospetto_filtri';
 // A B C D = turnisti (12/24-12/48, con salto turno)
-// M N = 12/36 diurni: M nei giorni del turno B o D, N in quelli del turno A o C (08-20)
+// M N = 12/36 diurni: M nei giorni del turno B o D, N in quelli del turno A o C (08-20), mai la domenica
 // E F H I = 24/72: 24 ore dalle 08 del giorno del turno A (E), B (F), C (H), D (I) alle 08 del giorno dopo
 // G = giornaliero (lun-ven, 08-20) · NO = Non Operativo
 const TURNI = ['A', 'B', 'C', 'D', 'M', 'N', 'E', 'F', 'H', 'I', 'G', 'NO'];
 const DIURNI_1236 = {M: ['B', 'D'], N: ['A', 'C']};
 const TURNI_2472 = {E: 'A', F: 'B', H: 'C', I: 'D'};
 const NOME_TURNO = t => t === 'NO' ? 'N.O.' : t;
-const DESCR_TURNO = {M: '12/36 diurno B-D', N: '12/36 diurno A-C', E: '24/72 (giorno A)', F: '24/72 (giorno B)', H: '24/72 (giorno C)', I: '24/72 (giorno D)', G: 'giornaliero lun-ven', NO: 'Non operativo'};
+const DESCR_TURNO = {M: '12/36 diurno B-D, no domenica', N: '12/36 diurno A-C, no domenica', E: '24/72 (giorno A)', F: '24/72 (giorno B)', H: '24/72 (giorno C)', I: '24/72 (giorno D)', G: 'giornaliero lun-ven', NO: 'Non operativo'};
 const NOME_TURNO_LUNGO = t => t === 'NO' ? 'N.O. – Non operativo' : t + (DESCR_TURNO[t] ? ' – ' + DESCR_TURNO[t] : '');
 const SENZA_SALTO = t => !['A', 'B', 'C', 'D'].includes(t);   // il salto turno c'e' solo per A B C D
 const SS_PWD = 'fireops_prospetto_pwd2';                  // password per Comando della Gestione personale (solo per questa sessione)
@@ -708,7 +708,7 @@ function statoPersona(p, sigla) {
   if (DIURNI_1236[t.t] || TURNI_2472[t.t]) {
     const lg = siglaDi(f.data, 'giorno').charAt(0);   // turno diurno della data scelta
     if (!lg) return 'nd';
-    if (DIURNI_1236[t.t]) return f.fascia === 'giorno' && DIURNI_1236[t.t].includes(lg) ? 'servizio' : 'libero';
+    if (DIURNI_1236[t.t]) return f.fascia === 'giorno' && DIURNI_1236[t.t].includes(lg) && !domenica(f.data) ? 'servizio' : 'libero';
     return lg === TURNI_2472[t.t] ? 'servizio' : 'libero';   // 24 ore: giorno e notte di quella data
   }
   if (!sigla) return 'nd';
@@ -764,14 +764,15 @@ function gruppoRichiamo(p, T) {
   return 'libero';
 }
 // 12/36 diurni e 24/72 in un istante: servizio, smontante (appena finito), montante (sta per montare) o libero
+const domenica = iso => new Date(iso + 'T12:00:00Z').getUTCDay() === 0;
 function statoSpeciale(tt, T) {
   const giornoDi = iso => siglaDi(iso, 'giorno').charAt(0);
   const oggi = T.sel.iso, ieri = spostaGiorno(oggi, -1), domani = spostaGiorno(oggi, 1);
   if (DIURNI_1236[tt]) {
-    const mie = DIURNI_1236[tt];
-    if (T.sel.fascia === 'giorno') return mie.includes(giornoDi(oggi)) ? 'servizio' : 'libero';
-    if (mie.includes(giornoDi(oggi))) return 'smontante';    // notte dopo il suo diurno
-    if (mie.includes(giornoDi(domani))) return 'montante';   // notte prima del suo diurno
+    const lavora = iso => DIURNI_1236[tt].includes(giornoDi(iso)) && !domenica(iso);   // la domenica no
+    if (T.sel.fascia === 'giorno') return lavora(oggi) ? 'servizio' : 'libero';
+    if (lavora(oggi)) return 'smontante';    // notte dopo il suo diurno
+    if (lavora(domani)) return 'montante';   // notte prima del suo diurno
     return 'libero';
   }
   const l = TURNI_2472[tt];   // 24 ore dalle 08 del giorno del turno l
