@@ -1254,7 +1254,7 @@ if (contenitoreFormCoord) {
         // elaboraCoordinateConvertite azzera il percorso PRIMA della sua
         // prima attesa di rete: lo si ripristina subito dopo, senza
         // aspettare toponimo e quota
-        const conversione = elaboraCoordinateConvertite(lat, lon, { restaSuMappa: spostamento });
+        const conversione = elaboraCoordinateConvertite(lat, lon, { restaSuMappa: spostamento, puntoDallaCarta: true });
         if (partenza) {
             profiloPercorsoAttivo = profilo;
             modalitaPercorsoAttiva = true;
@@ -1784,14 +1784,16 @@ document.addEventListener("fireops:comando-attivo-cambiato", (e) => {
     }
 
     const ZOOM_GIA_SUL_PUNTO = 11;
-    function centraMappaSulTarget(lat, lon) {
+    function centraMappaSulTarget(lat, lon, { puntoDallaCarta = false } = {}) {
         assicuraMappaCoordInizializzata();
         if (!coordMappaLeaflet) return;
 
         coordinateTargetCorrenti = { lat, lon };
-        // Se il punto è già in vista e la carta è già ravvicinata (es. clic
-        // diretto sulla mappa), la vista non si tocca: niente ricentro né zoom
-        const giaInVista = coordMappaLeaflet.getZoom() >= ZOOM_GIA_SUL_PUNTO
+        // Coordinate convertite (digitate, incollate, link...): si ricentra
+        // sempre. Solo per un punto messo col clic sulla carta, se è già in
+        // vista e la carta è ravvicinata, la vista non si tocca.
+        const giaInVista = puntoDallaCarta
+            && coordMappaLeaflet.getZoom() >= ZOOM_GIA_SUL_PUNTO
             && coordMappaLeaflet.getBounds().pad(-0.05).contains([lat, lon]);
         if (!giaInVista) coordMappaLeaflet.setView([lat, lon], 15);
         aggiornaZonaTraffico();
@@ -4567,7 +4569,7 @@ function disegnaGraficoAltimetria(geojson) {
 
     // Logica di rendering condivisa: usata sia dal pulsante "Converti" sia
     // dal click diretto sulla mappa (che passa già una coppia lat/lon)
-    async function elaboraCoordinateConvertite(lat, lon, { restaSuMappa = false } = {}) {
+    async function elaboraCoordinateConvertite(lat, lon, { restaSuMappa = false, puntoDallaCarta = false } = {}) {
         nascondiErrore();
         puntoInAttesa = null;
         aggiornaCursoreMappa();
@@ -4621,7 +4623,7 @@ function disegnaGraficoAltimetria(geojson) {
         conversioneFatta = true;
         aggiornaBottoneConverti();
 
-        centraMappaSulTarget(lat, lon);
+        centraMappaSulTarget(lat, lon, { puntoDallaCarta });
         mostraEffemeridiPunto(lat, lon);
         aggiornaAnteprimaMessaggioCoordinate();
 
