@@ -9900,7 +9900,28 @@ body.pros-pop-aperto { overflow: hidden; }
 .formati-appunti code { background: var(--dark-color); padding: 1px 4px; border-radius: 3px; font-size: 12px; white-space: nowrap; }
 @media (max-width: 600px) { .formati-appunti td:first-child { white-space: normal; } .formati-appunti code { white-space: normal; } }
 
-/* Street View sul target (convertitore) */
-.streetview-modale { width: min(1100px, 94vw); max-width: 94vw; }
-.streetview-modale iframe { width: 100%; height: min(70vh, 620px); border: 0; border-radius: 6px; background: #222; display: block; }
-.streetview-modale .pagina-nota { margin-top: 8px; text-align: left; }
+/* Street View sul target (convertitore): riquadro fisso in basso a sinistra */
+.riquadro-streetview {
+    position: fixed; left: 16px; bottom: 16px; z-index: 1500;
+    width: 420px; height: 320px; max-width: calc(100vw - 32px);
+    flex-direction: column;
+    background: var(--dark-color); border: 1px solid var(--primary-color); border-radius: 8px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .55); overflow: hidden;
+    transition: width .2s, height .2s;
+}
+.riquadro-streetview.espanso { width: calc(50vw - 24px); height: calc(100vh - 32px); }
+.riquadro-streetview-barra {
+    display: flex; align-items: center; gap: 8px; padding: 5px 8px;
+    font-size: 13px; font-weight: bold; background: rgba(0, 0, 0, .35);
+}
+.riquadro-streetview-barra span { flex: 1 1 auto; }
+.riquadro-streetview-barra a { color: var(--text-main); font-weight: normal; text-decoration: none; }
+.riquadro-streetview-barra a:hover { text-decoration: underline; }
+.riquadro-streetview-barra button {
+    background: transparent; color: var(--text-main); border: 1px solid var(--border-color);
+    border-radius: 4px; width: 28px; height: 24px; cursor: pointer; font-size: 14px; line-height: 1;
+}
+.riquadro-streetview-barra button:hover { border-color: var(--primary-color); }
+.riquadro-streetview iframe { flex: 1 1 auto; width: 100%; border: 0; background: #222; }
+.riquadro-streetview-nota { font-size: 11px; color: var(--text-muted); padding: 3px 8px; }
+@media (max-width: 700px) { .riquadro-streetview.espanso { width: calc(100vw - 32px); height: 60vh; } }

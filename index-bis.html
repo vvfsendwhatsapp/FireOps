@@ -1387,17 +1387,17 @@
         </div>
     </div>
 
-    <!-- MODALE STREET VIEW SUL TARGET (convertitore) -->
-    <div id="modal-streetview" class="modal-overlay" style="display:none;">
-        <div class="modal-content chiudibile modal-content-largo streetview-modale">
-            <span class="modal-close" id="modal-streetview-close" title="Chiudi">&times;</span>
-            <h2>🚶 Street View sul target</h2>
-            <iframe id="streetview-cornice" src="about:blank" title="Street View" allowfullscreen
-                referrerpolicy="no-referrer-when-downgrade" loading="lazy"></iframe>
-            <p class="pagina-nota">Trascina per ruotare, clicca sulle frecce per avanzare o tornare indietro. Se resta
-                grigio, Google non ha immagini in quel punto.
-                <a id="streetview-link" href="#" target="_blank" rel="noopener" class="indirizzo-link">Apri in Google Maps ↗</a></p>
+    <!-- RIQUADRO STREET VIEW SUL TARGET (convertitore): fisso in basso a sinistra, espandibile a mezzo schermo -->
+    <div id="riquadro-streetview" class="riquadro-streetview" style="display:none;">
+        <div class="riquadro-streetview-barra">
+            <span>🚶 Street View sul target</span>
+            <a id="streetview-link" href="#" target="_blank" rel="noopener" title="Apri in Google Maps">↗ Maps</a>
+            <button type="button" id="streetview-espandi" title="Espandi a mezzo schermo">⤢</button>
+            <button type="button" id="streetview-chiudi" title="Chiudi">✕</button>
         </div>
+        <iframe id="streetview-cornice" src="about:blank" title="Street View" allowfullscreen
+            referrerpolicy="no-referrer-when-downgrade"></iframe>
+        <div class="riquadro-streetview-nota">Trascina per ruotare, frecce per avanzare o tornare. Grigio = nessuna immagine qui.</div>
     </div>
 
     <!-- MODALE FORMATI DELLE COORDINATE DA APPUNTI (convertitore) -->

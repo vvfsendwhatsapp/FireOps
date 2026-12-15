@@ -1039,28 +1039,43 @@ if (contenitoreFormCoord) {
     function urlStreetViewMaps(lat, lon) {
         return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`;
     }
+    // Riquadro fisso in basso a sinistra (non un popup): resta aperto mentre
+    // si lavora, si espande a mezzo schermo e segue le nuove conversioni
+    let streetViewPunto = null;
     function apriStreetView(lat, lon) {
-        const modale = document.getElementById("modal-streetview");
+        const riquadro = document.getElementById("riquadro-streetview");
         const cornice = document.getElementById("streetview-cornice");
         const link = document.getElementById("streetview-link");
-        if (!modale || !cornice) { window.open(urlStreetViewMaps(lat, lon), "_blank", "noopener"); return; }
+        if (!riquadro || !cornice) { window.open(urlStreetViewMaps(lat, lon), "_blank", "noopener"); return; }
+        streetViewPunto = { lat, lon };
         cornice.src = urlStreetViewIncorporata(lat, lon);
         if (link) link.href = urlStreetViewMaps(lat, lon);
-        modale.style.display = "flex";
+        riquadro.style.display = "flex";
     }
     function chiudiStreetView() {
-        const modale = document.getElementById("modal-streetview");
+        const riquadro = document.getElementById("riquadro-streetview");
         const cornice = document.getElementById("streetview-cornice");
-        if (modale) modale.style.display = "none";
+        if (riquadro) riquadro.style.display = "none";
         if (cornice) cornice.src = "about:blank";   // ferma il caricamento
+        streetViewPunto = null;
+    }
+    // Nuova conversione col riquadro aperto: Street View passa al nuovo punto
+    function aggiornaStreetViewSeAperto(lat, lon) {
+        if (!streetViewPunto) return;
+        if (Math.abs(streetViewPunto.lat - lat) < 1e-7 && Math.abs(streetViewPunto.lon - lon) < 1e-7) return;
+        apriStreetView(lat, lon);
     }
     (function () {
-        const modale = document.getElementById("modal-streetview");
-        if (!modale) return;
-        modale.addEventListener("click", (e) => { if (e.target === modale) chiudiStreetView(); });
-        const x = document.getElementById("modal-streetview-close");
+        const riquadro = document.getElementById("riquadro-streetview");
+        if (!riquadro) return;
+        const x = document.getElementById("streetview-chiudi");
         if (x) x.addEventListener("click", chiudiStreetView);
-        document.addEventListener("keydown", (e) => { if (e.key === "Escape" && modale.style.display === "flex") chiudiStreetView(); });
+        const esp = document.getElementById("streetview-espandi");
+        if (esp) esp.addEventListener("click", () => {
+            const grande = riquadro.classList.toggle("espanso");
+            esp.textContent = grande ? "⤡" : "⤢";
+            esp.title = grande ? "Riduci" : "Espandi a mezzo schermo";
+        });
     })();
 
     function mostraErrore(messaggio) {
@@ -4658,6 +4673,7 @@ function disegnaGraficoAltimetria(geojson) {
         aggiornaBottoneConverti();
 
         centraMappaSulTarget(lat, lon, { puntoDallaCarta });
+        aggiornaStreetViewSeAperto(lat, lon);
         mostraEffemeridiPunto(lat, lon);
         aggiornaAnteprimaMessaggioCoordinate();
 
