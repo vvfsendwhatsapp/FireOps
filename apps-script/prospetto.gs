@@ -51,7 +51,8 @@ function tpSuperPassword_() {
 }
 const TP_FOGLIO_PWD_ = "DB_Password_Comandi";
 const TP_COMANDI_ = ["Agrigento", "Alessandria", "Ancona", "Aosta", "Arezzo", "Ascoli Piceno", "Asti", "Avellino", "Bari", "Barletta-Andria-Trani", "Belluno", "Benevento", "Bergamo", "Biella", "Bologna", "Bolzano", "Brescia", "Brindisi", "Cagliari", "Caltanissetta", "Campobasso", "Caserta", "Catania", "Catanzaro", "Chieti", "Como", "Cosenza", "Cremona", "Crotone", "Cuneo", "Enna", "Fermo", "Ferrara", "Firenze", "Foggia", "Forlì-Cesena", "Frosinone", "Genova", "Gorizia", "Grosseto", "Imperia", "Isernia", "L'Aquila", "La Spezia", "Latina", "Lecce", "Lecco", "Livorno", "Lodi", "Lombardia COR AIB CURNO", "Lucca", "Macerata", "Mantova", "Massa-Carrara", "Matera", "Messina", "Milano", "Modena", "Monza e della Brianza", "Napoli", "Novara", "Nuoro", "Oristano", "Padova", "Palermo", "Parma", "Pavia", "Perugia", "Pesaro e Urbino", "Pescara", "Piacenza", "Pisa", "Pistoia", "Pordenone", "Potenza", "Prato", "Ragusa", "Ravenna", "Reggio Calabria", "Reggio Emilia", "Rieti", "Rimini", "Roma", "Rovigo", "Salerno", "Sassari", "Savona", "Siena", "Siracusa", "Sondrio", "Taranto", "Teramo", "Terni", "Torino", "Trapani", "Trento", "Treviso", "Trieste", "Udine", "Varese", "Venezia", "Verbano-Cusio-Ossola", "Vercelli", "Verona", "Vibo Valentia", "Vicenza", "Viterbo"];
-const TP_TURNI_ = ["", "A", "B", "C", "D", "G", "NO"];   // NO = Non Operativo
+const TP_TURNI_ = ["", "A", "B", "C", "D", "M", "N", "E", "F", "H", "I", "G", "NO"];
+// A-D turnisti (con salto) · M/N 12/36 diurni (B-D / A-C) · E F H I 24/72 (giorno A/B/C/D) · G giornaliero · NO non operativo
 const TP_SALTI_ = ["", "1", "2", "3", "4", "5", "6", "7", "8"];
 const TP_CHIAVE_RE_ = /^[a-z0-9]{1,60}\|[a-z0-9]{0,60}\|[a-z0-9]{0,60}$/;
 
@@ -200,7 +201,7 @@ function turniPersonalePost_(p) {
     const nuove = [];
     voci.forEach(v => {
       const k = String(v.k || "");
-      const t = String(v.t || ""), s = (t === "G" || t === "NO") ? "" : String(v.s || "");
+      const t = String(v.t || ""), s = ["A", "B", "C", "D"].indexOf(t) < 0 ? "" : String(v.s || "");   // salto solo per A-D
       const ts = Math.min(Number(v.ts) || 0, Date.now() + 60000);
       if (!TP_CHIAVE_RE_.test(k) || TP_TURNI_.indexOf(t) < 0 || TP_SALTI_.indexOf(s) < 0 || !ts) { ignorati++; return; }
       if (!generale && k.split("|")[2] !== cn) { ignorati++; return; }   // voce di un altro Comando: non con questa password

@@ -45,9 +45,17 @@ const LS_TURNI = 'fireops_prospetto_turni';   // copia locale {chiavePersona: {t
 const LS_CODA = 'fireops_prospetto_coda';     // chiavi modificate e non ancora salvate sul foglio
 const SYNC_MS = 120000;                       // ogni quanto si rilegge il foglio
 const LS_FILTRI = 'fireops_prospetto_filtri';
-const TURNI = ['A', 'B', 'C', 'D', 'G', 'NO'];          // NO = Non Operativo
+// A B C D = turnisti (12/24-12/48, con salto turno)
+// M N = 12/36 diurni: M nei giorni del turno B o D, N in quelli del turno A o C (08-20)
+// E F H I = 24/72: 24 ore dalle 08 del giorno del turno A (E), B (F), C (H), D (I) alle 08 del giorno dopo
+// G = giornaliero (lun-ven, 08-20) · NO = Non Operativo
+const TURNI = ['A', 'B', 'C', 'D', 'M', 'N', 'E', 'F', 'H', 'I', 'G', 'NO'];
+const DIURNI_1236 = {M: ['B', 'D'], N: ['A', 'C']};
+const TURNI_2472 = {E: 'A', F: 'B', H: 'C', I: 'D'};
 const NOME_TURNO = t => t === 'NO' ? 'N.O.' : t;
-const SENZA_SALTO = t => t === 'G' || t === 'NO';
+const DESCR_TURNO = {M: '12/36 diurno B-D', N: '12/36 diurno A-C', E: '24/72 (giorno A)', F: '24/72 (giorno B)', H: '24/72 (giorno C)', I: '24/72 (giorno D)', G: 'giornaliero lun-ven', NO: 'Non operativo'};
+const NOME_TURNO_LUNGO = t => t === 'NO' ? 'N.O. – Non operativo' : t + (DESCR_TURNO[t] ? ' – ' + DESCR_TURNO[t] : '');
+const SENZA_SALTO = t => !['A', 'B', 'C', 'D'].includes(t);   // il salto turno c'e' solo per A B C D
 const SS_PWD = 'fireops_prospetto_pwd2';                  // password per Comando della Gestione personale (solo per questa sessione)
 const SALTI = ['1', '2', '3', '4', '5', '6', '7', '8'];
 const ORDINE_QUAL = ['D', 'DS', 'IA', 'CR', 'CSE', 'CS', 'VC', 'VESC', 'VE', 'VF'];
@@ -697,6 +705,12 @@ function statoPersona(p, sigla) {
     const gs = new Date(f.data + 'T12:00:00Z').getUTCDay();
     return (f.fascia === 'giorno' && gs >= 1 && gs <= 5) ? 'servizio' : 'libero';
   }
+  if (DIURNI_1236[t.t] || TURNI_2472[t.t]) {
+    const lg = siglaDi(f.data, 'giorno').charAt(0);   // turno diurno della data scelta
+    if (!lg) return 'nd';
+    if (DIURNI_1236[t.t]) return f.fascia === 'giorno' && DIURNI_1236[t.t].includes(lg) ? 'servizio' : 'libero';
+    return lg === TURNI_2472[t.t] ? 'servizio' : 'libero';   // 24 ore: giorno e notte di quella data
+  }
   if (!sigla) return 'nd';
   if (sigla.charAt(0).toUpperCase() !== t.t) return 'libero';
   return (t.s && sigla.slice(1) === String(t.s)) ? 'salto' : 'servizio';
@@ -742,10 +756,28 @@ function gruppoRichiamo(p, T) {
   if (!t || !t.t) return 'nd';
   if (t.t === 'NO') return 'no';                  // non operativo: non si richiama
   if (t.t === 'G') return T.gRichiamo ? 'libero' : 'stacco';
+  if (DIURNI_1236[t.t] || TURNI_2472[t.t]) return statoSpeciale(t.t, T);
   const s = String(t.s || '');
   if (t.t === T.sel.l) return s && s === T.sel.n ? 'saltoSel' : 'servizio';
   if (t.t === T.prec.l) return s && s === T.prec.n ? 'saltoPrec' : 'smontante';
   if (t.t === T.succ.l) return s && s === T.succ.n ? 'saltoSucc' : 'montante';
+  return 'libero';
+}
+// 12/36 diurni e 24/72 in un istante: servizio, smontante (appena finito), montante (sta per montare) o libero
+function statoSpeciale(tt, T) {
+  const giornoDi = iso => siglaDi(iso, 'giorno').charAt(0);
+  const oggi = T.sel.iso, ieri = spostaGiorno(oggi, -1), domani = spostaGiorno(oggi, 1);
+  if (DIURNI_1236[tt]) {
+    const mie = DIURNI_1236[tt];
+    if (T.sel.fascia === 'giorno') return mie.includes(giornoDi(oggi)) ? 'servizio' : 'libero';
+    if (mie.includes(giornoDi(oggi))) return 'smontante';    // notte dopo il suo diurno
+    if (mie.includes(giornoDi(domani))) return 'montante';   // notte prima del suo diurno
+    return 'libero';
+  }
+  const l = TURNI_2472[tt];   // 24 ore dalle 08 del giorno del turno l
+  if (giornoDi(oggi) === l) return 'servizio';                       // giorno o notte di quella data
+  if (T.sel.fascia === 'giorno' && giornoDi(ieri) === l) return 'smontante';
+  if (T.sel.fascia === 'notte' && giornoDi(domani) === l) return 'montante';
   return 'libero';
 }
 function etichettaTurno(x) { return x.l ? 'turno ' + x.l + ' ' + (x.fascia === 'giorno' ? 'diurno' : 'notturno') + ' (' + x.sigla + ')' : '—'; }
@@ -824,7 +856,8 @@ let timerPareggia = null;
 window.addEventListener('resize', () => { clearTimeout(timerPareggia); timerPareggia = setTimeout(pareggiaTeste, 150); });
 
 /* ---------- scheda PROSPETTO: colonne A, B, C, D, G, N.O. con sotto qualifica e nominativo ---------- */
-const COLONNE = ['A', 'B', 'C', 'D', 'G', 'NO', ''];   // '' = turno non impostato
+const COLONNE = ['A', 'B', 'C', 'D', 'M', 'N', 'E', 'F', 'H', 'I', 'G', 'NO', ''];   // '' = turno non impostato
+const COLONNE_SE_PIENE = ['M', 'N', 'E', 'F', 'H', 'I', ''];   // si mostrano solo se c'e' qualcuno
 function htmlProspetto(corsiDisp, qualDisp, base, stati) {
   const settore = settoreDi(f.corso);
   // con un settore scelto: funzionari, ROP e magazzinieri generali del settore vanno nella FASCIA in alto
@@ -845,8 +878,8 @@ function htmlProspetto(corsiDisp, qualDisp, base, stati) {
   senzaCorso.forEach(p => scCol[turnoDi(p)].push(p));
   const etSenzaCorso = p => haCorso(p) ? '' : ' <span class="pros-nocorso" title="Ha il ruolo nel settore ma non il corso ' + esc(f.corso) + ': non conta nel prospetto">senza corso</span>';
   const adesso = turnoAlMomento(Date.now());
-  const intest = t => t === '' ? 'Senza turno' : t === 'NO' ? 'Non operativo' : NOME_TURNO(t);
-  const colonne = COLONNE.filter(t => t !== '' || col[''].length);
+  const intest = t => t === '' ? 'Senza turno' : t === 'NO' ? 'Non operativo' : NOME_TURNO(t) + (DESCR_TURNO[t] ? ' · ' + DESCR_TURNO[t] : '');
+  const colonne = COLONNE.filter(t => !COLONNE_SE_PIENE.includes(t) || col[t].length || scCol[t].length);
   const turnoTesto = p => { const t = turni[p.k] || {}; return t.t ? NOME_TURNO(t.t) + (t.s || '') : '—'; };
   const voce = (p, t, extra) => {
     const tt = turni[p.k] || {}, inSalto = t === adesso.sel.l && tt.s && String(tt.s) === adesso.sel.n;
@@ -855,7 +888,7 @@ function htmlProspetto(corsiDisp, qualDisp, base, stati) {
   };
   const righeFascia = [['FUN', 'Funzionari del settore'], ['ROP', 'Responsabile operativo provinciale'], ['MAG', 'Magazziniere generale']]
     .map(([r, tit]) => [tit, fascia.filter(p => ORDINE_RUOLI[rangoRuolo(p, settore)] === r)]);
-  const operativi = ['A', 'B', 'C', 'D', 'G'].reduce((n, t) => n + col[t].length, 0);
+  const operativi = TURNI.filter(t => t !== 'NO').reduce((n, t) => n + col[t].length, 0);
   const htmlFascia = settore ? `
   <div class="pros-fascia-settore">
     <div class="tit">Settore <b>${esc(NOME_SETTORE[settore])}</b></div>
@@ -887,7 +920,7 @@ function htmlProspetto(corsiDisp, qualDisp, base, stati) {
       const testa = (et, l, cl) => `<div class="pros-magt ${cl}"><div class="et">${et}</div>${l.length ? `<ol>${l.map(p => voce(p, t, 'magt' + (haCorso(p) ? '' : ' nocorso'))).join('')}</ol>` : '<div class="vuoto">—</div>'}</div>`;
       return `
     <div class="pros-col t-${t || 'nd'}${t === 'NO' ? ' no' : ''}${t === '' ? ' nd' : ''}${t === adesso.sel.l ? ' servizio' : ''}">
-      <h4>${esc(intest(t))} <span class="pros-quanti">${col[t].length}</span>${t === adesso.sel.l ? '<small>in servizio · salta il ' + esc(adesso.sel.n) + '</small>' : ''}</h4>
+      <h4>${esc(intest(t))} <span class="pros-quanti">${col[t].length}</span>${t === adesso.sel.l ? '<small>in servizio · salta il ' + esc(adesso.sel.n) + '</small>' : (DIURNI_1236[t] || TURNI_2472[t]) && statoSpeciale(t, adesso) === 'servizio' ? '<small>in servizio</small>' : t === 'G' && adesso.gServizio ? '<small>in servizio</small>' : ''}</h4>
       ${settore && !['NO', ''].includes(t) ? testa('Responsabile di turno', rdt, 'rdt') + testa('Magazziniere di turno', magt, 'mt') : ''}
       <ol class="pros-resto">${resto.map(p => voce(p, t)).join('') || '<li class="vuota">—</li>'}</ol>
     </div>`; }).join('')}
@@ -962,7 +995,7 @@ function htmlGestione(corsiDisp, qualDisp, base, stati) {
         <td data-l="Qualifica">${aperto ? `<select data-qual="1" title="${p.qualPuma && p.qual !== p.qualPuma ? 'Su PUMA: ' + esc(p.qualPuma) : 'Qualifica'}">${Array.from(new Set(QUAL_MAN.concat(p.qual ? [p.qual] : []))).map(q => `<option${q === p.qual ? ' selected' : ''}>${esc(q)}</option>`).join('')}</select>${p.qualPuma && p.qual !== p.qualPuma ? `<div class="pros-com">PUMA: ${esc(p.qualPuma)}</div>` : ''}` : esc(p.qual)}</td>
         <td data-l="Corsi">${p.corsi.length || (p.ct || []).length ? `<button type="button" class="pros-abil${f.corso && p.corsi.includes(f.corso) ? ' on' : ''}" data-abil="${esc(p.k)}" title="Vedi i corsi">🎓 <b>${p.corsi.length}</b> ${p.corsi.length === 1 ? 'corso' : 'corsi'}</button>` : '<span class="pros-nota">—</span>'}</td>
         <td data-l="Telefono" class="pros-col-tel">${p.cell ? `<a class="pros-tel-num" href="tel:${esc(p.cell)}">${esc(p.cell)}</a>` : '<span class="pros-nota">—</span>'}</td>
-        <td data-l="Turno" class="c"><select data-campo="t"${dis}><option value="">—</option>${TURNI.map(x => `<option value="${x}"${x === t.t ? ' selected' : ''}>${x === 'NO' ? 'N.O. – Non operativo' : NOME_TURNO(x)}</option>`).join('')}</select></td>
+        <td data-l="Turno" class="c"><select data-campo="t"${dis}><option value="">—</option>${TURNI.map(x => `<option value="${x}"${x === t.t ? ' selected' : ''}>${esc(NOME_TURNO_LUNGO(x))}</option>`).join('')}</select></td>
         <td data-l="Salto" class="c"><select data-campo="s"${SENZA_SALTO(t.t) || !aperto ? ' disabled' : ''}><option value="">—</option>${SALTI.map(x => `<option${x === String(t.s || '') ? ' selected' : ''}>${x}</option>`).join('')}</select></td>
         <td data-l="Ruoli"><div class="pros-ruoli-cella">${aperto ? `<button type="button" class="pros-mini" data-ruoli="${esc(p.k)}" title="Ruoli per settore">${modRuoli === p.k ? '✕ Chiudi' : '✏️ Ruoli'}</button> ` : ''}${htmlRuoli(p, '') || '<span class="pros-nota">—</span>'}</div></td>
         ${aperto ? `<td data-l="" class="c">${p.manuale ? '' : `<button type="button" class="pros-mini danger" data-rimuovi="${esc(p.k)}" title="Togli ${esc(p.cognome)} dal prospetto (si può ripristinare)">🗑️</button>`}</td>` : ''}
@@ -1162,7 +1195,7 @@ function htmlFormManuale(tuttiCorsi) {
       <label>Qualifica <select name="q">${QUAL_MAN.map(q => `<option${q === String(v.q || 'VF').toUpperCase() ? ' selected' : ''}>${q}</option>`).join('')}</select></label>
       <label>Cellulare <input type="tel" name="c" maxlength="20" value="${esc(v.c || '')}" placeholder="333 1234567"></label>
       <label>Comando <select name="com">${Array.from(new Set(comandi().concat(com ? [com] : []))).filter(c => pwdPer(normComando(c))).sort((a, b) => a.localeCompare(b, 'it')).map(c => `<option${c === com ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-      <label>Turno <select name="t"><option value="">—</option>${TURNI.map(x => `<option value="${x}"${x === v.t ? ' selected' : ''}>${x === 'NO' ? 'N.O. – Non operativo' : NOME_TURNO(x)}</option>`).join('')}</select></label>
+      <label>Turno <select name="t"><option value="">—</option>${TURNI.map(x => `<option value="${x}"${x === v.t ? ' selected' : ''}>${esc(NOME_TURNO_LUNGO(x))}</option>`).join('')}</select></label>
       <label>Salto <select name="s"><option value="">—</option>${SALTI.map(x => `<option${x === String(v.s || '') ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
     </div>
     <p class="pros-nota pros-cf-nota">🔐 Il codice fiscale non viene salvato: se ne tiene solo un'impronta cifrata per riconoscere i doppioni (anche con PUMA).</p>
@@ -1201,7 +1234,7 @@ function elencoRichiamo(T) {
 }
 function titoliRichiamo(T) {
   return {
-    libero: 'Personale in turno libero: <b>' + (T.liberi.join(', ') || '—') + '</b> (tutti i salti)' + (T.gRichiamo ? ' e giornalieri G' : ''),
+    libero: 'Personale in turno libero: <b>' + (T.liberi.join(', ') || '—') + '</b> (tutti i salti)' + (T.gRichiamo ? ' e giornalieri G' : '') + ' · 12/36 (M N) e 24/72 (E F H I) fuori servizio, non smontanti né montanti',
     saltoSel: 'Personale in salto turno del turno selezionato: <b>' + esc(T.sel.sigla) + '</b>',
     saltoPrec: 'Personale in salto turno del turno precedente: <b>' + esc(T.prec.sigla) + '</b>',
     saltoSucc: 'Personale in salto turno del turno seguente: <b>' + esc(T.succ.sigla) + '</b>'

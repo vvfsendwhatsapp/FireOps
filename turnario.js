@@ -47,12 +47,14 @@
         { valore: "C", etichetta: "Turno C", lettere: ["C"], fasce: ["giorno", "notte"] },
         { valore: "D", etichetta: "Turno D", lettere: ["D"], fasce: ["giorno", "notte"] },
         { valore: "G", etichetta: "Turno G (giornaliero lun-ven)", tipo: "giornaliero" },
-        { valore: "12/36 AB", etichetta: "12/36 AB", lettere: ["A", "B"], fasce: ["giorno"] },
-        { valore: "12/36 CD", etichetta: "12/36 CD", lettere: ["C", "D"], fasce: ["giorno"] },
-        { valore: "24/72 A", etichetta: "24/72 A", lettere: ["A"], fasce: ["giorno"] },
-        { valore: "24/72 B", etichetta: "24/72 B", lettere: ["B"], fasce: ["giorno"] },
-        { valore: "24/72 C", etichetta: "24/72 C", lettere: ["C"], fasce: ["giorno"] },
-        { valore: "24/72 D", etichetta: "24/72 D", lettere: ["D"], fasce: ["giorno"] }
+        // 12/36 diurni: M nei giorni del turno B o D, N in quelli del turno A o C (si alternano un giorno sì e uno no)
+        { valore: "M", etichetta: "Turno M (12/36 diurno B-D)", lettere: ["B", "D"], fasce: ["giorno"] },
+        { valore: "N", etichetta: "Turno N (12/36 diurno A-C)", lettere: ["A", "C"], fasce: ["giorno"] },
+        // 24/72: 24 ore dalle 08 del giorno del turno A (E), B (F), C (H), D (I)
+        { valore: "E", etichetta: "Turno E (24/72, giorno A)", lettere: ["A"], fasce: ["giorno"] },
+        { valore: "F", etichetta: "Turno F (24/72, giorno B)", lettere: ["B"], fasce: ["giorno"] },
+        { valore: "H", etichetta: "Turno H (24/72, giorno C)", lettere: ["C"], fasce: ["giorno"] },
+        { valore: "I", etichetta: "Turno I (24/72, giorno D)", lettere: ["D"], fasce: ["giorno"] }
     ];
 
     function definizioneTurno(valore) {
