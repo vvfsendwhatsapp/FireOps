@@ -54,6 +54,7 @@
   {"Categoria": "Personale e posta", "Sottocategoria": "Posta", "Nome": "Legalmail (PEC)", "URL": "https://webmail.cert.vigilfuoco.it/webmail/#/login", "Nota": "Posta certificata", "Parole": "pec mail posta certificata"},
   {"Categoria": "Personale e posta", "Sottocategoria": "Posta", "Nome": "Vigili@ (protocollo)", "URL": "http://protocollo.dipvvf.it", "Nota": "Protocollo", "Rete": "VVF", "Parole": "protocollo posta mail documenti"},
   {"Categoria": "Personale e posta", "Sottocategoria": "Personale", "Nome": "SIPEC-Web", "URL": "http://gestionepersonale.dipvvf.it", "Nota": "Gestione personale", "Rete": "VVF", "Parole": "personale presenze ferie"},
+  {"Categoria": "Personale e posta", "Sottocategoria": "Personale", "Nome": "SIPEC Info", "URL": "http://sipecinfo.dipvvf.it/", "Nota": "", "Rete": "VVF", "Parole": "sipecinfo sipec personale"},
   {"Categoria": "Personale e posta", "Sottocategoria": "Personale", "Nome": "GIF", "URL": "http://gif.dipvvf.it", "Nota": "Gestione Informatizzata della Formazione", "Rete": "VVF", "Parole": "corsi formazione addestramento abilitazioni"},
   {"Categoria": "Personale e posta", "Sottocategoria": "Personale", "Nome": "NoiPA", "URL": "https://noipa.mef.gov.it/", "Nota": "Cedolini", "Parole": "stipendio cedolino busta paga"},
   {"Categoria": "Personale e posta", "Sottocategoria": "Personale", "Nome": "MensaWeb", "URL": "http://mensaweb.dipvvf.it", "Nota": "Mensa", "Rete": "VVF", "Parole": "mensa pasti buoni"},
