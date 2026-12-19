@@ -57,6 +57,10 @@
     };
     const luStile = categoria => LU_STILI[categoria] || ["🔗", "#78909c"];
 
+    // Ambienti di prova: sempre azzurri, per non confonderli con quelli reali
+    const LU_COLORE_DEMO = "#29a3ff";
+    const luDemo = sotto => /\bDEMO\b/.test(sotto || "");
+
     function luRender(elenco) {
         const container = document.getElementById("link-utili-contenuto");
         if (!container) return;
@@ -113,10 +117,12 @@
         const corpo = `<span class="lu-testa"><span class="lu-nome">${luEsc(voce["Nome"])}</span>${etichette}</span>`
             + (nota ? `<span class="lu-nota">${luEsc(nota)}</span>` : "")
             + (conCategoria ? `<span class="lu-dove">${luStile(categoria)[0]} ${luEsc(categoria)}</span>` : "");
-        const stile = `style="--lu-col:${luStile(categoria)[1]}"`;
+        const demo = luDemo(sotto);
+        const stile = `style="--lu-col:${demo ? LU_COLORE_DEMO : luStile(categoria)[1]}"`;
+        const classe = `lu-link${demo ? " lu-demo" : ""}`;
         return url
-            ? `<a class="lu-link" ${stile} href="${luEsc(url)}" target="_blank" rel="noopener">${corpo}</a>`
-            : `<span class="lu-link lu-disabilitato" ${stile}>${corpo}</span>`;
+            ? `<a class="${classe}" ${stile} href="${luEsc(url)}" target="_blank" rel="noopener">${corpo}</a>`
+            : `<span class="${classe} lu-disabilitato" ${stile}>${corpo}</span>`;
     }
 
     function luDisegna(container) {
@@ -143,7 +149,7 @@
             const [icona, colore] = luStile(luScelta);
             html = `<h4 class="lu-titolo" style="--lu-col:${colore}">${icona} ${luEsc(luScelta)}</h4>`;
             (luRaggruppa(luElenco).get(luScelta) || new Map()).forEach((voci, sotto) => {
-                if (sotto) html += `<h5 class="lu-sottocategoria">${luEsc(sotto)}</h5>`;
+                if (sotto) html += `<h5 class="lu-sottocategoria${luDemo(sotto) ? " lu-demo" : ""}"${luDemo(sotto) ? ` style="--lu-col:${LU_COLORE_DEMO}"` : ""}>${luEsc(sotto)}</h5>`;
                 html += griglia(voci, false);
             });
         }
