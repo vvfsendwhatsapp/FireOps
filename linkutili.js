@@ -1,11 +1,11 @@
 /*!
- * FireOps VVF — linkutili-bis.js — Pagina "Link utili": categorie + link (solo index-bis.html)
+ * FireOps VVF — linkutili.js — Pagina "Link utili": categorie + link
  * Dipendenze: script.js (window.FireOpsComandoAttivo, evento "fireops:comando-attivo-cambiato")
- * Dati:       db/linkUtili-bis.json (campi Categoria, Sottocategoria, Nome, URL, Nota, Rete, Parole)
+ * Dati:       db/linkUtili.json (campi Categoria, Sottocategoria, Nome, URL, Nota, Rete, Parole)
  *             Categorie e sottocategorie compaiono nell'ordine del file
  * Markup:     #link-utili-contenuto nella sezione #contatti (il vecchio rendering di script.js
  *             viene sostituito da questo appena compare)
- * Stile:      style-bis.css, sezione "LINK UTILI"
+ * Stile:      style.css, sezione "LINK UTILI"
  */
 (function () {
     "use strict";
@@ -155,8 +155,8 @@
     function avvia() {
         const container = document.getElementById("link-utili-contenuto");
         if (!container) return;
-        fetch("/FireOps/db/linkUtili-bis.json")
-            .then(r => { if (!r.ok) throw new Error("linkUtili-bis.json non trovato"); return r.json(); })
+        fetch("/FireOps/db/linkUtili.json")
+            .then(r => { if (!r.ok) throw new Error("linkUtili.json non trovato"); return r.json(); })
             .then(dati => {
                 luRender(dati);
                 new MutationObserver(() => {
@@ -164,7 +164,7 @@
                 }).observe(container, { childList: true });
                 document.addEventListener("fireops:comando-attivo-cambiato", () => luRender(dati));
             })
-            .catch(err => console.warn("[linkutili-bis] resta la versione classica:", err.message));
+            .catch(err => console.warn("[linkutili] resta la versione classica:", err.message));
     }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", avvia);
     else avvia();
