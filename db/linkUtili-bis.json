@@ -61,7 +61,7 @@
   {"Categoria": "Personale e posta", "Sottocategoria": "Personale", "Nome": "Track – Vestiario", "URL": "http://pacweb.dipvvf.it/track/", "Nota": "Vestiario", "Rete": "VVF", "Parole": "divisa dpi vestiario taglie"},
   {"Categoria": "Personale e posta", "Sottocategoria": "Altri portali VVF", "Nome": "Intranet DipVVF", "URL": "http://intranet.dipvvf.it", "Nota": "", "Rete": "VVF"},
   {"Categoria": "Personale e posta", "Sottocategoria": "Altri portali VVF", "Nome": "Gestione Password", "URL": "http://accounts.dipvvf.it", "Nota": "Credenziali VVF", "Rete": "VVF", "Parole": "password account credenziali"},
-  {"Categoria": "Personale e posta", "Sottocategoria": "Altri portali VVF", "Nome": "PRINCE", "URL": "http://prince.dipvvf.it", "Nota": "", "Rete": "VVF"},
+  {"Categoria": "Personale e posta", "Sottocategoria": "Altri portali VVF", "Nome": "PRINCE", "URL": "http://prince.dipvvf.it", "Nota": "Prevenzione Incendi", "Rete": "VVF", "Parole": "prevenzione incendi pratiche scia cpi certificato"},
   {"Categoria": "Co.Em. e media", "Sottocategoria": "", "Nome": "VigilfuocoTV", "URL": "http://www.vigilfuoco.tv", "Nota": "", "Parole": "video comunicato stampa media"},
   {"Categoria": "Co.Em. e media", "Sottocategoria": "", "Nome": "Media VigilfuocoTV", "URL": "http://media.vigilfuoco.tv", "Nota": "", "Parole": "video foto media caricare"},
   {"Categoria": "Strumenti", "Sottocategoria": "Lingua e messaggi", "Nome": "Google Traduttore", "URL": "https://translate.google.it/", "Nota": "Traduzioni", "Parole": "lingua straniero tradurre"},
