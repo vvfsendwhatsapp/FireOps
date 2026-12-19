@@ -1,10 +1,11 @@
 /*!
- * FireOps VVF — linkutili-bis.js — Pagina "Link utili" riorganizzata (solo index-bis.html)
+ * FireOps VVF — linkutili-bis.js — Pagina "Link utili": categorie + link (solo index-bis.html)
  * Dipendenze: script.js (window.FireOpsComandoAttivo, evento "fireops:comando-attivo-cambiato")
- * Dati:       db/linkUtili-bis.json (campi Categoria, Sottocategoria, Nome, URL, Nota, Rete)
+ * Dati:       db/linkUtili-bis.json (campi Categoria, Sottocategoria, Nome, URL, Nota, Rete, Parole)
+ *             Categorie e sottocategorie compaiono nell'ordine del file
  * Markup:     #link-utili-contenuto nella sezione #contatti (il vecchio rendering di script.js
  *             viene sostituito da questo appena compare)
- * Stile:      style.css, sezione "LINK UTILI (BIS)"
+ * Stile:      style-bis.css, sezione "LINK UTILI"
  */
 (function () {
     "use strict";
@@ -32,20 +33,29 @@
         return url.split("{{LAT}}").join(parti[0]).split("{{LNG}}").join(parti[1]);
     }
 
-    // Stato della pagina: solo la categoria scelta resta nel browser (niente preferiti:
-    // ogni postazione deve vedere la stessa pagina)
-    const LU_CHIAVE_FILTRO = "fireops-linkutili-filtro";
-    function luLeggi(chiave, predef) {
-        try { const v = localStorage.getItem(chiave); return v ? JSON.parse(v) : predef; } catch (e) { return predef; }
-    }
-    function luScrivi(chiave, valore) {
-        try { localStorage.setItem(chiave, JSON.stringify(valore)); } catch (e) { /* storage non disponibile */ }
-    }
+    // La categoria aperta vale solo finché la pagina resta aperta: a ogni avvio tutte le
+    // postazioni vedono la stessa pagina (niente preferiti, niente scelte salvate)
+    let luScelta = "";
     const luEsc = t => String(t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
     // minuscolo e senza accenti, così "velivolo" trova anche "Velivòli"
     const luNorm = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
     let luElenco = [];
     let luTesto = "";
+
+    // Icona e colore di ogni categoria (pulsante, titolo e bordo dei link)
+    const LU_STILI = {
+        "Sala Operativa": ["🚨", "#ef5350"],
+        "Mappe e percorsi": ["🗺️", "#4caf50"],
+        "Ricerca persona": ["🔎", "#ffca28"],
+        "Meteo e viabilità": ["⛅", "#26c6da"],
+        "Velivoli e navi": ["🚁", "#42a5f5"],
+        "Sostanze pericolose": ["☣️", "#ff9800"],
+        "Incidenti stradali": ["🚗", "#ba68c8"],
+        "Personale e posta": ["👤", "#7986cb"],
+        "Co.Em. e media": ["📷", "#f06292"],
+        "Strumenti": ["🧰", "#9e9e9e"]
+    };
+    const luStile = categoria => LU_STILI[categoria] || ["🔗", "#78909c"];
 
     function luRender(elenco) {
         const container = document.getElementById("link-utili-contenuto");
@@ -57,97 +67,84 @@
             return;
         }
 
-        // Struttura fissa (ricerca e filtri) costruita una volta sola; il resto si ridisegna
-        if (!container.querySelector(".lu-barra")) {
+        // Struttura fissa (ricerca e categorie) costruita una volta sola; il resto si ridisegna
+        if (!container.querySelector(".lu-pagina")) {
             container.innerHTML = `
-                <div class="lu-barra">
-                    <input type="search" class="lu-cerca" placeholder="Cerca (es. elicottero, targa, ONU)" aria-label="Cerca link">
-                    <div class="lu-chips"></div>
-                </div>
-                <p class="lu-legenda"><span class="lu-badge">📍</span> si apre sulle coordinate del Comando attivo · <span class="lu-badge">🔒</span> rete VVF</p>
-                <div class="lu-elenco"></div>`;
+                <div class="lu-pagina">
+                    <input type="search" class="lu-cerca" placeholder="Cerca in tutti i link (es. elicottero, targa, ONU)" aria-label="Cerca in tutti i link">
+                    <div class="lu-corpo">
+                        <nav class="lu-categorie" aria-label="Categorie"></nav>
+                        <div class="lu-elenco" aria-live="polite"></div>
+                    </div>
+                </div>`;
             const cerca = container.querySelector(".lu-cerca");
             cerca.value = luTesto;
             cerca.addEventListener("input", () => { luTesto = cerca.value; luDisegna(container); });
-            container.addEventListener("click", ev => {
-                const chip = ev.target.closest(".lu-chip");
-                if (chip) {
-                    luScrivi(LU_CHIAVE_FILTRO, chip.dataset.filtro);
-                    // scegliere una categoria azzera la ricerca
-                    luTesto = ""; cerca.value = "";
-                    luDisegna(container);
-                    return;
-                }
+            const categorie = [...luRaggruppa(luElenco).keys()];
+            if (!categorie.includes(luScelta)) luScelta = categorie[0];
+            const nav = container.querySelector(".lu-categorie");
+            nav.innerHTML = categorie.map(c => {
+                const [icona, colore] = luStile(c);
+                return `<button type="button" class="lu-cat" data-categoria="${luEsc(c)}" style="--lu-col:${colore}"><span class="lu-icona" aria-hidden="true">${icona}</span><span>${luEsc(c)}</span></button>`;
+            }).join("");
+            nav.addEventListener("click", ev => {
+                const tasto = ev.target.closest(".lu-cat");
+                if (!tasto) return;
+                luScelta = tasto.dataset.categoria;
+                // scegliere una categoria azzera la ricerca
+                luTesto = ""; cerca.value = "";
+                luDisegna(container);
             });
         }
         luDisegna(container);
     }
 
-    // Un colore per ogni macro categoria: filtro, titolo e bordo dei link
-    const LU_COLORI = {
-        "Mappe e posizione": "#4caf50",
-        "Velivoli, natanti, satelliti": "#29b6f6",
-        "Sala Operativa": "#ef5350",
-        "Sostanze pericolose (NBCR)": "#ff9800",
-        "Veicoli e incidenti": "#ba68c8",
-        "Personale e amministrazione": "#7986cb",
-        "Comunicazione in Emergenza": "#f06292",
-        "Strumenti": "#9e9e9e"
-    };
-    const LU_RISERVA = ["#26a69a", "#d4e157", "#8d6e63", "#78909c"];
-    function luColore(categoria, categorie) {
-        if (LU_COLORI[categoria]) return LU_COLORI[categoria];
-        const i = Math.max(0, categorie.indexOf(categoria));
-        return LU_RISERVA[i % LU_RISERVA.length];
+    function luTessera(voce, conCategoria) {
+        const urlGrezzo = (voce["URL"] || "").trim();
+        const url = luCoordinate(urlGrezzo);
+        const conCoord = urlGrezzo.includes("{{LAT}}");
+        const categoria = voce["Categoria"] || "Altro";
+        const sotto = voce["Sottocategoria"] || "";
+        const etichette =
+            // l'etichetta 📍 è superflua se lo dice già il titolo del gruppo
+            (conCoord && (conCategoria || !sotto.startsWith("📍")) ? `<span class="lu-etichetta" title="Si apre sulle coordinate del Comando attivo">📍 Comando</span>` : "")
+            + (voce["Rete"] === "VVF" ? `<span class="lu-etichetta" title="Si apre solo dalla rete VVF">rete VVF</span>` : "");
+        const nota = url ? voce["Nota"] : (conCoord ? "Seleziona prima un Comando" : "Indirizzo non ancora inserito");
+        const corpo = `<span class="lu-testa"><span class="lu-nome">${luEsc(voce["Nome"])}</span>${etichette}</span>`
+            + (nota ? `<span class="lu-nota">${luEsc(nota)}</span>` : "")
+            + (conCategoria ? `<span class="lu-dove">${luStile(categoria)[0]} ${luEsc(categoria)}</span>` : "");
+        const stile = `style="--lu-col:${luStile(categoria)[1]}"`;
+        return url
+            ? `<a class="lu-link" ${stile} href="${luEsc(url)}" target="_blank" rel="noopener">${corpo}</a>`
+            : `<span class="lu-link lu-disabilitato" ${stile}>${corpo}</span>`;
     }
 
     function luDisegna(container) {
-        let filtro = luLeggi(LU_CHIAVE_FILTRO, "Tutti");
-        const gruppiTutti = luRaggruppa(luElenco);
-        const categorie = [...gruppiTutti.keys()];
-        if (filtro !== "Tutti" && !categorie.includes(filtro)) filtro = "Tutti";
         const parole = luNorm(luTesto).split(/\s+/).filter(Boolean);
-
-        const col = c => luColore(c, categorie);
-        container.querySelector(".lu-chips").innerHTML = ["Tutti", ...categorie].map(c =>
-            `<button type="button" class="lu-chip${c === filtro && !parole.length ? " attiva" : ""}" data-filtro="${luEsc(c)}"${c === "Tutti" ? "" : ` style="--lu-col:${col(c)}"`}>${c === "Tutti" ? "" : "<span class=\"lu-pallino\"></span>"}${luEsc(c)}</button>`
-        ).join("");
-
-        const tessera = voce => {
-            const urlGrezzo = (voce["URL"] || "").trim();
-            const url = luCoordinate(urlGrezzo);
-            const conCoord = urlGrezzo.includes("{{LAT}}");
-            const nome = voce["Nome"];
-            const badge = (conCoord ? `<span class="lu-badge" title="Centrato sul Comando attivo">📍</span>` : "")
-                + (voce["Rete"] === "VVF" ? `<span class="lu-badge" title="Raggiungibile dalla rete VVF">🔒</span>` : "");
-            const corpo = `<span class="lu-nome">${luEsc(nome)}${badge}</span>`
-                + (voce["Nota"] ? `<span class="lu-nota">${luEsc(voce["Nota"])}</span>` : "");
-            const link = url
-                ? `<a class="lu-link" href="${luEsc(url)}" target="_blank" rel="noopener">${corpo}</a>`
-                : `<span class="lu-link lu-disabilitato" title="${conCoord ? "Seleziona prima un Comando" : "URL non ancora inserito"}">${corpo}</span>`;
-            return `<div class="lu-tessera" style="--lu-col:${col(voce["Categoria"] || "Altro")}">${link}</div>`;
-        };
-        const griglia = voci => `<div class="lu-griglia">${voci.map(tessera).join("")}</div>`;
+        container.querySelectorAll(".lu-cat").forEach(t => {
+            const attiva = !parole.length && t.dataset.categoria === luScelta;
+            t.classList.toggle("attiva", attiva);
+            t.setAttribute("aria-pressed", attiva ? "true" : "false");
+        });
+        const griglia = (voci, conCategoria) =>
+            `<div class="lu-griglia">${voci.map(v => luTessera(v, conCategoria)).join("")}</div>`;
 
         let html = "";
         if (parole.length) {
-            // Ricerca per parole chiave: ogni parola scritta deve comparire in nome, descrizione,
-            // parole chiave o categoria; cerca in tutti i link, su ogni categoria
+            // Ogni parola scritta deve comparire in nome, descrizione, parole chiave o categoria
             const trovati = luElenco.filter(v => {
                 const testoVoce = luNorm([v["Nome"], v["Nota"], v["Parole"], v["Categoria"], v["Sottocategoria"]].join(" "));
                 return parole.every(p => testoVoce.includes(p));
             });
-            html = trovati.length ? griglia(trovati) : `<p class="pagina-nota">Nessun link trovato per “${luEsc(luTesto.trim())}”.</p>`;
+            html = trovati.length
+                ? `<h4 class="lu-titolo">${trovati.length === 1 ? "1 link trovato" : trovati.length + " link trovati"}</h4>` + griglia(trovati, true)
+                : `<p class="pagina-nota">Nessun link trovato per “${luEsc(luTesto.trim())}”. Prova con una parola sola o scegli una categoria.</p>`;
         } else {
-            gruppiTutti.forEach((sottogruppi, categoria) => {
-                if (filtro !== "Tutti" && filtro !== categoria) return;
-                html += `<section class="lu-gruppo" style="--lu-col:${col(categoria)}">`;
-                html += `<h4 class="lu-categoria">${luEsc(categoria)}</h4>`;
-                sottogruppi.forEach((voci, sotto) => {
-                    if (sotto) html += `<h5 class="lu-sottocategoria">${luEsc(sotto)}</h5>`;
-                    html += griglia(voci);
-                });
-                html += `</section>`;
+            const [icona, colore] = luStile(luScelta);
+            html = `<h4 class="lu-titolo" style="--lu-col:${colore}">${icona} ${luEsc(luScelta)}</h4>`;
+            (luRaggruppa(luElenco).get(luScelta) || new Map()).forEach((voci, sotto) => {
+                if (sotto) html += `<h5 class="lu-sottocategoria">${luEsc(sotto)}</h5>`;
+                html += griglia(voci, false);
             });
         }
         container.querySelector(".lu-elenco").innerHTML = html;
@@ -163,7 +160,7 @@
             .then(dati => {
                 luRender(dati);
                 new MutationObserver(() => {
-                    if (!container.querySelector(".lu-barra")) luRender(dati);
+                    if (!container.querySelector(".lu-pagina")) luRender(dati);
                 }).observe(container, { childList: true });
                 document.addEventListener("fireops:comando-attivo-cambiato", () => luRender(dati));
             })

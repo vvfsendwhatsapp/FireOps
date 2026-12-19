@@ -1,3 +1,37 @@
 /* Regole CSS solo per index-bis.html, caricate dopo style.css (vedi
    versione-bis.js). Quando una regola passa in produzione, si sposta in
    fondo a style.css e si toglie da qui. */
+
+/* LINK UTILI (linkutili-bis.js): categorie sempre visibili, accanto i link di quella scelta.
+   Container query e non media query: nello schermo diviso conta la larghezza del pannello. */
+#link-utili-contenuto { container-type: inline-size; }
+.lu-cerca { width: 100%; box-sizing: border-box; padding: 11px 12px; font-size: 16px; background: var(--dark-color); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 6px; }
+.lu-cerca:focus { outline: none; border-color: var(--primary-color); }
+.lu-corpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 12px; }
+.lu-categorie { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; }
+.lu-cat { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 6px 10px; font: inherit; font-size: 13.5px; font-weight: bold; line-height: 1.2; text-align: left; color: var(--text-main); background: var(--dark-color); border: 1px solid var(--border-color); border-left: 4px solid var(--lu-col); border-radius: 6px; cursor: pointer; }
+.lu-cat:hover { border-color: var(--lu-col); }
+.lu-cat.attiva { background: var(--lu-col); border-color: var(--lu-col); color: #000; }
+.lu-cat:focus-visible, .lu-link:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.lu-icona { flex: 0 0 22px; font-size: 18px; text-align: center; }
+.lu-titolo { margin: 0 0 8px; padding-bottom: 6px; font-size: 16px; color: var(--lu-col, var(--primary-color)); border-bottom: 1px solid var(--border-color); }
+.lu-sottocategoria { margin: 14px 0 6px; font-size: 12.5px; font-weight: bold; color: var(--text-muted); }
+.lu-griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.lu-link { display: flex; flex-direction: column; justify-content: center; gap: 3px; min-height: 48px; box-sizing: border-box; padding: 8px 11px; color: var(--text-main); text-decoration: none; background: var(--dark-color); border: 1px solid var(--border-color); border-left: 4px solid var(--lu-col); border-radius: 6px; }
+.lu-link:not(.lu-disabilitato):hover { border-color: var(--lu-col); background: color-mix(in srgb, var(--lu-col) 14%, var(--dark-color)); }
+.lu-testa { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; }
+.lu-nome { font-size: 14px; font-weight: bold; }
+.lu-nota, .lu-dove { font-size: 12px; line-height: 1.3; color: var(--text-muted); }
+.lu-etichetta { padding: 1px 6px; font-size: 10.5px; white-space: nowrap; color: var(--text-muted); border: 1px solid var(--border-color); border-radius: 9px; }
+.lu-disabilitato { opacity: .55; cursor: not-allowed; }
+@container (min-width: 560px) {
+  .lu-corpo { grid-template-columns: 190px minmax(0, 1fr); gap: 18px; }
+  .lu-categorie { grid-template-columns: 1fr; }
+  .lu-griglia { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+}
+
+/* Schermi stretti: con i pannelli uno sotto l'altro, flex-basis 0 (style.css) li riduceva
+   ad altezza zero. Qui prendono l'altezza del contenuto, fino al max-height di style.css. */
+@media (max-width: 900px) {
+  .pannello { flex: 0 0 auto; width: 100%; box-sizing: border-box; }
+}
