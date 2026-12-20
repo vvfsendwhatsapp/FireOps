@@ -10109,3 +10109,20 @@ body.pros-pop-aperto { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .tel-dom-attiva { animation: none; } }
 .tel-finite { margin: 8px 0; padding: 10px 12px; border-radius: 8px; font-weight: bold; color: #3fb35a; border: 1px solid #3fb35a; background: rgba(46, 160, 67, .1); }
 .tel-finite a { color: var(--primary-color); }
+/* Gestore telefonata: istruzioni da dire subito, nel flusso delle domande */
+.tel-dadire { margin: 8px 0 10px; padding: 10px 12px; border-radius: 8px; border: 2px solid var(--primary-color); background: rgba(255, 215, 0, .12); animation: tel-richiamo 1.2s ease-out 2; }
+@keyframes tel-richiamo { 0% { box-shadow: 0 0 0 0 rgba(255, 215, 0, .55); } 100% { box-shadow: 0 0 0 12px rgba(255, 215, 0, 0); } }
+@media (prefers-reduced-motion: reduce) { .tel-dadire { animation: none; } }
+.tel-dadire-t { font-size: 13px; font-weight: bold; text-transform: uppercase; letter-spacing: .04em; color: var(--primary-color); margin-bottom: 6px; }
+.tel-dadire-r { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid rgba(255, 215, 0, .3); }
+.tel-dadire-r:first-of-type { border-top: 0; }
+.tel-dadire-r span { font-size: 15.5px; font-weight: bold; line-height: 1.4; color: var(--text-main); }
+.tel-dadire-r .tel-btn { min-height: 40px; white-space: nowrap; }
+.tel-dadire-tutte { margin-top: 6px; width: 100%; }
+.tel-dette { margin: 10px 0; font-size: 13.5px; color: var(--text-muted); }
+.tel-dette summary { cursor: pointer; padding: 6px 0; }
+.tel-dette ol { margin: 4px 0 0; padding-left: 20px; }
+.tel-dette li { margin: 3px 0; }
+#tel-app > .tel-corpo > .tel-crit { margin-top: 4px; }
+.tel-dadire-r.nuova span { color: var(--primary-color); }
+.tel-nuova { display: inline-block; padding: 1px 6px; margin-right: 2px; border-radius: 4px; font-style: normal; font-size: 11px; letter-spacing: .05em; color: #111; background: var(--primary-color); vertical-align: 2px; }

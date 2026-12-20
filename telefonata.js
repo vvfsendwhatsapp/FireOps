@@ -30,7 +30,7 @@
 
     function nuovoStato() {
         return { inizio: Date.now(), passo: 0, chiamante: { nome: "", tel: "" },
-            prot: "", base: "", gruppo: "", codice: "", risposte: {}, conf: {}, modifica: "", dette: {}, testo: null, rcp: null };
+            prot: "", base: "", gruppo: "", codice: "", risposte: {}, conf: {}, modifica: "", dette: {}, viste: {}, testo: null, rcp: null };
     }
     function salva() { try { sessionStorage.setItem(CHIAVE, JSON.stringify(st)); } catch (e) { /* niente */ } }
     function carica() {
@@ -272,11 +272,32 @@
         const prima = cor ? vis.slice(0, vis.indexOf(cor)) : vis;
         const dopoFatte = cor && st.modifica ? vis.slice(vis.indexOf(cor) + 1).filter(fatta) : [];
         const fine = !cor ? `<div class="tel-finite">✓ Domande completate · <a href="#" data-az="avanti">vai a istruzioni e testo SO115</a></div><div class="tel-dom">${selectCodice()}</div>` : "";
-        // in arresto la RCP guidata va in cima, sopra le domande
-        return `${bloccoRcp()}<div class="tel-due">
-            <div>${prima.map(rigaFatta).join("")}${cor ? domandaAttiva(cor, vis.indexOf(cor) + 1, vis.length) : ""}${dopoFatte.map(rigaFatta).join("")}${fine}</div>
-            <div class="tel-lato">${bloccoCritici()}${bloccoIstruzioni(false)}</div>
+        // Tutto in un'unica colonna, nell'ordine in cui serve: RCP (se c'è arresto), azioni critiche,
+        // risposte già date, istruzioni da dire ORA (appena una risposta le fa scattare), domanda corrente.
+        return `${bloccoRcp()}${bloccoCritici()}
+            ${prima.map(rigaFatta).join("")}
+            ${bloccoDaDire()}
+            ${cor ? domandaAttiva(cor, vis.indexOf(cor) + 1, vis.length) : ""}${dopoFatte.map(rigaFatta).join("")}${fine}
+            ${bloccoDette()}`;
+    }
+    // istruzioni che valgono ora e non sono ancora state date: ben in vista, ognuna con "✓ Detto"
+    function bloccoDaDire() {
+        const da = istruzioni().filter(i => !st.dette[i.t]);
+        if (!da.length) return "";
+        // "NUOVA" sulle istruzioni comparse con l'ultima risposta (le prime, appena scelta la tipologia, non lo sono)
+        st.viste = st.viste || {};
+        const prime = !Object.keys(st.viste).length;
+        const nuove = new Set(prime ? [] : da.filter(i => !st.viste[i.t]).map(i => i.t));
+        da.forEach(i => { st.viste[i.t] = true; });
+        return `<div class="tel-dadire" role="alert">
+            <div class="tel-dadire-t">📢 Da dire subito al chiamante</div>
+            ${da.map(i => `<div class="tel-dadire-r${nuove.has(i.t) ? " nuova" : ""}"><span>${nuove.has(i.t) ? '<em class="tel-nuova">NUOVA</em> ' : ""}${esc(i.t)}</span><button type="button" class="tel-btn tel-btn-prim" data-detto="${esc(i.t)}">✓ Detto</button></div>`).join("")}
+            ${da.length > 1 ? `<button type="button" class="tel-btn tel-dadire-tutte" data-detto-tutte="1">✓ Dette tutte</button>` : ""}
         </div>`;
+    }
+    function bloccoDette() {
+        const fatte = istruzioni().filter(i => st.dette[i.t]);
+        return fatte.length ? `<details class="tel-dette"><summary>✓ Istruzioni già date (${fatte.length})</summary><ol>${fatte.map(i => `<li>${esc(i.t)}</li>`).join("")}</ol></details>` : "";
     }
     const d0 = () => "";
     function chiudiDomanda(id) {
@@ -290,7 +311,7 @@
     function passoFinale() {
         if (st.testo == null) st.testo = testoSO115();
         return `<div class="tel-due">
-            <div>${bloccoRcp()}${bloccoCritici()}${bloccoIstruzioni(true)}<p class="tel-nota">Spunta le istruzioni che hai dato: finiscono nel testo per SO115.</p></div>
+            <div>${bloccoRcp()}${bloccoCritici()}${(() => { const n = istruzioni().filter(i => !st.dette[i.t]).length; return n ? `<div class="tel-dadire" role="alert"><div class="tel-dadire-t">⚠ ${n === 1 ? "1 istruzione non ancora data" : n + " istruzioni non ancora date"}</div><div class="tel-nota" style="margin:0">Sono quelle senza spunta qui sotto: dalle al chiamante prima di chiudere.</div></div>` : ""; })()}${bloccoIstruzioni(true)}<p class="tel-nota">Spunta le istruzioni che hai dato: finiscono nel testo per SO115.</p></div>
             <div>
                 <label class="tel-et" for="tel-testo">Testo da incollare in SO115</label>
                 <textarea id="tel-testo" rows="12">${esc(st.testo)}</textarea>
@@ -381,7 +402,7 @@
                 const cod = tc.dataset.cod, p = protocolloPer(cod);
                 if (st.base !== cod) {
                     st.base = cod; st.gruppo = (perCodice.get(cod) || { gruppo: {} }).gruppo.codice || st.gruppo;
-                    if (st.prot !== p.id) { st.risposte = {}; st.dette = {}; st.conf = {}; st.modifica = ""; }
+                    if (st.prot !== p.id) { st.risposte = {}; st.dette = {}; st.viste = {}; st.conf = {}; st.modifica = ""; }
                     st.prot = p.id; st.codice = "";
                     // la tipologia scelta risponde già alla domanda che la individua (es. 365 → "Cassonetto o rifiuti")
                     p.domande.forEach(d => (d.opzioni || []).forEach(o => {
@@ -403,6 +424,9 @@
                 st.risposte[d.id] = v;   // scelta singola: si passa subito alla domanda dopo
                 return chiudiDomanda(d.id);
             }
+            const dt = t.closest("[data-detto]");
+            if (dt) { st.dette[dt.dataset.detto] = true; st.testo = null; salva(); render(); return; }
+            if (t.closest("[data-detto-tutte]")) { istruzioni().forEach(i => { st.dette[i.t] = true; }); st.testo = null; salva(); render(); return; }
             const ri = t.closest("[data-riapri]");
             if (ri) { st.modifica = ri.dataset.riapri; salva(); render(); const a = box.querySelector("#tel-dom-attiva"); if (a) a.scrollIntoView({ block: "nearest" }); return; }
             const cf = t.closest("[data-conferma]");
