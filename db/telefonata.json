@@ -8,7 +8,7 @@
      {"t": "Appartamento o abitazione"}, {"t": "Canna fumaria o tetto"}, {"t": "Garage o cantina"},
      {"t": "Capannone o attività"}, {"t": "Veicolo"}, {"t": "Cassonetto o rifiuti", "codice": "365"}, {"t": "Altro"}]},
     {"id": "fiamme", "testo": "Si vedono fiamme o solo fumo?", "opzioni": [{"t": "Fiamme"}, {"t": "Solo fumo"}, {"t": "Non so"}]},
-    {"id": "persone", "testo": "Ci sono persone dentro o che non riescono a uscire?", "opzioni": [
+    {"id": "persone", "testo": "Ci sono persone dentro o che non riescono a uscire?", "se": {"cosa": ["Appartamento o abitazione", "Canna fumaria o tetto", "Garage o cantina", "Capannone o attività", "Veicolo", "Altro"]}, "opzioni": [
      {"t": "No, sono tutti fuori"}, {"t": "Sì", "critico": "Persone all'interno o bloccate"}, {"t": "Non so", "critico": "Presenza di persone non accertata"}]},
     {"id": "feriti", "testo": "Ci sono feriti o persone intossicate dal fumo?", "opzioni": [
      {"t": "No"}, {"t": "Sì", "critico": "Feriti o intossicati: allertare 118"}]},
@@ -19,10 +19,11 @@
      {"t": "No"}, {"t": "Sì", "critico": "Rischio di propagazione"}, {"t": "Non so"}]}
    ],
    "istruzioni": [
-    {"t": "Uscite subito e restate fuori: non rientrate per nessun motivo."},
-    {"t": "Chiudete le porte dietro di voi, senza chiuderle a chiave: rallentano fumo e fiamme."},
+    {"t": "Uscite subito e restate fuori: non rientrate per nessun motivo.", "se": {"cosa": ["Appartamento o abitazione", "Canna fumaria o tetto", "Garage o cantina", "Capannone o attività", "Altro"]}},
+    {"t": "Chiudete le porte dietro di voi, senza chiuderle a chiave: rallentano fumo e fiamme.", "se": {"cosa": ["Appartamento o abitazione", "Canna fumaria o tetto", "Garage o cantina", "Capannone o attività", "Altro"]}},
     {"t": "Non usate l'ascensore, scendete dalle scale.", "se": {"cosa": ["Appartamento o abitazione", "Capannone o attività"]}},
-    {"t": "Se siete bloccati: chiudetevi in una stanza lontana dal fumo, mettete panni bagnati sotto la porta, affacciatevi alla finestra e fatevi vedere. Restate al telefono.", "se": {"persone": ["Sì", "Non so"]}},
+    {"t": "Se siete bloccati: chiudetevi in una stanza lontana dal fumo, mettete panni bagnati sotto la porta, affacciatevi alla finestra e fatevi vedere. Restate al telefono.", "se": {"persone": ["Sì", "Non so"], "cosa": ["Appartamento o abitazione", "Canna fumaria o tetto", "Garage o cantina", "Capannone o attività", "Altro"]}},
+    {"t": "Restate lontani dal fumo e tenete lontane le persone; non provate a spostare il cassonetto.", "se": {"cosa": ["Cassonetto o rifiuti"]}},
     {"t": "Allontanatevi dal veicolo e tenete lontani i curiosi: pneumatici e serbatoio possono scoppiare.", "se": {"cosa": ["Veicolo"]}},
     {"t": "Tenete le persone lontane dalle bombole o dai serbatoi.", "se": {"pericoli": ["Sì"]}},
     {"t": "Mandate qualcuno in strada ad aspettare i Vigili del Fuoco per indicare l'accesso."}
