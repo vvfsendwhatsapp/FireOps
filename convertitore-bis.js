@@ -3787,13 +3787,39 @@ function disegnaGraficoAltimetria(geojson) {
     }
 
     // In attesa della partenza anche una sede è un punto di partenza
-    function usaSedeComePartenza(lat, lon, html, tipo) {
-        if (puntoInAttesa !== "partenza" || !coordinateTargetCorrenti) return;
+    // Clic su una sede (numerata di primo intervento o del livello Sedi VVF):
+    //  - in attesa del punto di partenza → percorso da lì;
+    //  - con un percorso già sulla carta → si ricalcola da lì, stessa modalità;
+    //  - altrimenti → il popup con le info ha il tasto "Percorso da qui".
+    function percorsoDaSede(sede, voce, html) {
+        if (!coordinateTargetCorrenti) return;
         puntoInAttesa = null;
         aggiornaCursoreMappa();
+        modalitaPercorsoAttiva = true;
+        if (contenitoreControlliPercorsoAttivo) contenitoreControlliPercorsoAttivo.classList.add("visibile");
+        evidenziaProfiloPercorso();
         popupPuntoPartenza = html;
-        uscitaPartenza = { lat, lon, minuti: minutiUscita(tipo) };
-        calcolaEDisegnaPercorso(lat, lon);
+        uscitaPartenza = { lat: sede.lat, lon: sede.lon, minuti: 0 };   // solo percorrenza
+        tempoAttesoDaElenco = (voce && !voce.tempi.stimato) ? { lat: sede.lat, lon: sede.lon, minuti: voce.totale } : null;
+        calcolaEDisegnaPercorso(sede.lat, sede.lon);
+    }
+    function clicSuSede(sede, voce, html) {
+        if (!coordinateTargetCorrenti) return;
+        if (puntoInAttesa === "partenza" || coordLineaPercorso) percorsoDaSede(sede, voce, html);
+    }
+    function popupSedeConTasto(sede, voce) {
+        const html = popupSede(sede, voce);
+        if (!coordinateTargetCorrenti) return html;
+        return html + `<div style="margin-top:6px"><button type="button" class="btn-toggle-radar btn-percorso-da-sede">🚒 Percorso da qui</button></div>`;
+    }
+    function agganciaTastoPopupSede(marker, sede, voce) {
+        marker.on("popupopen", (e) => {
+            const el = e.popup.getElement();
+            const b = el && el.querySelector(".btn-percorso-da-sede");
+            if (!b) return;
+            if (coordLineaPercorso || puntoInAttesa === "partenza") { b.parentNode.remove(); return; }   // già ricalcolato dal clic
+            b.addEventListener("click", () => { marker.closePopup(); percorsoDaSede(sede, voce, popupSede(sede, voce)); });
+        });
     }
 
     function disegnaSediPrimoSuMappa() {
@@ -3808,8 +3834,9 @@ function disegnaGraficoAltimetria(geojson) {
                 icon: iconaSedePrimo(i + 1, TIPI_SEDE[voce.sede.tipo].colore, voce.sede.tipo === "centrale"),
                 title: `${i + 1}º — ${voce.sede.nome}`,
                 zIndexOffset: 200,
-            }).bindPopup(html);
-            m.on("click", () => usaSedeComePartenza(voce.sede.lat, voce.sede.lon, html, voce.sede.tipo));
+            }).bindPopup(() => popupSedeConTasto(voce.sede, voce));
+            m.on("click", () => clicSuSede(voce.sede, voce, html));
+            agganciaTastoPopupSede(m, voce.sede, voce);
             return m;
         })).addTo(coordMappaLeaflet);
     }
@@ -3965,8 +3992,9 @@ function disegnaGraficoAltimetria(geojson) {
                 m.bindTooltip(testoSicuro(etichettaSede(s)), {
                     permanent: true, direction: "right", offset: [centrale ? 9 : 6, 0], className: "sede-etichetta",
                 });
-                m.bindPopup(() => popupSede({ ...s, distanzaAriaKm: 0 }, null));
-                m.on("click", () => usaSedeComePartenza(s.lat, s.lon, popupSede(s, null), s.tipo));
+                m.bindPopup(() => popupSedeConTasto({ ...s, distanzaAriaKm: 0 }, null));
+                m.on("click", () => clicSuSede(s, null, popupSede(s, null)));
+                agganciaTastoPopupSede(m, s, null);
                 return m;
             })).addTo(coordMappaLeaflet);
             if (!coordMappaLeaflet._etichetteSedi) {
