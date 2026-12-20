@@ -3,7 +3,7 @@
  *
  * Su schermo da telefono (SITAC stretta e finestra sotto 760 px) la carta
  * prende tutto lo spazio e gli strumenti stanno in un pannello che sale dal
- * basso: si apre con "🧰 Strumenti", si chiude da solo appena si sceglie
+ * basso: si apre con "🔧 Strumenti", si chiude da solo appena si sceglie
  * uno strumento, così si disegna con la carta intera davanti.
  * Vale per la SITAC planimetrica e per la SITAC da immagine, sul sito aperto
  * dal telefono e nell'app FireOps Pro. Su computer non cambia niente.
@@ -24,7 +24,7 @@ function prepara(app){
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'sitac-m-strumenti';
-  btn.innerHTML = '🧰 Strumenti';
+  btn.innerHTML = '🔧 Strumenti';
   wrap.appendChild(btn);
 
   const chiudi = document.createElement('button');
@@ -35,7 +35,7 @@ function prepara(app){
 
   const apri = si => {
     app.classList.toggle('sitac-barra-aperta', si);
-    btn.innerHTML = si ? '🗺 Carta' : '🧰 Strumenti';
+    btn.innerHTML = si ? '🗺 Carta' : '🔧 Strumenti';
   };
   btn.onclick = () => apri(!app.classList.contains('sitac-barra-aperta'));
   chiudi.onclick = () => apri(false);

@@ -1,11 +1,11 @@
 /*!
  * FireOps VVF — telefonata.js — "Gestore telefonata" (BIS), in stile FPDS
- * Dati:    db/telefonata.json (protocolli: domande chiave e istruzioni al chiamante, BOZZA)
+ * Dati:    db/telefonata.json (protocolli: domande chiave e Istruzioni Pre-Arrivo (IPA) al chiamante, BOZZA)
  *          db/tipologieStatri.json (codici e descrizioni delle tipologie STAT-Ri)
  * Markup:  #gestione-fpds .pagina-box
  * Stile:   style.css, sezione "GESTORE TELEFONATA (telefonata.js)"
  *
- * Wizard in 3 passi: 1 tipologia, 2 domande chiave (con le istruzioni da dare che compaiono
+ * Wizard in 3 passi: 1 tipologia, 2 domande chiave (con le IPA, Istruzioni Pre-Arrivo, che compaiono
  * mentre si risponde), 3 istruzioni, testo da incollare in SO115 e chiamante (nome e telefono,
  * con il tasto che passa il numero alla Messaggistica). L'indirizzo non serve: lo ha già SO115.
  * La chiamata in corso resta in sessionStorage (sopravvive a un ricaricamento della pagina,
@@ -15,11 +15,15 @@
     "use strict";
 
     const CHIAVE = "fireops-telefonata";
-    const PASSI = ["Tipologia", "Domande chiave", "Istruzioni, testo SO115 e chiamante"];
+    const PASSI = ["Tipologia", "Domande chiave", "IPA, testo SO115 e chiamante"];
     let protocolli = [], tipologie = [], perCodice = new Map();
+    let apertura = null, finali = [], categorie = {};
+    // ordine di priorità delle IPA (come nelle schede: salvavita prima di tutto, arrivo soccorsi in fondo)
+    const ORDINE_CAT = ["salvavita", "sicurezza", "conservativa", "generica", "arrivo"];
     // Categorie STAT-Ri nell'ordine in cui servono più spesso in sala; 0 e 99 sono esiti, non chiamate
     const ORDINE_GRUPPI = ["1", "4", "9", "7", "8", "6", "10", "5", "3", "2", "90"];
-    const ICONA_GRUPPO = { "1": "🔥", "4": "🚗", "9": "🆘", "7": "💧", "8": "🧰", "6": "🏚️", "10": "☣️", "5": "📦", "3": "⚓", "2": "✈️", "90": "🛟" };
+    // solo emoji presenti anche su Windows meno recenti (niente ascensore, salvagente o cassetta attrezzi, Unicode 11-14: lì diventano quadratini)
+    const ICONA_GRUPPO = { "1": "🔥", "4": "🚗", "9": "🆘", "7": "💧", "8": "🔧", "6": "🏚️", "10": "☣️", "5": "📦", "3": "⚓", "2": "✈️", "90": "🚨" };
     let filtro = "";
     // Metronomo RCP: vive fuori dal disegno della pagina, così non si ferma quando si risponde alle domande
     const rcp = { on: false, n: 0, t0: 0, prossimo: 0, timer: 0, audio: null, suono: true, ultimoCambio: 0 };
@@ -60,7 +64,15 @@
     }
     const codiceAttivo = () => st.codice || codiceAutomatico(prot());
     const critici = () => [...new Set(opzioniScelte(prot()).filter(o => o.critico).map(o => o.critico))];
-    const istruzioni = () => { const p = prot(); return p ? p.istruzioni.filter(i => soddisfa(i.se)) : []; };
+    // IPA in vigore: frase di apertura, quelle del protocollo (in ordine di priorità) e, a domande finite, le istruzioni finali
+    function istruzioni() {
+        const p = prot();
+        if (!p) return [];
+        const pr = p.istruzioni.filter(i => soddisfa(i.se)).map((i, n) => [i, n])
+            .sort((a, b) => (ORDINE_CAT.indexOf(a[0].cat) - ORDINE_CAT.indexOf(b[0].cat)) || (a[1] - b[1])).map(x => x[0]);
+        const fin = st.passo === 2 || !domandaCorrente(p) ? finali : [];
+        return [...(apertura ? [apertura] : []), ...pr, ...fin];
+    }
     function descrTipologia(c) { const t = perCodice.get(String(c)); return t ? `${t.codice} - ${t.descrizione}` : (c ? String(c) : "da scegliere"); }
 
     function rigaChiamante() {
@@ -81,8 +93,8 @@
         }).filter(Boolean);
         if (notizie.length) r.push(`NOTIZIE: ${notizie.join(". ")}.`);
         if (st.rcp) r.push(`RCP GUIDATA AL TELEFONO: avviata alle ${new Date(st.rcp).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}`);
-        const dette = istruzioni().filter(i => st.dette[i.t]).map(i => i.t.replace(/\.$/, ""));
-        if (dette.length) r.push(`ISTRUZIONI DATE AL CHIAMANTE: ${dette.join("; ")}.`);
+        const dette = istruzioni().filter(i => st.dette[i.t] && i !== apertura).map(i => `«${i.t}»`);
+        if (dette.length) r.push(`IPA DATE AL CHIAMANTE: ${dette.join(" ")}`);
         return r.join("\n");
     }
 
@@ -174,8 +186,8 @@
     function bloccoIstruzioni(conSpunte) {
         const ist = istruzioni();
         if (!ist.length) return "";
-        return `<div class="tel-ist"><div class="tel-ist-t">📢 Da dire al chiamante</div><ol>${ist.map(i => `<li>${conSpunte
-            ? `<label><input type="checkbox" data-detta="${esc(i.t)}"${st.dette[i.t] ? " checked" : ""}> ${esc(i.t)}</label>` : esc(i.t)}</li>`).join("")}</ol></div>`;
+        return `<div class="tel-ist"><div class="tel-ist-t">📢 Istruzioni Pre-Arrivo (IPA)</div><ol>${ist.map(i => `<li>${conSpunte
+            ? `<label><input type="checkbox" data-detta="${esc(i.t)}"${st.dette[i.t] ? " checked" : ""}> <span>${badgeCat(i)}${esc(i.t)}</span></label>` : esc(i.t)}</li>`).join("")}</ol></div>`;
     }
     const rcpAttiva = () => { const p = prot(); return !!(p && p.rcp && soddisfa(p.rcp.se)); };
     function bloccoRcp() {
@@ -190,6 +202,7 @@
             </div>
             <label class="tel-rcp-suono"><input type="checkbox" id="tel-rcp-suono"${rcp.suono ? " checked" : ""}> Suono (il chiamante lo sente dal vivavoce)</label>
             <div class="tel-rcp-avviso" id="tel-rcp-avviso" aria-live="assertive"></div>
+            <div class="tel-ist-t" style="margin-top:8px">IPA · da leggere al chiamante</div>
             <ol>${r.passi.map(x => `<li>${esc(x)}</li>`).join("")}</ol>
         </div>`;
     }
@@ -271,7 +284,7 @@
         const vis = domandeVisibili(p), cor = domandaCorrente(p);
         const prima = cor ? vis.slice(0, vis.indexOf(cor)) : vis;
         const dopoFatte = cor && st.modifica ? vis.slice(vis.indexOf(cor) + 1).filter(fatta) : [];
-        const fine = !cor ? `<div class="tel-finite">✓ Domande completate · <a href="#" data-az="avanti">vai a istruzioni e testo SO115</a></div><div class="tel-dom">${selectCodice()}</div>` : "";
+        const fine = !cor ? `<div class="tel-finite">✓ Domande completate · <a href="#" data-az="avanti">vai a IPA e testo SO115</a></div><div class="tel-dom">${selectCodice()}</div>` : "";
         // Tutto in un'unica colonna, nell'ordine in cui serve: RCP (se c'è arresto), azioni critiche,
         // risposte già date, istruzioni da dire ORA (appena una risposta le fa scattare), domanda corrente.
         return `${bloccoRcp()}${bloccoCritici()}
@@ -290,14 +303,17 @@
         const nuove = new Set(prime ? [] : da.filter(i => !st.viste[i.t]).map(i => i.t));
         da.forEach(i => { st.viste[i.t] = true; });
         return `<div class="tel-dadire" role="alert">
-            <div class="tel-dadire-t">📢 Da dire subito al chiamante</div>
-            ${da.map(i => `<div class="tel-dadire-r${nuove.has(i.t) ? " nuova" : ""}"><span>${nuove.has(i.t) ? '<em class="tel-nuova">NUOVA</em> ' : ""}${esc(i.t)}</span><button type="button" class="tel-btn tel-btn-prim" data-detto="${esc(i.t)}">✓ Detto</button></div>`).join("")}
+            <div class="tel-dadire-t">📢 IPA · Istruzioni Pre-Arrivo da dare subito</div>
+            ${da.map(i => `<div class="tel-dadire-r cat-${esc(i.cat || "generica")}${nuove.has(i.t) ? " nuova" : ""}"><span>${badgeCat(i)}${nuove.has(i.t) ? '<em class="tel-nuova">NUOVA</em> ' : ""}${esc(i.t)}</span><button type="button" class="tel-btn tel-btn-prim" data-detto="${esc(i.t)}">✓ Detto</button></div>`).join("")}
             ${da.length > 1 ? `<button type="button" class="tel-btn tel-dadire-tutte" data-detto-tutte="1">✓ Dette tutte</button>` : ""}
+            ${legenda()}
         </div>`;
     }
+    const badgeCat = i => `<em class="tel-cat cat-${esc(i.cat || "generica")}">${esc(categorie[i.cat || "generica"] || "")}</em>`;
+    const legenda = () => `<div class="tel-legenda">${ORDINE_CAT.map(c => `<span class="tel-cat cat-${c}">${esc(categorie[c] || c)}</span>`).join("")}</div>`;
     function bloccoDette() {
         const fatte = istruzioni().filter(i => st.dette[i.t]);
-        return fatte.length ? `<details class="tel-dette"><summary>✓ Istruzioni già date (${fatte.length})</summary><ol>${fatte.map(i => `<li>${esc(i.t)}</li>`).join("")}</ol></details>` : "";
+        return fatte.length ? `<details class="tel-dette"><summary>✓ IPA già date (${fatte.length})</summary><ol>${fatte.map(i => `<li>${esc(i.t)}</li>`).join("")}</ol></details>` : "";
     }
     const d0 = () => "";
     function chiudiDomanda(id) {
@@ -311,7 +327,7 @@
     function passoFinale() {
         if (st.testo == null) st.testo = testoSO115();
         return `<div class="tel-due">
-            <div>${bloccoRcp()}${bloccoCritici()}${(() => { const n = istruzioni().filter(i => !st.dette[i.t]).length; return n ? `<div class="tel-dadire" role="alert"><div class="tel-dadire-t">⚠ ${n === 1 ? "1 istruzione non ancora data" : n + " istruzioni non ancora date"}</div><div class="tel-nota" style="margin:0">Sono quelle senza spunta qui sotto: dalle al chiamante prima di chiudere.</div></div>` : ""; })()}${bloccoIstruzioni(true)}<p class="tel-nota">Spunta le istruzioni che hai dato: finiscono nel testo per SO115.</p></div>
+            <div>${bloccoRcp()}${bloccoCritici()}${(() => { const n = istruzioni().filter(i => !st.dette[i.t]).length; return n ? `<div class="tel-dadire" role="alert"><div class="tel-dadire-t">⚠ ${n === 1 ? "1 IPA non ancora data" : n + " IPA non ancora date"}</div><div class="tel-nota" style="margin:0">Sono quelle senza spunta qui sotto: dalle al chiamante prima di chiudere.</div></div>` : ""; })()}${bloccoIstruzioni(true)}<p class="tel-nota">Spunta le IPA che hai dato: finiscono nel testo per SO115.</p></div>
             <div>
                 <label class="tel-et" for="tel-testo">Testo da incollare in SO115</label>
                 <textarea id="tel-testo" rows="12">${esc(st.testo)}</textarea>
@@ -477,6 +493,7 @@
             fetch(`db/tipologieStatri.json?v=${v}`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
         ]).then(([pr, tp]) => {
             protocolli = pr.protocolli || [];
+            apertura = pr.apertura || null; finali = pr.finali || []; categorie = pr.categorie || {};
             tipologie = tp || [];
             perCodice = new Map(tipologie.map(t => [String(t.codice), t]));
             collega();

@@ -53,7 +53,7 @@
         "Incidenti stradali": ["🚗", "#ba68c8"],
         "Personale e posta": ["👤", "#7986cb"],
         "Co.Em. e media": ["📷", "#f06292"],
-        "Strumenti": ["🧰", "#9e9e9e"]
+        "Strumenti": ["🔧", "#9e9e9e"]
     };
     const luStile = categoria => LU_STILI[categoria] || ["🔗", "#78909c"];
 

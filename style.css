@@ -10126,3 +10126,18 @@ body.pros-pop-aperto { overflow: hidden; }
 #tel-app > .tel-corpo > .tel-crit { margin-top: 4px; }
 .tel-dadire-r.nuova span { color: var(--primary-color); }
 .tel-nuova { display: inline-block; padding: 1px 6px; margin-right: 2px; border-radius: 4px; font-style: normal; font-size: 11px; letter-spacing: .05em; color: #111; background: var(--primary-color); vertical-align: 2px; }
+/* IPA: categorie come nelle schede (salvavita rosso, sicurezza arancio, conservativa giallo, arrivo soccorsi azzurro, generica grigio) */
+.tel-cat { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 4px; font-style: normal; font-size: 10.5px; font-weight: bold; letter-spacing: .04em; text-transform: uppercase; vertical-align: 2px; color: #111; background: #bdbdbd; }
+.tel-cat.cat-salvavita { background: #e53935; color: #fff; }
+.tel-cat.cat-sicurezza { background: #ef7d1a; }
+.tel-cat.cat-conservativa { background: #ffd600; }
+.tel-cat.cat-arrivo { background: #8db4e2; }
+.tel-dadire-r { border-left: 5px solid #bdbdbd; padding-left: 8px !important; margin-top: 4px; }
+.tel-dadire-r.cat-salvavita { border-left-color: #e53935; }
+.tel-dadire-r.cat-sicurezza { border-left-color: #ef7d1a; }
+.tel-dadire-r.cat-conservativa { border-left-color: #ffd600; }
+.tel-dadire-r.cat-arrivo { border-left-color: #8db4e2; }
+.tel-legenda { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.tel-legenda .tel-cat { margin: 0; }
+/* emoji del Gestore telefonata: font a colori espliciti, così Windows non ripiega su un font senza simboli */
+#tel-app .tel-tipo-ic, #tel-app .tel-testata, #tel-app .tel-ist-t, #tel-app .tel-dadire-t { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif; }

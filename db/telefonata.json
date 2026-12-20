@@ -1,5 +1,5 @@
 {
- "nota": "Protocolli del Gestore telefonata (BIS). BOZZA da validare in Sala Operativa: testi scritti per FireOps, non presi dal protocollo FPDS/IAED. Codici e descrizioni delle tipologie da db/tipologieStatri.json (STAT-Ri). Ogni opzione può avere: codice (cambia la tipologia STAT-Ri proposta), critico (compare negli elementi critici e nel testo SO115). 'se' = la domanda o l'istruzione compare solo se la risposta indicata è fra quelle elencate.",
+ "nota": "Protocolli del Gestore telefonata (BIS). Le istruzioni sono le IPA (Istruzioni Pre-Arrivo), scritte come vanno dette al chiamante (dando del Lei). BOZZA da validare in Sala Operativa: testi scritti per FireOps, non presi dal protocollo FPDS/IAED. Codici e descrizioni delle tipologie da db/tipologieStatri.json (STAT-Ri). Ogni opzione può avere: codice (cambia la tipologia STAT-Ri proposta), critico (compare negli elementi critici e nel testo SO115). 'se' = la domanda o l'istruzione compare solo se la risposta indicata è fra quelle elencate. Apertura e finali valgono per tutte le tipologie (Scheda N.1 Incendio appartamento come modello). cat: salvavita, sicurezza, conservativa, generica, arrivo.",
  "protocolli": [
   {
    "id": "incendio",
@@ -36,6 +36,28 @@
       },
       {
        "t": "Altro"
+      }
+     ]
+    },
+    {
+     "id": "salvo",
+     "testo": "Riesce a mettersi in salvo?",
+     "se": {
+      "cosa": [
+       "Appartamento o abitazione",
+       "Canna fumaria o tetto",
+       "Garage o cantina",
+       "Capannone o attività",
+       "Altro"
+      ]
+     },
+     "opzioni": [
+      {
+       "t": "Sì"
+      },
+      {
+       "t": "No",
+       "critico": "Chiamante bloccato dall'incendio"
       }
      ]
     },
@@ -140,80 +162,112 @@
    ],
    "istruzioni": [
     {
-     "t": "Uscite subito e restate fuori: non rientrate per nessun motivo.",
+     "t": "Chiuda la porta della stanza o dell'appartamento dove c'è l'incendio.",
+     "cat": "conservativa",
      "se": {
-      "cosa": [
-       "Appartamento o abitazione",
-       "Canna fumaria o tetto",
-       "Garage o cantina",
-       "Capannone o attività",
-       "Altro"
-      ]
-     }
-    },
-    {
-     "t": "Chiudete le porte dietro di voi, senza chiuderle a chiave: rallentano fumo e fiamme.",
-     "se": {
-      "cosa": [
-       "Appartamento o abitazione",
-       "Canna fumaria o tetto",
-       "Garage o cantina",
-       "Capannone o attività",
-       "Altro"
-      ]
-     }
-    },
-    {
-     "t": "Non usate l'ascensore, scendete dalle scale.",
-     "se": {
-      "cosa": [
-       "Appartamento o abitazione",
-       "Capannone o attività"
-      ]
-     }
-    },
-    {
-     "t": "Se siete bloccati: chiudetevi in una stanza lontana dal fumo, mettete panni bagnati sotto la porta, affacciatevi alla finestra e fatevi vedere. Restate al telefono.",
-     "se": {
-      "persone": [
-       "Sì",
-       "Non so"
-      ],
-      "cosa": [
-       "Appartamento o abitazione",
-       "Canna fumaria o tetto",
-       "Garage o cantina",
-       "Capannone o attività",
-       "Altro"
-      ]
-     }
-    },
-    {
-     "t": "Restate lontani dal fumo e tenete lontane le persone; non provate a spostare il cassonetto.",
-     "se": {
-      "cosa": [
-       "Cassonetto o rifiuti"
-      ]
-     }
-    },
-    {
-     "t": "Allontanatevi dal veicolo e tenete lontani i curiosi: pneumatici e serbatoio possono scoppiare.",
-     "se": {
-      "cosa": [
-       "Veicolo"
-      ]
-     }
-    },
-    {
-     "t": "Tenete le persone lontane dalle bombole o dai serbatoi.",
-     "se": {
-      "pericoli": [
+      "salvo": [
        "Sì"
       ]
      }
     },
     {
-     "t": "Mandate qualcuno in strada ad aspettare i Vigili del Fuoco per indicare l'accesso."
+     "t": "Si allontani, portando con sé le chiavi di casa.",
+     "cat": "conservativa",
+     "se": {
+      "salvo": [
+       "Sì"
+      ]
+     }
+    },
+    {
+     "t": "Non prenda l'ascensore: scenda dalle scale.",
+     "cat": "sicurezza",
+     "se": {
+      "salvo": [
+       "Sì"
+      ]
+     }
+    },
+    {
+     "t": "Raggiunga un luogo sicuro.",
+     "cat": "conservativa",
+     "se": {
+      "salvo": [
+       "Sì"
+      ]
+     }
+    },
+    {
+     "t": "Quando arrivano i Vigili del Fuoco, dia loro tutte le informazioni utili.",
+     "cat": "conservativa",
+     "se": {
+      "salvo": [
+       "Sì"
+      ]
+     }
+    },
+    {
+     "t": "Chiuda e bagni la porta della stanza o dell'appartamento dove si trova.",
+     "cat": "salvavita",
+     "se": {
+      "salvo": [
+       "No"
+      ]
+     }
+    },
+    {
+     "t": "Sigilli la porta con stracci bagnati.",
+     "cat": "salvavita",
+     "se": {
+      "salvo": [
+       "No"
+      ]
+     }
+    },
+    {
+     "t": "Se c'è fumo: stia basso, vicino al pavimento, e si copra naso e bocca con un panno umido.",
+     "cat": "salvavita",
+     "se": {
+      "salvo": [
+       "No"
+      ]
+     }
+    },
+    {
+     "t": "Si faccia vedere dalla finestra: la apra, ma senza spalancarla.",
+     "cat": "salvavita",
+     "se": {
+      "salvo": [
+       "No"
+      ]
+     }
+    },
+    {
+     "t": "Si allontani dal fumo e tenga lontane le persone. Non provi a spostare il cassonetto.",
+     "se": {
+      "cosa": [
+       "Cassonetto o rifiuti"
+      ]
+     },
+     "cat": "sicurezza"
+    },
+    {
+     "t": "Si allontani dal veicolo e tenga lontani i curiosi: le gomme e il serbatoio possono scoppiare.",
+     "se": {
+      "cosa": [
+       "Veicolo"
+      ]
+     },
+     "cat": "sicurezza"
+    },
+    {
+     "t": "Tenga le persone lontane dalle bombole e dai serbatoi.",
+     "se": {
+      "pericoli": [
+       "Sì"
+      ]
+     },
+     "cat": "sicurezza"
     }
    ]
   },
@@ -306,24 +360,29 @@
    ],
    "istruzioni": [
     {
-     "t": "Non provate a spegnere il fuoco: mettetevi al sicuro."
+     "t": "Non provi a spegnere il fuoco. Si metta al sicuro.",
+     "cat": "sicurezza"
     },
     {
-     "t": "Allontanatevi dalla parte opposta al fumo, verso strade o zone senza vegetazione. Non salite lungo il pendio sopra il fuoco."
+     "t": "Si allontani dalla parte opposta al fumo, verso una strada o un posto senza erba e alberi. Non salga verso l'alto sopra il fuoco.",
+     "cat": "salvavita"
     },
     {
-     "t": "Se il fuoco si avvicina alla casa e non potete allontanarvi in sicurezza: restate dentro, chiudete porte e finestre.",
+     "t": "Se il fuoco arriva vicino alla casa e non può allontanarsi senza rischi: resti dentro e chiuda porte e finestre.",
      "se": {
       "vicino": [
        "Sì"
       ]
-     }
+     },
+     "cat": "salvavita"
     },
     {
-     "t": "Lasciate libere le strade per i mezzi di soccorso."
+     "t": "Lasci libera la strada per i mezzi di soccorso.",
+     "cat": "arrivo"
     },
     {
-     "t": "Diteci un punto di riferimento ben visibile (incrocio, numero civico, chilometro) dove aspettare la squadra."
+     "t": "Mi dica un punto facile da trovare, un incrocio, un numero civico o un chilometro, dove aspettare la squadra.",
+     "cat": "arrivo"
     }
    ]
   },
@@ -473,52 +532,59 @@
    ],
    "istruzioni": [
     {
-     "t": "Accendete le quattro frecce, indossate il giubbotto e mettetevi al sicuro fuori dalla carreggiata, dietro il guard-rail se c'è."
+     "t": "Accenda le quattro frecce, metta il giubbotto catarifrangente e si sposti fuori dalla strada, dietro il guard-rail se c'è.",
+     "cat": "sicurezza"
     },
     {
-     "t": "Non spostate i feriti, a meno che non ci sia un pericolo immediato come il fuoco."
+     "t": "Non sposti i feriti, a meno che non ci sia un pericolo immediato come il fuoco.",
+     "cat": "conservativa"
     },
     {
-     "t": "Non provate a tirare fuori le persone incastrate: parlate con loro e tranquillizzatele.",
+     "t": "Non provi a tirare fuori le persone incastrate. Parli con loro e le tranquillizzi: stiamo arrivando.",
      "se": {
       "incastrati": [
        "Sì",
        "Non so"
       ]
-     }
+     },
+     "cat": "conservativa"
     },
     {
-     "t": "Allontanatevi dai veicoli che fumano o perdono liquidi, tenete lontani i curiosi e non fumate.",
+     "t": "Si allontani dai veicoli che fumano o perdono liquidi, tenga lontani i curiosi e non fumi.",
      "se": {
       "fuoco": [
        "Fumo o fuoco",
        "Perdita di liquidi"
       ]
-     }
+     },
+     "cat": "sicurezza"
     },
     {
-     "t": "Non avvicinatevi al mezzo con il pannello arancione: restate lontani, con il vento alle spalle, e leggete i numeri solo da distante.",
+     "t": "Non si avvicini al camion con il pannello arancione. Resti lontano, con il vento alle spalle, e mi legga i numeri del pannello da lì.",
      "se": {
       "tipo": [
        "Mezzo con pannello arancione"
       ]
-     }
+     },
+     "cat": "sicurezza"
     },
     {
-     "t": "Non toccate l'auto elettrica o ibrida danneggiata.",
+     "t": "Non tocchi l'auto elettrica o ibrida danneggiata.",
      "se": {
       "tipo": [
        "Auto elettrica o ibrida"
       ]
-     }
+     },
+     "cat": "sicurezza"
     },
     {
-     "t": "In autostrada non attraversate le corsie.",
+     "t": "In autostrada non attraversi le corsie.",
      "se": {
       "strada": [
        "Autostrada (chiedere km e direzione)"
       ]
-     }
+     },
+     "cat": "sicurezza"
     }
    ]
   },
@@ -605,31 +671,36 @@
    ],
    "istruzioni": [
     {
-     "t": "Non accendete né spegnete luci o apparecchi elettrici, non suonate campanelli, non usate accendini o fiamme."
+     "t": "Non accenda e non spenga luci o interruttori, non suoni campanelli, non usi accendini o fiamme.",
+     "cat": "salvavita"
     },
     {
-     "t": "Se potete farlo senza rischi, chiudete il rubinetto del gas al contatore o alla bombola."
+     "t": "Se può farlo senza rischi, chiuda il rubinetto del gas al contatore o alla bombola.",
+     "cat": "conservativa"
     },
     {
-     "t": "Aprite porte e finestre e uscite subito, facendo uscire anche gli altri: continuiamo la telefonata da fuori.",
+     "t": "Apra porte e finestre ed esca subito, facendo uscire anche gli altri. Continuiamo a parlare da fuori.",
      "se": {
       "dove": [
        "In casa",
        "In un'attività o locale pubblico"
       ]
-     }
+     },
+     "cat": "salvavita"
     },
     {
-     "t": "Tenete lontane persone e veicoli e non fumate.",
+     "t": "Tenga lontane le persone e i veicoli, e non fumi.",
      "se": {
       "dove": [
        "In strada o da una tubazione",
        "Da una bombola o serbatoio GPL"
       ]
-     }
+     },
+     "cat": "sicurezza"
     },
     {
-     "t": "Aspettate la squadra all'esterno, lontano dall'edificio."
+     "t": "Aspetti la squadra fuori, lontano dall'edificio.",
+     "cat": "arrivo"
     }
    ]
   },
@@ -734,36 +805,41 @@
    ],
    "istruzioni": [
     {
-     "t": "Se potete farlo senza mettere i piedi nell'acqua, staccate la corrente dal quadro generale."
+     "t": "Se può farlo senza mettere i piedi nell'acqua, stacchi la corrente dal quadro generale.",
+     "cat": "sicurezza"
     },
     {
-     "t": "Non toccate prese o apparecchi elettrici bagnati.",
+     "t": "Non tocchi prese o apparecchi elettrici bagnati.",
      "se": {
       "elettrico": [
        "Sì",
        "Non so"
       ]
-     }
+     },
+     "cat": "sicurezza"
     },
     {
-     "t": "Chiudete il rubinetto generale dell'acqua.",
+     "t": "Chiuda il rubinetto generale dell'acqua.",
      "se": {
       "origine": [
        "Tubo rotto in casa",
        "Dal tetto o dal piano di sopra"
       ]
-     }
+     },
+     "cat": "conservativa"
     },
     {
-     "t": "Non scendete in cantine, garage o sottopassi allagati."
+     "t": "Non scenda in cantina, in garage o nei sottopassi allagati.",
+     "cat": "salvavita"
     },
     {
-     "t": "Salite ai piani alti, non uscite in auto e non attraversate strade allagate.",
+     "t": "Salga ai piani alti. Non esca in auto e non attraversi le strade allagate.",
      "se": {
       "origine": [
        "Pioggia, fiume o canale esondato"
       ]
-     }
+     },
+     "cat": "salvavita"
     }
    ]
   },
@@ -854,16 +930,17 @@
    ],
    "istruzioni": [
     {
-     "t": "Continuate a parlare con la persona dalla porta e ditele che stiamo arrivando.",
+     "t": "Continui a parlare con la persona attraverso la porta e le dica che stiamo arrivando.",
      "se": {
       "motivo": [
        "Persona caduta o che chiede aiuto",
        "Bambino o persona non autosufficiente chiusi dentro"
       ]
-     }
+     },
+     "cat": "generica"
     },
     {
-     "t": "Non provate a forzare la porta da soli.",
+     "t": "Non provi a forzare la porta da solo.",
      "se": {
       "motivo": [
        "Persona dentro che non risponde",
@@ -871,25 +948,28 @@
        "Bambino o persona non autosufficiente chiusi dentro",
        "Fornello, rubinetto o ferro da stiro accesi dentro"
       ]
-     }
+     },
+     "cat": "sicurezza"
     },
     {
-     "t": "Se sentite odore di gas o di fumo: non suonate il campanello, allontanatevi e aspettate fuori.",
+     "t": "Se sente odore di gas o di fumo: non suoni il campanello, si allontani e aspetti fuori.",
      "se": {
       "fumo": [
        "Sì"
       ]
-     }
+     },
+     "cat": "salvavita"
     },
     {
-     "t": "Aspettate la squadra davanti all'ingresso e tenete libero l'accesso (portone, cancello, citofono)."
+     "t": "Aspetti la squadra davanti all'ingresso e lasci libero l'accesso: portone, cancello, citofono.",
+     "cat": "arrivo"
     }
    ]
   },
   {
    "id": "ascensore",
    "nome": "Ascensore bloccato",
-   "icona": "🛗",
+   "icona": "↕️",
    "codice": "33",
    "alternative": [],
    "domande": [
@@ -947,16 +1027,20 @@
    ],
    "istruzioni": [
     {
-     "t": "Dite alle persone in cabina di restare calme: non sono in pericolo e l'aria non manca."
+     "t": "Dica alle persone in cabina di stare calme: non sono in pericolo e l'aria non manca.",
+     "cat": "generica"
     },
     {
-     "t": "Non devono provare ad aprire le porte o a uscire dalla botola."
+     "t": "Dica loro di non aprire le porte e di non uscire dalla botola.",
+     "cat": "sicurezza"
     },
     {
-     "t": "Non provate a muovere la cabina o ad aprire le porte dal piano."
+     "t": "Non provi a muovere la cabina o ad aprire le porte dal piano.",
+     "cat": "sicurezza"
     },
     {
-     "t": "Cercate l'amministratore o il portiere per le chiavi del locale macchine e tenete libero l'ingresso."
+     "t": "Cerchi l'amministratore o il portiere per le chiavi del locale macchine, e lasci libero l'ingresso.",
+     "cat": "arrivo"
     }
    ]
   },
@@ -1034,24 +1118,27 @@
    ],
    "istruzioni": [
     {
-     "t": "Tenete lontane persone e veicoli dalla zona dove l'albero o i rami possono cadere."
+     "t": "Tenga lontane persone e veicoli dalla zona dove l'albero o i rami possono cadere.",
+     "cat": "sicurezza"
     },
     {
-     "t": "Non avvicinatevi e non toccate cavi a terra o l'albero appoggiato alla linea elettrica.",
+     "t": "Non si avvicini e non tocchi i cavi a terra o l'albero appoggiato ai fili.",
      "se": {
       "dove": [
        "Su linee elettriche o telefoniche"
       ]
-     }
+     },
+     "cat": "salvavita"
     },
     {
-     "t": "Se potete farlo in sicurezza, segnalate l'ostacolo a chi arriva (quattro frecce, triangolo).",
+     "t": "Se può farlo senza rischi, avvisi chi arriva: quattro frecce, triangolo.",
      "se": {
       "strada": [
        "In parte",
        "Del tutto"
       ]
-     }
+     },
+     "cat": "sicurezza"
     }
    ]
   },
@@ -1144,45 +1231,50 @@
    ],
    "istruzioni": [
     {
-     "t": "Mettete la persona sul fianco (posizione laterale di sicurezza) e controllate che continui a respirare: se smette, ditecelo subito.",
+     "t": "La metta sul fianco, in posizione laterale di sicurezza, e controlli che continui a respirare. Se smette, me lo dica subito.",
      "se": {
       "respira": [
        "Sì, respira normalmente"
       ]
-     }
+     },
+     "cat": "salvavita"
     },
     {
-     "t": "Restate vicino alla persona, non datele da bere né da mangiare e non spostatela se non è in pericolo.",
+     "t": "Resti vicino alla persona, non le dia da bere né da mangiare e non la sposti se non è in pericolo.",
      "se": {
       "cosciente": [
        "Sì, risponde"
       ]
-     }
+     },
+     "cat": "conservativa"
     },
     {
-     "t": "Mettete il telefono in vivavoce accanto a voi.",
+     "t": "Metta il telefono in vivavoce e lo appoggi vicino a lei.",
      "se": {
       "respira": [
        "No, o boccheggia",
        "Non so"
       ]
-     }
+     },
+     "cat": "generica"
     },
     {
-     "t": "Mandate qualcuno a prendere il defibrillatore: accendetelo e seguite la voce. Durante l'analisi e la scarica nessuno deve toccare la persona.",
+     "t": "Mandi qualcuno a prendere il defibrillatore: lo accenda e segua quello che dice la voce. Quando analizza e dà la scarica, nessuno deve toccare la persona.",
      "se": {
       "dae": [
        "C'è un DAE"
       ]
-     }
+     },
+     "cat": "salvavita"
     },
     {
-     "t": "Fate aprire il portone e mandate qualcuno in strada ad aspettare i soccorsi.",
+     "t": "Faccia aprire il portone e mandi qualcuno in strada ad aspettare i soccorsi.",
      "se": {
       "dae": [
        "Ci sono altre persone"
       ]
-     }
+     },
+     "cat": "arrivo"
     }
    ],
    "rcp": {
@@ -1194,12 +1286,12 @@
     },
     "frequenza": 110,
     "passi": [
-     "Mettete la persona a pancia in su, sul pavimento o su una superficie rigida.",
-     "Inginocchiatevi di fianco. Mettete il palmo di una mano al centro del petto e l'altra mano sopra, intrecciando le dita.",
-     "Braccia tese, spalle sopra le mani: spingete forte verso il basso, circa 5-6 centimetri, e lasciate risalire bene il petto.",
-     "Seguite il mio ritmo, contate ad alta voce con me e non fermatevi.",
-     "Continuate finché non arrivano i soccorsi, finché il defibrillatore non vi dice di fermarvi o finché la persona non si sveglia e respira normalmente.",
-     "Se c'è un'altra persona, datevi il cambio ogni 2 minuti senza interrompere le compressioni."
+     "Metta la persona a pancia in su, per terra o su una superficie dura.",
+     "Si inginocchi accanto a lei. Metta il palmo di una mano al centro del petto e l'altra mano sopra, con le dita intrecciate.",
+     "Braccia dritte, spalle sopra le mani: spinga forte verso il basso, circa cinque centimetri, e lasci risalire bene il petto.",
+     "Segua il mio ritmo e conti con me ad alta voce: uno, due, tre, quattro… Non si fermi.",
+     "Continui finché non arrivano i soccorsi, finché il defibrillatore non le dice di fermarsi o finché la persona non si sveglia e respira normalmente.",
+     "Se c'è un'altra persona, vi date il cambio ogni due minuti, senza fermare le compressioni."
     ]
    }
   },
@@ -1247,12 +1339,51 @@
    ],
    "istruzioni": [
     {
-     "t": "Mettetevi al sicuro e tenete lontane le altre persone."
+     "t": "Si metta al sicuro e tenga lontane le altre persone.",
+     "cat": "sicurezza"
     },
     {
-     "t": "Aspettate la squadra in un punto ben visibile e tenete libero l'accesso."
+     "t": "Aspetti la squadra in un punto ben visibile e lasci libero l'accesso.",
+     "cat": "arrivo"
     }
    ]
   }
- ]
+ ],
+ "apertura": {
+  "t": "Non verrò io, ma la squadra di soccorso è già partita. Ora le dirò esattamente cosa fare: mi ascolti con attenzione.",
+  "cat": "generica"
+ },
+ "finali": [
+  {
+   "t": "Tenga il telefono con sé e lasci la linea libera: potremmo richiamarla.",
+   "cat": "arrivo"
+  },
+  {
+   "t": "Se la situazione cambia, o se qualcuno si sente male, richiami subito il 112.",
+   "cat": "arrivo"
+  },
+  {
+   "t": "Non entri e non rientri nella zona pericolosa.",
+   "cat": "arrivo"
+  },
+  {
+   "t": "Tenga chiusi o legati gli animali.",
+   "cat": "arrivo"
+  },
+  {
+   "t": "Mandi qualcuno incontro ai soccorritori.",
+   "cat": "arrivo"
+  },
+  {
+   "t": "Faccia spostare le auto che possono intralciare l'arrivo e il posizionamento dei mezzi di soccorso.",
+   "cat": "arrivo"
+  }
+ ],
+ "categorie": {
+  "salvavita": "Salvavita",
+  "sicurezza": "Sicurezza",
+  "conservativa": "Conservativa",
+  "generica": "Generica",
+  "arrivo": "Arrivo soccorsi"
+ }
 }
