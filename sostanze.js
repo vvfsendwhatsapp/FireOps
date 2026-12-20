@@ -1,7 +1,9 @@
 /*!
  * FireOps VVF — sostanze.js — Pagina "Schede Sostanze Pericolose"
  * Dati:    db/sostanzepericolose.json (Numero scheda ICSC, Nome, Sinonimi, CAS, onu{numero, classe_adr,
- *          kemler, verificato, tipo_match})
+ *          kemler, verificato, tipo_match, controllo_adr})
+ *          db/adr.json (Tabella A ADR dalla banca dati BAM: per ogni ONU classe, gruppo, Kemler...;
+ *          si rigenera con script/adr.py)
  * Markup:  sostituisce il contenuto di #sostanze-pericolose .pagina-box (il vecchio combo di
  *          script.js resta staccato dalla pagina e non fa più nulla)
  * Stile:   style.css, sezione "SOSTANZE PERICOLOSE (sostanze.js)"
@@ -18,6 +20,7 @@
     const MAX_RISULTATI = 40;
     let dati = [];
     let selezionata = null;
+    let adr = null;          // { edizione, perOnu: Map(onu -> [voci]), voci: [] }
 
     const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
     // minuscolo, senza accenti e senza punteggiatura superflua: "Acido acetico" = "acido acetico"
@@ -107,6 +110,64 @@
         return { ok: true, acqua, righe };
     }
 
+    // ---------- Tabella A ADR ----------
+    function caricaAdr(dati) {
+        const col = dati.colonne;
+        const voci = dati.voci.map(r => {
+            const v = {};
+            col.forEach((c, i) => { v[c] = r[i]; });
+            v._nome = norm(`${v.nome} ${v.descrizione}`);
+            return v;
+        });
+        const perOnu = new Map();
+        voci.forEach(v => { if (!perOnu.has(v.onu)) perOnu.set(v.onu, []); perOnu.get(v.onu).push(v); });
+        return { edizione: dati.edizione, perOnu, voci };
+    }
+    const normKemler = k => String(k || "").toUpperCase().replace(/\s+/g, "");
+
+    // Confronto fra i due numeri letti sul pannello arancione e la Tabella A
+    function controlloPannello(onu, kemler) {
+        if (!adr || !/^[0-9]{4}$/.test(onu)) return "";
+        const righe = adr.perOnu.get(onu);
+        if (!righe) return `<div class="sp-controllo ko">⚠ L'ONU <strong>${esc(onu)}</strong> non esiste nella Tabella A (${esc(adr.edizione)}): ricontrolla il numero.</div>`;
+        const k = normKemler(kemler);
+        if (!k || !spiegaKemler(k)) return "";
+        const previsti = [...new Set(righe.map(r => normKemler(r.kemler)).filter(Boolean))];
+        if (previsti.includes(k)) return `<div class="sp-controllo ok">✓ Kemler ${esc(k)} e ONU ${esc(onu)} sono coerenti con l'${esc(adr.edizione)}.</div>`;
+        if (!previsti.length) return `<div class="sp-controllo ko">⚠ Per l'ONU ${esc(onu)} l'ADR non prevede un Kemler: ricontrolla i numeri letti sul pannello.</div>`;
+        return `<div class="sp-controllo ko">⚠ Kemler ${esc(k)} non previsto per l'ONU ${esc(onu)} (l'ADR prevede ${previsti.map(esc).join(" o ")}): ricontrolla i numeri letti sul pannello.</div>`;
+    }
+
+    const AMBIENTE = { "+": "pericoloso per l'ambiente", "E": "può essere pericoloso per l'ambiente" };
+    function rigaAdr(v) {
+        const extra = [];
+        if (v.gruppo) extra.push(`Gruppo imb. ${esc(v.gruppo)}`);
+        if (v.etichette) extra.push(`Etichette ${esc(v.etichette)}`);
+        if (v.gallerie && v.gallerie !== "-") extra.push(`Gallerie ${esc(v.gallerie)}`);
+        if (AMBIENTE[v.ambiente]) extra.push(AMBIENTE[v.ambiente]);
+        return `<div class="sp-adr-riga${v.stato ? " sp-adr-" + (v.stato === "vietato" ? "vietato" : "nonsogg") : ""}">
+            <div class="sp-adr-kem" title="Kemler (n° di identificazione del pericolo)">${v.kemler ? esc(v.kemler) : "—"}</div>
+            <div class="sp-adr-testo">
+                <div class="sp-adr-nome">${esc(v.nome)}${v.descrizione ? ` <span class="sp-adr-descr">${esc(v.descrizione)}</span>` : ""}</div>
+                <div class="sp-adr-sotto">${chipClasse(v.classe)} ${extra.join(" · ")}${v.stato === "vietato" ? ' · <strong>trasporto vietato</strong>' : ""}${v.stato === "non soggetto" ? " · non soggetto all'ADR" : ""}</div>
+            </div>
+        </div>`;
+    }
+    // Blocco con tutte le voci ADR di un numero ONU (lo stesso ONU può averne più d'una)
+    function bloccoAdr(onu, titolo) {
+        if (!adr) return "";
+        const righe = adr.perOnu.get(onu);
+        if (!righe) return "";
+        const max = 6;
+        const nessunKemler = righe.every(r => !r.kemler);
+        return `<div class="sp-adr">
+            <div class="sp-adr-titolo">${titolo || `ONU ${esc(onu)} — Tabella A ${esc(adr.edizione)}`}</div>
+            ${righe.slice(0, max).map(rigaAdr).join("")}
+            ${righe.length > max ? `<div class="sp-adr-altre">+ altre ${righe.length - max} voci con lo stesso numero</div>` : ""}
+            ${nessunKemler ? `<div class="sp-adr-altre">Nessun Kemler previsto: la merce non viaggia in cisterna né alla rinfusa (o è di classe 1).</div>` : ""}
+        </div>`;
+    }
+
     // ---------- ricerca ----------
     function indicizza(lista) {
         lista.forEach(s => {
@@ -150,6 +211,22 @@
         return risultati.sort((a, b) => b[0] - a[0]).map(r => r[1]);
     }
 
+    function cercaAdr(testo) {
+        const parole = norm(testo).trim().split(/\s+/).filter(Boolean);
+        if (!parole.length) return [];
+        const visti = new Set();
+        return adr.voci.filter(v => {
+            if (!parole.every(w => v._nome.includes(w))) return false;
+            const k = v.onu + "|" + v.nome;
+            if (visti.has(k)) return false;
+            visti.add(k);
+            return true;
+        });
+    }
+    function rigaAdrConOnu(v) {
+        return rigaAdr(v).replace('<div class="sp-adr-nome">', `<div class="sp-adr-nome"><span class="sp-adr-onu">ONU ${esc(v.onu)}</span> `);
+    }
+
     function evidenzia(testo, q) {
         const t = String(testo || "");
         const parole = norm(q).trim().split(/\s+/).filter(w => w.length > 1);
@@ -175,9 +252,11 @@
         const col = COLORE_CLASSE[classe] || "#999";
         return `<span class="sp-chip sp-chip-classe" style="--sp-col:${col}" title="${esc(CLASSI[classe] || "")}">Classe ${esc(classe)}</span>`;
     }
+    const onuConfermato = s => !!(s.onu && (s.onu.verificato || s.onu.controllo_adr === "confermato"));
     function chipOnu(s) {
         if (!s._onu) return "";
-        return `<span class="sp-chip sp-chip-onu${s.onu.verificato ? "" : " da-verificare"}" title="${s.onu.verificato ? "Verificato" : "Abbinato in automatico, da verificare"}">ONU ${esc(s._onu)}</span>`;
+        const ok = onuConfermato(s);
+        return `<span class="sp-chip sp-chip-onu${ok ? " confermato" : " da-verificare"}" title="${ok ? "Confermato sulla Tabella A ADR" : "Abbinato in automatico, da verificare"}">ONU ${esc(s._onu)}</span>`;
     }
 
     function rigaRisultato(s, q) {
@@ -201,7 +280,7 @@
     function testoMessaggio(s) {
         const r = [`Sostanza: ${s.Nome}`];
         if (s.CAS) r.push(`CAS: ${s.CAS}`);
-        if (s._onu) r.push(`ONU: ${s._onu}${s.onu.classe_adr ? ` — Classe ADR ${s.onu.classe_adr}` : ""}${s.onu.verificato ? "" : " (da verificare)"}`);
+        if (s._onu) r.push(`ONU: ${s._onu}${s.onu.classe_adr ? ` — Classe ADR ${s.onu.classe_adr}` : ""}${onuConfermato(s) ? "" : " (da verificare)"}`);
         if (s.onu && s.onu.kemler) r.push(`Kemler: ${s.onu.kemler}`);
         r.push(`Scheda ICSC ${s.Numero}: ${linkIcsc(s.Numero)}`);
         return r.join("\n");
@@ -212,7 +291,8 @@
         if (!s) { box.innerHTML = ""; return; }
         const onu = s.onu || {};
         const classe = onu.classe_adr;
-        const kem = onu.kemler ? spiegaKemler(onu.kemler) : null;
+        const kemTutti = String(onu.kemler || "").split("/").map(k => k.trim()).filter(Boolean);
+        const kem = kemTutti.length === 1 ? spiegaKemler(kemTutti[0]) : null;
         let righeOnu;
         if (s._onu) {
             righeOnu = `<div class="sp-dati">
@@ -221,7 +301,10 @@
                 ${classe ? `<div><span class="sp-et">Classe ADR</span><span class="sp-val">${chipClasse(classe)} ${esc(CLASSI[classe] || "")}</span></div>` : ""}
             </div>
             ${kem && kem.ok ? `<ul class="sp-kemler-righe">${kem.acqua ? "<li class=\"sp-acqua\">X — reagisce pericolosamente con l'acqua</li>" : ""}${kem.righe.map(r => `<li>${r}</li>`).join("")}</ul>` : ""}
-            ${onu.verificato ? "" : `<div class="sp-avviso">⚠ Numero ONU e classe abbinati in automatico dal nome (${esc(onu.tipo_match || "match automatico")}): confrontali con il pannello arancione, il documento di trasporto o la scheda ERIC prima di usarli.</div>`}`;
+            ${onuConfermato(s)
+                ? `<div class="sp-nota-ok">✓ Numero ONU confermato sulla Tabella A ${esc(onu.edizione_adr || "ADR")}: il nome della sostanza corrisponde alla denominazione ADR.</div>`
+                : `<div class="sp-avviso">⚠ Numero ONU abbinato in automatico dal nome (${esc(onu.tipo_match || "match automatico")})${onu.controllo_adr === "nome diverso" ? ", e la denominazione ADR non coincide del tutto" : ""}: confrontalo con il pannello arancione, il documento di trasporto o la scheda ERIC prima di usarlo.</div>`}
+            ${bloccoAdr(s._onu, `Voci ADR per l'ONU ${esc(s._onu)}`)}`;
         } else {
             righeOnu = `<div class="sp-avviso sp-avviso-neutro">Numero ONU non abbinato a questa scheda: se la sostanza viaggia su strada, leggilo sul pannello arancione o sul documento di trasporto.</div>`;
         }
@@ -275,12 +358,15 @@
                     </div>
                 </div>
             </div>
+            <div id="sp-controllo"></div>
             <div id="sp-kemler-esito" class="sp-kemler-esito"></div>
+            <div id="sp-adr-onu"></div>
             <div id="sp-dettaglio" class="sp-dettaglio"></div>
             <div id="sp-stato" class="sp-stato"></div>
             <div id="sp-risultati" class="sp-risultati"></div>
+            <div id="sp-adr-nome"></div>
             <div class="sp-piede">
-                <span id="sp-copertura">Caricamento schede…</span>
+                <span><span id="sp-copertura">Caricamento schede…</span><span id="sp-fonte-adr"></span></span>
                 <button type="button" class="sp-btn sp-btn-reset" id="sp-reset">↺ Reset dati</button>
             </div>
         </div>`;
@@ -288,6 +374,7 @@
         const el = id => box.querySelector("#" + id);
         const inCerca = el("sp-cerca"), inKem = el("sp-kemler"), inOnu = el("sp-onu");
         const boxRis = el("sp-risultati"), boxStato = el("sp-stato"), boxDett = el("sp-dettaglio"), boxKem = el("sp-kemler-esito");
+        const boxAdr = el("sp-adr-onu"), boxAdrNome = el("sp-adr-nome"), boxCtrl = el("sp-controllo");
         let ultimi = [];
 
         function aggiornaRisultati() {
@@ -295,11 +382,26 @@
             if (!dati.length) { boxRis.innerHTML = ""; return; }
             if (!q) {
                 ultimi = [];
+                boxAdr.innerHTML = "";
+                boxAdrNome.innerHTML = "";
                 boxRis.innerHTML = "";
                 boxStato.innerHTML = selezionata ? "" : `<p class="sp-vuoto">Scrivi il nome della sostanza oppure i numeri del pannello arancione.</p>`;
                 return;
             }
             ultimi = cerca(q);
+            const qOnu = /^[0-9]{4}$/.test(q) ? q : "";
+            const adrNumero = qOnu ? bloccoAdr(qOnu) : "";
+            const adrNome = !qOnu && adr && norm(q).length >= 3 ? cercaAdr(q) : [];
+            const htmlAdrNome = adrNome.length ? `<div class="sp-adr"><div class="sp-adr-titolo">Voci ADR con questo nome (denominazione inglese)</div>${adrNome.slice(0, 8).map(rigaAdrConOnu).join("")}${adrNome.length > 8 ? `<div class="sp-adr-altre">+ altre ${adrNome.length - 8}</div>` : ""}</div>` : "";
+            // se la scheda aperta ha già questo ONU, le voci ADR sono nel riepilogo: niente doppione
+            boxAdr.innerHTML = adrNumero && !(selezionata && selezionata._onu === qOnu) ? adrNumero : "";
+            boxAdrNome.innerHTML = htmlAdrNome;
+            if (!ultimi.length && (adrNumero || htmlAdrNome)) {
+                boxStato.innerHTML = `<div class="sp-vuoto">Nessuna scheda ICSC per «${esc(q)}»${adrNumero ? ", ma il numero è nella Tabella A ADR qui sopra" : ""}.
+                    <div class="sp-azioni"><a class="sp-btn" href="${linkIcscRicerca(q)}" target="_blank" rel="noopener">🌐 Cerca su ILO</a></div></div>`;
+                boxRis.innerHTML = "";
+                return;
+            }
             if (!ultimi.length) {
                 const soloOnu = /^[0-9]{4}$/.test(q);
                 boxStato.innerHTML = `<div class="sp-vuoto">Nessuna scheda trovata per «${esc(q)}».${soloOnu ? " Il numero ONU è abbinato solo a una parte delle schede: prova le schede ERIC, che cercano per ONU." : ""}
@@ -321,7 +423,9 @@
             boxDett.scrollIntoView({ block: "nearest", behavior: "smooth" });
         }
 
+        function aggiornaControllo() { boxCtrl.innerHTML = controlloPannello(inOnu.value.trim(), inKem.value.trim()); }
         function aggiornaKemler() {
+            aggiornaControllo();
             const v = inKem.value.trim();
             if (!v) { boxKem.innerHTML = ""; return; }
             const k = spiegaKemler(v);
@@ -347,6 +451,7 @@
             inOnu.value = inOnu.value.replace(/[^0-9]/g, "");
             inCerca.value = inOnu.value;
             aggiornaRisultati();
+            aggiornaControllo();
             const esatti = ultimi.filter(s => s._onu === inOnu.value);
             if (inOnu.value.length === 4 && esatti.length === 1) scegli(esatti[0]);
         });
@@ -379,12 +484,22 @@
         });
 
         const v = window.FIREOPS_VERSIONE || Date.now();
+        fetch(`db/adr.json?v=${v}`)
+            .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+            .then(d => {
+                adr = caricaAdr(d);
+                el("sp-fonte-adr").innerHTML = ` · Tabella A ${esc(adr.edizione)}: ${adr.perOnu.size} numeri ONU (fonte BAM, banca dati GEFAHRGUT)`;
+                aggiornaRisultati();
+                aggiornaControllo();
+                if (selezionata) renderDettaglio(boxDett);
+            })
+            .catch(err => console.error("Sostanze pericolose: Tabella A ADR non disponibile", err));
         fetch(`db/sostanzepericolose.json?v=${v}`)
             .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
             .then(lista => {
                 dati = indicizza(Array.isArray(lista) ? lista : []);
                 const nCas = dati.filter(s => s._cas).length, nOnu = dati.filter(s => s._onu).length;
-                el("sp-copertura").innerHTML = `${dati.length} schede ICSC (ILO/OMS) · CAS presente in ${nCas} · ONU abbinato in automatico a ${nOnu}`;
+                el("sp-copertura").innerHTML = `${dati.length} schede ICSC (ILO/OMS) · CAS in ${nCas} · ONU in ${nOnu} (${dati.filter(onuConfermato).length} confermati su ADR)`;
                 aggiornaRisultati();
             })
             .catch(err => {

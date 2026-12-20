@@ -9993,3 +9993,23 @@ body.pros-pop-aperto { overflow: hidden; }
     .sp-targa input:first-child { border-bottom: 0; border-right: 3px solid #111; }
     .sp-azioni .sp-btn { flex: 1 1 100%; justify-content: center; }
 }
+/* Sostanze pericolose: voci della Tabella A ADR e controllo del pannello arancione */
+.sp-controllo { margin-top: 12px; padding: 9px 12px; border-radius: 6px; font-size: 14px; color: var(--text-main); }
+.sp-controllo.ok { background: rgba(46, 160, 67, .14); border: 1px solid #3fb35a; }
+.sp-controllo.ko { background: rgba(175, 43, 30, .16); border: 1px solid var(--danger-color); }
+.sp-chip-onu.confermato { border-color: #3fb35a; color: #3fb35a; background: rgba(46, 160, 67, .12); }
+.sp-chip-onu.confermato::before { content: "✓ "; font-family: sans-serif; }
+.sp-nota-ok { margin-top: 10px; font-size: 13px; color: #3fb35a; }
+.sp-adr { margin-top: 12px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--dark-color); overflow: hidden; }
+.sp-adr-titolo { padding: 7px 11px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); background: var(--surface-color); border-bottom: 1px solid var(--border-color); }
+.sp-adr-riga { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px 11px; border-top: 1px solid var(--border-color); }
+.sp-adr-titolo + .sp-adr-riga { border-top: 0; }
+.sp-adr-kem { text-align: center; font: bold 19px/1.2 "Arial Narrow", Arial, sans-serif; color: #111; background: #f47b20; border: 3px solid #111; border-radius: 3px; padding: 3px 2px; }
+.sp-adr-nome { font-size: 13.5px; font-weight: bold; color: var(--text-main); overflow-wrap: anywhere; }
+.sp-adr-descr { font-weight: normal; color: var(--text-muted); }
+.sp-adr-onu { font-family: "Courier New", monospace; color: var(--primary-color); margin-right: 4px; }
+.sp-adr-sotto { font-size: 12.5px; color: var(--text-muted); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.sp-adr-vietato .sp-adr-sotto strong { color: var(--danger-color); }
+.sp-adr-nonsogg { opacity: .7; }
+.sp-adr-altre { padding: 6px 11px; font-size: 12.5px; color: var(--text-muted); border-top: 1px solid var(--border-color); }
+.sp-scheda .sp-adr { background: var(--surface-color); }
