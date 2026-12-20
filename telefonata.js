@@ -17,6 +17,10 @@
     const CHIAVE = "fireops-telefonata";
     const PASSI = ["Tipologia", "Domande chiave", "Istruzioni, testo SO115 e chiamante"];
     let protocolli = [], tipologie = [], perCodice = new Map();
+    // Categorie STAT-Ri nell'ordine in cui servono più spesso in sala; 0 e 99 sono esiti, non chiamate
+    const ORDINE_GRUPPI = ["1", "4", "9", "7", "8", "6", "10", "5", "3", "2", "90"];
+    const ICONA_GRUPPO = { "1": "🔥", "4": "🚗", "9": "🆘", "7": "💧", "8": "🧰", "6": "🏚️", "10": "☣️", "5": "📦", "3": "⚓", "2": "✈️", "90": "🛟" };
+    let filtro = "";
     let st = nuovoStato();
     let box = null, timer = 0;
 
@@ -24,7 +28,7 @@
 
     function nuovoStato() {
         return { inizio: Date.now(), passo: 0, chiamante: { nome: "", tel: "" },
-            prot: "", codice: "", risposte: {}, dette: {}, testo: null };
+            prot: "", base: "", gruppo: "", codice: "", risposte: {}, dette: {}, testo: null };
     }
     function salva() { try { sessionStorage.setItem(CHIAVE, JSON.stringify(st)); } catch (e) { /* niente */ } }
     function carica() {
@@ -42,9 +46,13 @@
         domandeVisibili(p).forEach(d => (d.opzioni || []).forEach(o => { if (lista(st.risposte[d.id]).includes(o.t)) out.push(o); }));
         return out;
     }
+    // Protocollo (domande guidate) collegato a un codice STAT-Ri; senza protocollo: domande generiche
+    function protocolloPer(codice) {
+        return protocolli.find(p => p.codice === codice || (p.alternative || []).includes(codice)) || protocolli.find(p => p.id === "altro");
+    }
     function codiceAutomatico(p) {
         if (!p) return "";
-        let c = p.codice;
+        let c = st.base || p.codice;
         opzioniScelte(p).forEach(o => { if (o.codice) c = o.codice; });
         return c;
     }
@@ -87,7 +95,7 @@
                 <button type="button" class="tel-nb tel-nb-avanti" data-az="avanti" ${puoAvanti ? "" : "disabled"}>Avanti ▶</button>
             </div>
             <div class="tel-passi">${PASSI.map((n, i) => `<button type="button" class="tel-passo${i === st.passo ? " on" : i < st.passo ? " done" : ""}" data-passo="${i}" title="${esc(n)}" aria-label="${esc(n)}"></button>`).join("")}</div>
-            ${p && st.passo > 0 ? `<div class="tel-testata">${esc(p.icona)} <strong>${esc(descrTipologia(codiceAttivo()))}</strong></div>` : ""}
+            ${p && st.passo > 0 ? `<div class="tel-testata">${esc(p.id === "altro" ? (ICONA_GRUPPO[(perCodice.get(codiceAttivo()) || {gruppo: {}}).gruppo.codice] || p.icona) : p.icona)} <strong>${esc(descrTipologia(codiceAttivo()))}</strong></div>` : ""}
             <div class="tel-corpo">${[passoTipologia, passoDomande, passoFinale][st.passo]()}</div>
             <div class="tel-piede">
                 <span>Bozza da validare: domande e istruzioni scritte per FireOps · tipologie STAT-Ri</span>
@@ -100,12 +108,45 @@
     function campo(id, etichetta, valore, extra) {
         return `<label class="tel-et" for="tel-${id}">${etichetta}</label><input id="tel-${id}" data-chiamante="${id}" value="${esc(valore)}" autocomplete="off" ${extra || ""}>`;
     }
+    function gruppi() {
+        const m = new Map();
+        tipologie.forEach(t => {
+            const g = t.gruppo || { codice: "", descrizione: "Altro" };
+            if (!ORDINE_GRUPPI.includes(g.codice)) return;
+            if (!m.has(g.codice)) m.set(g.codice, { codice: g.codice, nome: g.descrizione, tipi: [] });
+            m.get(g.codice).tipi.push(t);
+        });
+        return ORDINE_GRUPPI.filter(c => m.has(c)).map(c => m.get(c));
+    }
+    const guidata = codice => { const p = protocolloPer(codice); return p && p.id !== "altro"; };
+    function bottoneTipologia(t) {
+        return `<button type="button" class="tel-tipo${t.codice === st.base ? " on" : ""}" data-cod="${esc(t.codice)}">
+            <span class="tel-tipo-cod">${esc(t.codice)}</span>
+            <span><strong>${esc(t.descrizione)}</strong><small>${guidata(t.codice) ? "★ domande guidate" : "domande generiche"}</small></span>
+        </button>`;
+    }
+    function elencoTipologie() {
+        const q = filtro.trim().toLowerCase();
+        if (q) {
+            const ok = gruppi().flatMap(g => g.tipi).filter(t => t.codice === q || `${t.codice} ${t.descrizione} ${t.gruppo.descrizione}`.toLowerCase().includes(q));
+            return ok.length ? `<div class="tel-tipi">${ok.map(bottoneTipologia).join("")}</div>` : `<p class="tel-nota">Nessuna tipologia per «${esc(filtro)}».</p>`;
+        }
+        const g = gruppi().find(x => x.codice === st.gruppo);
+        if (g) {
+            const tipi = [...g.tipi].sort((a, b) => guidata(b.codice) - guidata(a.codice));
+            return `<button type="button" class="tel-btn tel-indietro-cat" data-gruppo="">← Tutte le categorie</button>
+                <div class="tel-cat-titolo">${ICONA_GRUPPO[g.codice] || ""} ${esc(g.nome)}</div>
+                <div class="tel-tipi">${tipi.map(bottoneTipologia).join("")}</div>`;
+        }
+        return `<div class="tel-tipi">${gruppi().map(x => `<button type="button" class="tel-tipo tel-cat" data-gruppo="${esc(x.codice)}">
+            <span class="tel-tipo-ic">${ICONA_GRUPPO[x.codice] || "📋"}</span>
+            <span><strong>${esc(x.nome)}</strong><small>${x.tipi.length} tipologie${x.tipi.some(t => guidata(t.codice)) ? " · ★ con domande guidate" : ""}</small></span>
+        </button>`).join("")}</div>`;
+    }
     function passoTipologia() {
-        return `<p class="tel-guida">Che cosa sta succedendo? Dove: lo hai già in SO115.</p>
-            <div class="tel-tipi">${protocolli.map(p => `<button type="button" class="tel-tipo${p.id === st.prot ? " on" : ""}" data-prot="${esc(p.id)}">
-                <span class="tel-tipo-ic">${esc(p.icona)}</span>
-                <span><strong>${esc(p.nome)}</strong><small>${p.codice ? esc(descrTipologia(p.codice)) : "scegli il codice STAT-Ri al passo dopo"}</small></span>
-            </button>`).join("")}</div>`;
+        return `<p class="tel-guida">Che cosa sta succedendo? Scegli la categoria e poi la tipologia STAT-Ri, oppure cercala.</p>
+            <input type="search" id="tel-filtro" placeholder="Cerca tipologia (es. gas, ascensore, 28)" value="${esc(filtro)}" autocomplete="off">
+            <div id="tel-elenco" class="tel-elenco">${elencoTipologie()}</div>`;
     }
     function selectCodice() {
         const auto = codiceAutomatico(prot());
@@ -215,7 +256,7 @@
                 if (a === "avanti") return vai(st.passo + 1);
                 if (a === "nuova") {
                     if (st.prot || st.chiamante.tel || st.chiamante.nome) { if (!confirm("Azzerare la chiamata in corso e iniziarne una nuova?")) return; }
-                    st = nuovoStato(); salva(); render(); return;
+                    st = nuovoStato(); filtro = ""; salva(); render(); return;
                 }
                 if (a === "messaggistica") { return passaAMessaggistica(); }
                 if (a === "rigenera") { st.testo = testoSO115(); salva(); render(); return; }
@@ -230,9 +271,21 @@
             }
             const ps = t.closest("[data-passo]");
             if (ps) { const n = +ps.dataset.passo; if (n < 1 || prot()) vai(n); return; }
-            const pr = t.closest("[data-prot]");
-            if (pr) {
-                if (st.prot !== pr.dataset.prot) { st.prot = pr.dataset.prot; st.risposte = {}; st.dette = {}; st.codice = ""; }
+            const gr = t.closest("[data-gruppo]");
+            if (gr) { st.gruppo = gr.dataset.gruppo; salva(); box.querySelector("#tel-elenco").innerHTML = elencoTipologie(); return; }
+            const tc = t.closest("[data-cod]");
+            if (tc) {
+                const cod = tc.dataset.cod, p = protocolloPer(cod);
+                if (st.base !== cod) {
+                    st.base = cod; st.gruppo = (perCodice.get(cod) || { gruppo: {} }).gruppo.codice || st.gruppo;
+                    if (st.prot !== p.id) { st.risposte = {}; st.dette = {}; }
+                    st.prot = p.id; st.codice = "";
+                    // la tipologia scelta risponde già alla domanda che la individua (es. 365 → "Cassonetto o rifiuti")
+                    p.domande.forEach(d => (d.opzioni || []).forEach(o => {
+                        if (o.codice === cod) st.risposte[d.id] = d.multi ? [...new Set(lista(st.risposte[d.id]).concat(o.t))] : o.t;
+                    }));
+                }
+                filtro = "";
                 return vai(1);
             }
             const op = t.closest(".tel-op");
@@ -249,6 +302,7 @@
         });
         box.addEventListener("input", e => {
             const t = e.target;
+            if (t.id === "tel-filtro") { filtro = t.value; box.querySelector("#tel-elenco").innerHTML = elencoTipologie(); return; }
             if (t.dataset.chiamante) {
                 st.chiamante[t.dataset.chiamante] = t.value;
                 // aggiorna solo la riga CHIAMANTE del testo, senza perdere le correzioni fatte a mano

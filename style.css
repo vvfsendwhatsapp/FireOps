@@ -10074,3 +10074,7 @@ body.pros-pop-aperto { overflow: hidden; }
 }
 .tel-chiamante { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--border-color); }
 .tel-btn:disabled { opacity: .4; cursor: default; }
+.tel-elenco { margin-top: 10px; }
+.tel-tipo-cod { flex: none; min-width: 38px; text-align: center; font: bold 14px "Courier New", monospace; color: var(--primary-color); }
+.tel-cat-titolo { margin: 10px 0 8px; font-size: 15px; font-weight: bold; color: var(--text-main); }
+.tel-indietro-cat { min-height: 34px; font-size: 13px; }

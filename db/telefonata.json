@@ -48,7 +48,7 @@
    ]
   },
   {
-   "id": "stradale", "nome": "Incidente stradale", "icona": "🚗", "codice": "10", "alternative": ["11", "12", "314"],
+   "id": "stradale", "nome": "Incidente stradale", "icona": "🚗", "codice": "10", "alternative": ["11", "12", "314", "302"],
    "domande": [
     {"id": "veicoli", "tipo": "numero", "testo": "Quanti veicoli sono coinvolti?"},
     {"id": "tipo", "multi": true, "testo": "Che veicoli sono?", "opzioni": [
