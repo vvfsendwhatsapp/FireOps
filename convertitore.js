@@ -1771,6 +1771,11 @@ document.addEventListener("fireops:comando-attivo-cambiato", (e) => {
     //    formato in ingresso: si riparte da zero.
     // ==========================================================
     function azzeraPercorso({ mantieniTipologia = true } = {}) {
+        tokenPercorsoCarta++;   // un percorso ancora in calcolo non deve più comparire
+        try {
+            if (layerAnteprimaPercorso && coordMappaLeaflet) coordMappaLeaflet.removeLayer(layerAnteprimaPercorso);
+            layerAnteprimaPercorso = null;
+        } catch (err) { /* anteprima non ancora definita */ }
         modalitaPercorsoAttiva = false;
         ultimoPuntoPartenza = null;
         popupPuntoPartenza = null;
@@ -2788,7 +2793,7 @@ assign initialcost =
 
     // Calcolo puro, senza disegnare: lo usano sia il percorso sulla carta sia
     // l'elenco delle Sedi di primo intervento, così i tempi sono identici.
-    async function calcolaTrattiSoccorso(latP, lonP, latT, lonT, modalita = "soccorso") {
+    async function calcolaTrattiSoccorso(latP, lonP, latT, lonT, modalita = "soccorso", anteprima = null) {
         const conMezzo = modalita !== "piedi";
         const conPiedi = modalita !== "auto";
 
@@ -2798,6 +2803,8 @@ assign initialcost =
         //     a piedi si rifà solo se il camion ha dovuto cambiare strada.
         const usaCamion = modalita === "soccorso" || veicoloScelto === "camion";
         const grezzo = conMezzo ? await trattoMezzoGrezzo(latP, lonP, latT, lonT) : null;
+        // Percorso rapido (solo mezzo) subito sulla carta, mentre si completa il resto
+        if (grezzo && anteprima) { try { anteprima(grezzo); } catch (err) { console.warn("Anteprima percorso:", err); } }
         const fineGrezza = fineDelTratto(grezzo, latP, lonP);
         const restoGrezzo = distanzaKmHaversine(fineGrezza.lat, fineGrezza.lon, latT, lonT) * 1000;
         const [esitoMezzo, piediGrezzi] = await Promise.all([
@@ -2897,13 +2904,44 @@ assign initialcost =
     // del camion) trova un tempo diverso, il riquadro lo segnala
     let tempoAttesoDaElenco = null;   // { lat, lon, minuti } oppure null
 
+    // Anteprima: il tratto col mezzo appena BRouter risponde, tratteggiato,
+    // con tempo e km; il percorso completo (controllo camion, tratto a piedi,
+    // avanzamento del mezzo) lo sostituisce appena pronto.
+    let layerAnteprimaPercorso = null;
+    function disegnaAnteprimaPercorso(grezzo, latP, lonP, latT, lonT, modalita, token) {
+        if (token !== tokenPercorsoCarta || !coordMappaLeaflet) return;
+        const coord = coordinatePercorso(grezzo.geojson);
+        if (!coord.length) return;
+        if (layerAnteprimaPercorso) coordMappaLeaflet.removeLayer(layerAnteprimaPercorso);
+        if (coordLineaPercorso) { coordMappaLeaflet.removeLayer(coordLineaPercorso); coordLineaPercorso = null; }
+        const ll = coord.map(c => [c[1], c[0]]);
+        layerAnteprimaPercorso = L.layerGroup([
+            L.polyline(ll, { color: "#ffffff", weight: 7, opacity: 0.6 }),
+            L.polyline(ll, { color: COLORE_SQUADRA, weight: 4, opacity: 0.95, dashArray: "10 8" }),
+        ]).addTo(coordMappaLeaflet);
+        coordMappaLeaflet.fitBounds(L.latLngBounds(ll.concat([[latT, lonT]])), { padding: [30, 30] });
+        const km = (lunghezzaM(grezzo.geojson) / 1000).toFixed(1);
+        aggiornaOverlayPercorso(null, {
+            titolo: "⚡ Percorso rapido (solo mezzo)",
+            azimut: calcolaAzimut(latP, lonP, latT, lonT),
+            distanzaAriaKm: distanzaKmHaversine(latP, lonP, latT, lonT),
+            distanzaKm: parseFloat(km),
+            tempoMin: minutiMezzo(grezzo),
+            avviso: modalita === "soccorso"
+                ? "⏳ Percorso di soccorso in calcolo (sottopassi, tratto a piedi)…"
+                : "⏳ Verifica sottopassi in corso…",
+        });
+    }
+
     async function calcolaPercorsoSoccorso(latP, lonP, latT, lonT, azimut, distanzaAriaKm, promessaQuote, modalita = "soccorso") {
         ultimoErroreBRouter = "";
         const uscita = (uscitaPartenza && Math.abs(uscitaPartenza.lat - latP) < 1e-7
             && Math.abs(uscitaPartenza.lon - lonP) < 1e-7) ? uscitaPartenza : null;
         const mioToken = tokenPercorsoCarta;
-        const r = await calcolaTrattiSoccorso(latP, lonP, latT, lonT, modalita);
+        const r = await calcolaTrattiSoccorso(latP, lonP, latT, lonT, modalita,
+            modalita === "piedi" ? null : (grezzo) => disegnaAnteprimaPercorso(grezzo, latP, lonP, latT, lonT, modalita, mioToken));
         if (mioToken !== tokenPercorsoCarta) return;   // nel frattempo è stata scelta un'altra partenza
+        if (layerAnteprimaPercorso && coordMappaLeaflet) { coordMappaLeaflet.removeLayer(layerAnteprimaPercorso); layerAnteprimaPercorso = null; }
         const { conMezzo, auto, controlloCamion, coordAuto, fineAuto, restanteM, coordPiedi,
                 haCambio, fermoPrima, sbarre, kmAuto, kmPiedi, minAuto, minPiedi } = r;
 
