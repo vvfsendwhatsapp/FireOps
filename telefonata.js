@@ -30,7 +30,7 @@
 
     function nuovoStato() {
         return { inizio: Date.now(), passo: 0, chiamante: { nome: "", tel: "" },
-            prot: "", base: "", gruppo: "", codice: "", risposte: {}, dette: {}, testo: null, rcp: null };
+            prot: "", base: "", gruppo: "", codice: "", risposte: {}, conf: {}, modifica: "", dette: {}, testo: null, rcp: null };
     }
     function salva() { try { sessionStorage.setItem(CHIAVE, JSON.stringify(st)); } catch (e) { /* niente */ } }
     function carica() {
@@ -238,14 +238,54 @@
         const c = critici();
         return c.length ? `<div class="tel-crit"><div class="tel-ist-t">⚠ Elementi critici</div><ul>${c.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
     }
+    // Domande una alla volta: quelle già fatte restano come riga riassuntiva (toccandola si corregge),
+    // sotto compare solo la domanda corrente; le successive arrivano man mano.
+    const fatta = d => !!(st.conf || {})[d.id];
+    function domandaCorrente(p) {
+        const vis = domandeVisibili(p);
+        if (st.modifica) { const d = vis.find(x => x.id === st.modifica); if (d) return d; }
+        return vis.find(d => !fatta(d)) || null;
+    }
+    function rigaFatta(d) {
+        const v = lista(st.risposte[d.id]).join(", ");
+        const crit = (d.opzioni || []).some(o => o.critico && lista(st.risposte[d.id]).includes(o.t));
+        return `<button type="button" class="tel-fatta${crit ? " crit" : ""}" data-riapri="${esc(d.id)}" title="Tocca per cambiare la risposta">
+            <span class="tel-fatta-d">${esc(d.testo)}</span><span class="tel-fatta-r">${v ? esc(v) : "— saltata"}</span><span class="tel-fatta-e" aria-hidden="true">✎</span></button>`;
+    }
+    function domandaAttiva(d, n, tot) {
+        const v = st.risposte[d.id];
+        const libera = d.tipo === "testo" || d.tipo === "numero";
+        const conferma = libera || d.multi;
+        return `<div class="tel-dom tel-dom-attiva" id="tel-dom-attiva">
+            <div class="tel-dom-n">Domanda ${n} di ${tot}</div>
+            ${rigaDomanda(d).replace(/^<div class="tel-dom[^"]*">/, "<div>")}
+            <div class="tel-azioni">
+                ${conferma ? `<button type="button" class="tel-btn tel-btn-prim" data-conferma="${esc(d.id)}" ${d.multi && !lista(v).length ? "disabled" : ""}>${libera ? "Avanti ▶" : "Fatto ▶"}</button>` : ""}
+                <button type="button" class="tel-btn" data-salta="${esc(d.id)}">Salta</button>
+            </div>
+        </div>`;
+    }
     function passoDomande() {
         const p = prot();
         if (!p) return `<p class="tel-guida">Scegli prima la tipologia.</p>`;
+        const vis = domandeVisibili(p), cor = domandaCorrente(p);
+        const prima = cor ? vis.slice(0, vis.indexOf(cor)) : vis;
+        const dopoFatte = cor && st.modifica ? vis.slice(vis.indexOf(cor) + 1).filter(fatta) : [];
+        const fine = !cor ? `<div class="tel-finite">✓ Domande completate · <a href="#" data-az="avanti">vai a istruzioni e testo SO115</a></div><div class="tel-dom">${selectCodice()}</div>` : "";
         // in arresto la RCP guidata va in cima, sopra le domande
         return `${bloccoRcp()}<div class="tel-due">
-            <div>${domandeVisibili(p).map(rigaDomanda).join("")}<div class="tel-dom">${selectCodice()}</div></div>
+            <div>${prima.map(rigaFatta).join("")}${cor ? domandaAttiva(cor, vis.indexOf(cor) + 1, vis.length) : ""}${dopoFatte.map(rigaFatta).join("")}${fine}</div>
             <div class="tel-lato">${bloccoCritici()}${bloccoIstruzioni(false)}</div>
         </div>`;
+    }
+    const d0 = () => "";
+    function chiudiDomanda(id) {
+        st.conf = st.conf || {}; st.conf[id] = true;
+        if (st.modifica === id) st.modifica = "";
+        if (rcp.on && !rcpAttiva()) fermaRcp();
+        salva(); render();
+        const a = box.querySelector("#tel-dom-attiva");
+        if (a) { a.scrollIntoView({ block: "nearest" }); const i = a.querySelector(".tel-risp-in"); if (i) i.focus({ preventScroll: true }); }
     }
     function passoFinale() {
         if (st.testo == null) st.testo = testoSO115();
@@ -312,6 +352,7 @@
             const t = e.target;
             const az = t.closest("[data-az]");
             if (az) {
+                if (az.tagName === "A") e.preventDefault();
                 const a = az.dataset.az;
                 if (a === "indietro") return vai(st.passo - 1);
                 if (a === "avanti") return vai(st.passo + 1);
@@ -340,11 +381,11 @@
                 const cod = tc.dataset.cod, p = protocolloPer(cod);
                 if (st.base !== cod) {
                     st.base = cod; st.gruppo = (perCodice.get(cod) || { gruppo: {} }).gruppo.codice || st.gruppo;
-                    if (st.prot !== p.id) { st.risposte = {}; st.dette = {}; }
+                    if (st.prot !== p.id) { st.risposte = {}; st.dette = {}; st.conf = {}; st.modifica = ""; }
                     st.prot = p.id; st.codice = "";
                     // la tipologia scelta risponde già alla domanda che la individua (es. 365 → "Cassonetto o rifiuti")
                     p.domande.forEach(d => (d.opzioni || []).forEach(o => {
-                        if (o.codice === cod) st.risposte[d.id] = d.multi ? [...new Set(lista(st.risposte[d.id]).concat(o.t))] : o.t;
+                        if (o.codice === cod) { st.risposte[d.id] = d.multi ? [...new Set(lista(st.risposte[d.id]).concat(o.t))] : o.t; (st.conf = st.conf || {})[d.id] = true; }
                     }));
                 }
                 filtro = "";
@@ -356,12 +397,21 @@
                 if (d.multi) {
                     const l = lista(st.risposte[d.id]);
                     st.risposte[d.id] = l.includes(v) ? l.filter(x => x !== v) : l.concat(v);
-                } else {
-                    st.risposte[d.id] = st.risposte[d.id] === v ? "" : v;
+                    if (rcp.on && !rcpAttiva()) fermaRcp();
+                    salva(); render(); return;
                 }
-                if (rcp.on && !rcpAttiva()) fermaRcp();
-                salva(); render(); return;
+                st.risposte[d.id] = v;   // scelta singola: si passa subito alla domanda dopo
+                return chiudiDomanda(d.id);
             }
+            const ri = t.closest("[data-riapri]");
+            if (ri) { st.modifica = ri.dataset.riapri; salva(); render(); const a = box.querySelector("#tel-dom-attiva"); if (a) a.scrollIntoView({ block: "nearest" }); return; }
+            const cf = t.closest("[data-conferma]");
+            if (cf) return chiudiDomanda(cf.dataset.conferma);
+            const sl = t.closest("[data-salta]");
+            if (sl) { st.risposte[sl.dataset.salta] = d0(sl.dataset.salta); return chiudiDomanda(sl.dataset.salta); }
+        });
+        box.addEventListener("keydown", e => {
+            if (e.key === "Enter" && e.target.classList.contains("tel-risp-in")) { e.preventDefault(); chiudiDomanda(e.target.dataset.dom); }
         });
         box.addEventListener("input", e => {
             const t = e.target;

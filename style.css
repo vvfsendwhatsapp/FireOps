@@ -10095,3 +10095,17 @@ body.pros-pop-aperto { overflow: hidden; }
 .tel-rcp ol { margin: 6px 0 0; padding-left: 20px; }
 .tel-rcp li { margin: 5px 0; font-size: 14.5px; line-height: 1.4; color: var(--text-main); }
 @media (prefers-reduced-motion: reduce) { .tel-rcp-cerchio.batte { animation: none; outline: 3px solid #fff; } }
+/* Gestore telefonata: domande una alla volta */
+.tel-fatta { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; width: 100%; margin: 0 0 6px; padding: 7px 10px; text-align: left; font: inherit; color: var(--text-main); background: var(--dark-color); border: 1px solid var(--border-color); border-left: 3px solid #3fb35a; border-radius: 6px; cursor: pointer; }
+.tel-fatta.crit { border-left-color: var(--danger-color); }
+.tel-fatta:hover { border-color: var(--primary-color); }
+.tel-fatta-d { grid-column: 1; font-size: 12.5px; color: var(--text-muted); }
+.tel-fatta-r { grid-column: 1; font-size: 14px; font-weight: bold; }
+.tel-fatta-e { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--text-muted); }
+.tel-dom-attiva { margin: 4px 0 10px; padding: 12px; border: 2px solid var(--primary-color); border-radius: 8px; background: var(--light-bg); animation: tel-entra .25s ease-out; }
+.tel-dom-attiva .tel-dom-t { font-size: 16.5px; }
+.tel-dom-n { font-size: 11.5px; font-weight: bold; text-transform: uppercase; letter-spacing: .05em; color: var(--primary-color); margin-bottom: 6px; }
+@keyframes tel-entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tel-dom-attiva { animation: none; } }
+.tel-finite { margin: 8px 0; padding: 10px 12px; border-radius: 8px; font-weight: bold; color: #3fb35a; border: 1px solid #3fb35a; background: rgba(46, 160, 67, .1); }
+.tel-finite a { color: var(--primary-color); }
