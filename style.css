@@ -10072,3 +10072,5 @@ body.pros-pop-aperto { overflow: hidden; }
     .tel-lato { position: static; }
     .tel-nb { padding: 0 10px; }
 }
+.tel-chiamante { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--border-color); }
+.tel-btn:disabled { opacity: .4; cursor: default; }
