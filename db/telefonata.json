@@ -1,0 +1,187 @@
+{
+ "nota": "Protocolli del Gestore telefonata (BIS). BOZZA da validare in Sala Operativa: testi scritti per FireOps, non presi dal protocollo FPDS/IAED. Codici e descrizioni delle tipologie da db/tipologieStatri.json (STAT-Ri). Ogni opzione può avere: codice (cambia la tipologia STAT-Ri proposta), critico (compare negli elementi critici e nel testo SO115). 'se' = la domanda o l'istruzione compare solo se la risposta indicata è fra quelle elencate.",
+ "protocolli": [
+  {
+   "id": "incendio", "nome": "Incendio", "icona": "🔥", "codice": "1", "alternative": ["2", "365"],
+   "domande": [
+    {"id": "cosa", "testo": "Che cosa sta bruciando?", "opzioni": [
+     {"t": "Appartamento o abitazione"}, {"t": "Canna fumaria o tetto"}, {"t": "Garage o cantina"},
+     {"t": "Capannone o attività"}, {"t": "Veicolo"}, {"t": "Cassonetto o rifiuti", "codice": "365"}, {"t": "Altro"}]},
+    {"id": "fiamme", "testo": "Si vedono fiamme o solo fumo?", "opzioni": [{"t": "Fiamme"}, {"t": "Solo fumo"}, {"t": "Non so"}]},
+    {"id": "persone", "testo": "Ci sono persone dentro o che non riescono a uscire?", "opzioni": [
+     {"t": "No, sono tutti fuori"}, {"t": "Sì", "critico": "Persone all'interno o bloccate"}, {"t": "Non so", "critico": "Presenza di persone non accertata"}]},
+    {"id": "feriti", "testo": "Ci sono feriti o persone intossicate dal fumo?", "opzioni": [
+     {"t": "No"}, {"t": "Sì", "critico": "Feriti o intossicati: allertare 118"}]},
+    {"id": "piano", "tipo": "testo", "testo": "A che piano? Quanti piani ha l'edificio?", "se": {"cosa": ["Appartamento o abitazione", "Capannone o attività"]}},
+    {"id": "pericoli", "testo": "Ci sono bombole di gas, serbatoi o sostanze pericolose vicino al fuoco?", "opzioni": [
+     {"t": "No"}, {"t": "Sì", "critico": "Bombole, serbatoi o sostanze pericolose coinvolte"}, {"t": "Non so"}]},
+    {"id": "estensione", "testo": "Il fuoco può raggiungere altri edifici o veicoli?", "opzioni": [
+     {"t": "No"}, {"t": "Sì", "critico": "Rischio di propagazione"}, {"t": "Non so"}]}
+   ],
+   "istruzioni": [
+    {"t": "Uscite subito e restate fuori: non rientrate per nessun motivo."},
+    {"t": "Chiudete le porte dietro di voi, senza chiuderle a chiave: rallentano fumo e fiamme."},
+    {"t": "Non usate l'ascensore, scendete dalle scale.", "se": {"cosa": ["Appartamento o abitazione", "Capannone o attività"]}},
+    {"t": "Se siete bloccati: chiudetevi in una stanza lontana dal fumo, mettete panni bagnati sotto la porta, affacciatevi alla finestra e fatevi vedere. Restate al telefono.", "se": {"persone": ["Sì", "Non so"]}},
+    {"t": "Allontanatevi dal veicolo e tenete lontani i curiosi: pneumatici e serbatoio possono scoppiare.", "se": {"cosa": ["Veicolo"]}},
+    {"t": "Tenete le persone lontane dalle bombole o dai serbatoi.", "se": {"pericoli": ["Sì"]}},
+    {"t": "Mandate qualcuno in strada ad aspettare i Vigili del Fuoco per indicare l'accesso."}
+   ]
+  },
+  {
+   "id": "vegetazione", "nome": "Incendio di vegetazione", "icona": "🌾", "codice": "301", "alternative": [],
+   "domande": [
+    {"id": "cosa", "testo": "Che cosa brucia?", "opzioni": [{"t": "Sterpaglie o incolto"}, {"t": "Bosco"}, {"t": "Campo coltivato o stoppie"}, {"t": "Giardino o siepe"}]},
+    {"id": "area", "testo": "Quanto è grande la zona che brucia?", "opzioni": [{"t": "Pochi metri"}, {"t": "Grande come un campo da calcio o più", "critico": "Fronte esteso"}, {"t": "Non so"}]},
+    {"id": "vicino", "testo": "Il fuoco è vicino a case, capannoni, strade o linee elettriche?", "opzioni": [
+     {"t": "No"}, {"t": "Sì", "critico": "Fuoco vicino a case, strade o linee elettriche"}, {"t": "Non so"}]},
+    {"id": "persone", "testo": "Ci sono persone in pericolo o circondate dal fuoco?", "opzioni": [{"t": "No"}, {"t": "Sì", "critico": "Persone minacciate dal fuoco"}]},
+    {"id": "vento", "testo": "C'è vento forte?", "opzioni": [{"t": "No"}, {"t": "Sì", "critico": "Vento forte"}, {"t": "Non so"}]}
+   ],
+   "istruzioni": [
+    {"t": "Non provate a spegnere il fuoco: mettetevi al sicuro."},
+    {"t": "Allontanatevi dalla parte opposta al fumo, verso strade o zone senza vegetazione. Non salite lungo il pendio sopra il fuoco."},
+    {"t": "Se il fuoco si avvicina alla casa e non potete allontanarvi in sicurezza: restate dentro, chiudete porte e finestre.", "se": {"vicino": ["Sì"]}},
+    {"t": "Lasciate libere le strade per i mezzi di soccorso."},
+    {"t": "Diteci un punto di riferimento ben visibile (incrocio, numero civico, chilometro) dove aspettare la squadra."}
+   ]
+  },
+  {
+   "id": "stradale", "nome": "Incidente stradale", "icona": "🚗", "codice": "10", "alternative": ["11", "12", "314"],
+   "domande": [
+    {"id": "veicoli", "tipo": "numero", "testo": "Quanti veicoli sono coinvolti?"},
+    {"id": "tipo", "multi": true, "testo": "Che veicoli sono?", "opzioni": [
+     {"t": "Auto"}, {"t": "Moto"}, {"t": "Camion o autobus"},
+     {"t": "Mezzo con pannello arancione", "codice": "11", "critico": "Mezzo con merci pericolose"},
+     {"t": "Auto elettrica o ibrida", "critico": "Veicolo elettrico o ibrido"}]},
+    {"id": "pannello", "tipo": "testo", "testo": "Numeri del pannello arancione (sopra Kemler, sotto ONU), letti da lontano", "se": {"tipo": ["Mezzo con pannello arancione"]}},
+    {"id": "incastrati", "testo": "Ci sono persone incastrate o che non riescono a uscire dal veicolo?", "opzioni": [
+     {"t": "No"}, {"t": "Sì", "critico": "Persone incastrate"}, {"t": "Non so", "critico": "Persone incastrate non escluse"}]},
+    {"id": "feriti", "testo": "Ci sono feriti?", "opzioni": [{"t": "No"}, {"t": "Sì", "critico": "Feriti: allertare 118"}, {"t": "Non so"}]},
+    {"id": "fuoco", "multi": true, "testo": "Esce fumo o fuoco dai veicoli? Perdono liquidi?", "opzioni": [
+     {"t": "Niente di questo"}, {"t": "Fumo o fuoco", "critico": "Fumo o fuoco dai veicoli"}, {"t": "Perdita di liquidi", "critico": "Perdita di liquidi"}]},
+    {"id": "posizione", "testo": "Dove sono i veicoli?", "opzioni": [
+     {"t": "In carreggiata"}, {"t": "Fuori strada"}, {"t": "Ribaltati", "critico": "Veicolo ribaltato"},
+     {"t": "In acqua o in una scarpata", "critico": "Veicolo in acqua o in scarpata"}]},
+    {"id": "strada", "testo": "Che strada è?", "opzioni": [
+     {"t": "Strada urbana"}, {"t": "Statale o provinciale"}, {"t": "Autostrada (chiedere km e direzione)"},
+     {"t": "Galleria", "codice": "314", "critico": "Incidente in galleria"}]}
+   ],
+   "istruzioni": [
+    {"t": "Accendete le quattro frecce, indossate il giubbotto e mettetevi al sicuro fuori dalla carreggiata, dietro il guard-rail se c'è."},
+    {"t": "Non spostate i feriti, a meno che non ci sia un pericolo immediato come il fuoco."},
+    {"t": "Non provate a tirare fuori le persone incastrate: parlate con loro e tranquillizzatele.", "se": {"incastrati": ["Sì", "Non so"]}},
+    {"t": "Allontanatevi dai veicoli che fumano o perdono liquidi, tenete lontani i curiosi e non fumate.", "se": {"fuoco": ["Fumo o fuoco", "Perdita di liquidi"]}},
+    {"t": "Non avvicinatevi al mezzo con il pannello arancione: restate lontani, con il vento alle spalle, e leggete i numeri solo da distante.", "se": {"tipo": ["Mezzo con pannello arancione"]}},
+    {"t": "Non toccate l'auto elettrica o ibrida danneggiata.", "se": {"tipo": ["Auto elettrica o ibrida"]}},
+    {"t": "In autostrada non attraversate le corsie.", "se": {"strada": ["Autostrada (chiedere km e direzione)"]}}
+   ]
+  },
+  {
+   "id": "gas", "nome": "Fuga gas", "icona": "💨", "codice": "37", "alternative": ["359", "360"],
+   "domande": [
+    {"id": "dove", "testo": "Dove si sente il gas?", "opzioni": [
+     {"t": "In casa"}, {"t": "In un'attività o locale pubblico", "critico": "Fuga in locale aperto al pubblico"},
+     {"t": "In strada o da una tubazione"}, {"t": "Da una bombola o serbatoio GPL", "codice": "359"}]},
+    {"id": "odore", "testo": "Che cosa sentite?", "opzioni": [{"t": "Odore leggero"}, {"t": "Odore forte o sibilo", "critico": "Odore forte o sibilo"}]},
+    {"id": "malori", "testo": "Qualcuno sta male (mal di testa, nausea, svenimento)?", "opzioni": [{"t": "No"}, {"t": "Sì", "critico": "Persone con malori: allertare 118"}]},
+    {"id": "fiamme", "testo": "C'è anche fuoco o una fiamma accesa?", "opzioni": [{"t": "No"}, {"t": "Sì", "critico": "Fuga con fiamma o incendio"}]},
+    {"id": "persone", "tipo": "testo", "testo": "Quante persone ci sono nell'edificio?", "se": {"dove": ["In casa", "In un'attività o locale pubblico"]}}
+   ],
+   "istruzioni": [
+    {"t": "Non accendete né spegnete luci o apparecchi elettrici, non suonate campanelli, non usate accendini o fiamme."},
+    {"t": "Se potete farlo senza rischi, chiudete il rubinetto del gas al contatore o alla bombola."},
+    {"t": "Aprite porte e finestre e uscite subito, facendo uscire anche gli altri: continuiamo la telefonata da fuori.", "se": {"dove": ["In casa", "In un'attività o locale pubblico"]}},
+    {"t": "Tenete lontane persone e veicoli e non fumate.", "se": {"dove": ["In strada o da una tubazione", "Da una bombola o serbatoio GPL"]}},
+    {"t": "Aspettate la squadra all'esterno, lontano dall'edificio."}
+   ]
+  },
+  {
+   "id": "acqua", "nome": "Danni d'acqua / allagamento", "icona": "💧", "codice": "22", "alternative": ["320", "23", "25"],
+   "domande": [
+    {"id": "origine", "testo": "Da dove viene l'acqua?", "opzioni": [
+     {"t": "Tubo rotto in casa", "codice": "320"}, {"t": "Dal tetto o dal piano di sopra"},
+     {"t": "Pioggia, fiume o canale esondato", "codice": "23"}, {"t": "Cantina o garage allagati", "codice": "25"}]},
+    {"id": "livello", "testo": "Quanta acqua c'è?", "opzioni": [{"t": "Pochi centimetri"}, {"t": "Oltre 30 cm"}, {"t": "Oltre 1 metro", "critico": "Acqua oltre 1 metro"}]},
+    {"id": "elettrico", "testo": "L'acqua arriva a prese, quadri elettrici o elettrodomestici?", "opzioni": [
+     {"t": "No"}, {"t": "Sì", "critico": "Acqua su impianti elettrici"}, {"t": "Non so"}]},
+    {"id": "persone", "testo": "Ci sono persone bloccate o in pericolo?", "opzioni": [{"t": "No"}, {"t": "Sì", "critico": "Persone bloccate dall'acqua"}]},
+    {"id": "rubinetto", "testo": "Avete chiuso il rubinetto generale dell'acqua?", "opzioni": [{"t": "Sì"}, {"t": "No"}, {"t": "Non so dov'è"}], "se": {"origine": ["Tubo rotto in casa", "Dal tetto o dal piano di sopra"]}}
+   ],
+   "istruzioni": [
+    {"t": "Se potete farlo senza mettere i piedi nell'acqua, staccate la corrente dal quadro generale."},
+    {"t": "Non toccate prese o apparecchi elettrici bagnati.", "se": {"elettrico": ["Sì", "Non so"]}},
+    {"t": "Chiudete il rubinetto generale dell'acqua.", "se": {"origine": ["Tubo rotto in casa", "Dal tetto o dal piano di sopra"]}},
+    {"t": "Non scendete in cantine, garage o sottopassi allagati."},
+    {"t": "Salite ai piani alti, non uscite in auto e non attraversate strade allagate.", "se": {"origine": ["Pioggia, fiume o canale esondato"]}}
+   ]
+  },
+  {
+   "id": "porta", "nome": "Apertura porta", "icona": "🚪", "codice": "34", "alternative": [],
+   "domande": [
+    {"id": "motivo", "testo": "Perché serve aprire?", "opzioni": [
+     {"t": "Persona dentro che non risponde", "critico": "Persona all'interno che non risponde"},
+     {"t": "Persona caduta o che chiede aiuto", "critico": "Persona all'interno che chiede aiuto"},
+     {"t": "Bambino o persona non autosufficiente chiusi dentro", "critico": "Bambino o persona non autosufficiente all'interno"},
+     {"t": "Fornello, rubinetto o ferro da stiro accesi dentro", "critico": "Pericolo all'interno (fornello, acqua, apparecchi)"},
+     {"t": "Chiavi dimenticate, nessuno dentro"}]},
+    {"id": "sanitario", "testo": "È già stato chiamato il 118?", "opzioni": [{"t": "Sì"}, {"t": "No", "critico": "118 non ancora allertato"}],
+     "se": {"motivo": ["Persona dentro che non risponde", "Persona caduta o che chiede aiuto"]}},
+    {"id": "fumo", "testo": "Si sente odore di gas o di fumo dalla porta?", "opzioni": [{"t": "No"}, {"t": "Sì", "critico": "Odore di gas o fumo all'interno"}]},
+    {"id": "chiavi", "testo": "C'è qualcuno (parenti, vicini, amministratore) che può avere le chiavi?", "opzioni": [{"t": "Sì, arriva"}, {"t": "No"}, {"t": "Non so"}]},
+    {"id": "accesso", "tipo": "testo", "testo": "Piano e accesso (portone, citofono, cortile)"}
+   ],
+   "istruzioni": [
+    {"t": "Continuate a parlare con la persona dalla porta e ditele che stiamo arrivando.", "se": {"motivo": ["Persona caduta o che chiede aiuto", "Bambino o persona non autosufficiente chiusi dentro"]}},
+    {"t": "Non provate a forzare la porta da soli.", "se": {"motivo": ["Persona dentro che non risponde", "Persona caduta o che chiede aiuto", "Bambino o persona non autosufficiente chiusi dentro", "Fornello, rubinetto o ferro da stiro accesi dentro"]}},
+    {"t": "Se sentite odore di gas o di fumo: non suonate il campanello, allontanatevi e aspettate fuori.", "se": {"fumo": ["Sì"]}},
+    {"t": "Aspettate la squadra davanti all'ingresso e tenete libero l'accesso (portone, cancello, citofono)."}
+   ]
+  },
+  {
+   "id": "ascensore", "nome": "Ascensore bloccato", "icona": "🛗", "codice": "33", "alternative": [],
+   "domande": [
+    {"id": "quanti", "tipo": "numero", "testo": "Quante persone ci sono nella cabina?"},
+    {"id": "stato", "testo": "Come stanno le persone in cabina?", "opzioni": [
+     {"t": "Bene"}, {"t": "Qualcuno sta male, ha attacchi di panico o è un bambino o un anziano", "critico": "Persona in difficoltà nella cabina"}]},
+    {"id": "fumo", "testo": "C'è fumo, odore di bruciato o acqua nel vano?", "opzioni": [{"t": "No"}, {"t": "Sì", "critico": "Fumo, bruciato o acqua nel vano"}]},
+    {"id": "ditta", "testo": "È stata chiamata la ditta di manutenzione (numero sulla targhetta in cabina)?", "opzioni": [{"t": "Sì, sta arrivando"}, {"t": "No"}, {"t": "Non risponde"}]},
+    {"id": "piano", "tipo": "testo", "testo": "A che piano è ferma la cabina, se si sa?"}
+   ],
+   "istruzioni": [
+    {"t": "Dite alle persone in cabina di restare calme: non sono in pericolo e l'aria non manca."},
+    {"t": "Non devono provare ad aprire le porte o a uscire dalla botola."},
+    {"t": "Non provate a muovere la cabina o ad aprire le porte dal piano."},
+    {"t": "Cercate l'amministratore o il portiere per le chiavi del locale macchine e tenete libero l'ingresso."}
+   ]
+  },
+  {
+   "id": "albero", "nome": "Albero pericolante", "icona": "🌳", "codice": "346", "alternative": [],
+   "domande": [
+    {"id": "dove", "testo": "Dove si trova l'albero?", "opzioni": [
+     {"t": "Su una strada"}, {"t": "Su una casa o su un'auto"},
+     {"t": "Su linee elettriche o telefoniche", "critico": "Albero su linee elettriche"}, {"t": "In un giardino o parco"}]},
+    {"id": "stato", "testo": "Com'è l'albero?", "opzioni": [{"t": "Già caduto"}, {"t": "Inclinato o con rami spezzati"}, {"t": "Sta per cadere", "critico": "Albero in procinto di cadere"}]},
+    {"id": "strada", "testo": "La strada è bloccata?", "opzioni": [{"t": "No"}, {"t": "In parte"}, {"t": "Del tutto", "critico": "Strada completamente bloccata"}]},
+    {"id": "colpiti", "testo": "Ci sono persone o veicoli colpiti?", "opzioni": [{"t": "No"}, {"t": "Sì", "critico": "Persone o veicoli colpiti"}]}
+   ],
+   "istruzioni": [
+    {"t": "Tenete lontane persone e veicoli dalla zona dove l'albero o i rami possono cadere."},
+    {"t": "Non avvicinatevi e non toccate cavi a terra o l'albero appoggiato alla linea elettrica.", "se": {"dove": ["Su linee elettriche o telefoniche"]}},
+    {"t": "Se potete farlo in sicurezza, segnalate l'ostacolo a chi arriva (quattro frecce, triangolo).", "se": {"strada": ["In parte", "Del tutto"]}}
+   ]
+  },
+  {
+   "id": "altro", "nome": "Altra tipologia", "icona": "📋", "codice": "", "alternative": [],
+   "domande": [
+    {"id": "persone", "testo": "Ci sono persone in pericolo?", "opzioni": [{"t": "No"}, {"t": "Sì", "critico": "Persone in pericolo"}, {"t": "Non so"}]},
+    {"id": "feriti", "testo": "Ci sono feriti?", "opzioni": [{"t": "No"}, {"t": "Sì", "critico": "Feriti: allertare 118"}]},
+    {"id": "descrizione", "tipo": "testo", "testo": "Che cosa sta succedendo? (in breve)"}
+   ],
+   "istruzioni": [
+    {"t": "Mettetevi al sicuro e tenete lontane le altre persone."},
+    {"t": "Aspettate la squadra in un punto ben visibile e tenete libero l'accesso."}
+   ]
+  }
+ ]
+}

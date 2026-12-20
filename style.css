@@ -10013,3 +10013,62 @@ body.pros-pop-aperto { overflow: hidden; }
 .sp-adr-nonsogg { opacity: .7; }
 .sp-adr-altre { padding: 6px 11px; font-size: 12.5px; color: var(--text-muted); border-top: 1px solid var(--border-color); }
 .sp-scheda .sp-adr { background: var(--surface-color); }
+
+/* GESTORE TELEFONATA (telefonata.js, BIS): wizard a passi stile FPDS.
+   Container query: nello schermo diviso conta la larghezza del pannello. */
+#tel-app { container-type: inline-size; }
+.tel-nav { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 8px 0; background: var(--surface-color); }
+.tel-nl { flex: 1; min-width: 0; text-align: center; font-size: 13px; font-weight: bold; color: var(--text-muted); line-height: 1.3; }
+.tel-timer { font-family: "Courier New", monospace; color: var(--text-main); }
+.tel-nb { flex: none; min-height: 42px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: bold; color: var(--text-main); background: var(--dark-color); border: 1px solid var(--border-color); border-radius: 6px; cursor: pointer; }
+.tel-nb-avanti { background: var(--primary-color); border-color: var(--primary-color); color: #111; }
+.tel-nb:disabled { opacity: .35; cursor: default; }
+/* passi a righe sottili, area di tocco ampia */
+.tel-passi { display: flex; gap: 5px; margin: 2px 0 12px; }
+.tel-passo { position: relative; flex: 1; height: 6px; padding: 0; border: 0; border-radius: 3px; background: var(--border-color); cursor: pointer; }
+.tel-passo::before { content: ""; position: absolute; left: -2px; right: -2px; top: -12px; bottom: -12px; }
+.tel-passo.done { background: #3fb35a; }
+.tel-passo.on { background: var(--primary-color); }
+.tel-testata { margin-bottom: 10px; padding: 8px 11px; font-size: 14px; border-radius: 6px; background: var(--dark-color); border-left: 4px solid var(--primary-color); color: var(--text-main); }
+.tel-guida { font-size: 14.5px; color: var(--text-main); margin: 0 0 10px; }
+.tel-et { display: block; font-size: 12px; font-weight: bold; color: var(--text-muted); margin: 8px 0 4px; }
+#tel-app input:not([type=checkbox]), #tel-app select, #tel-app textarea { width: 100%; box-sizing: border-box; min-height: 42px; padding: 9px 10px; font: inherit; font-size: 15px; color: var(--text-main); background: var(--dark-color); border: 1px solid var(--border-color); border-radius: 6px; }
+#tel-app textarea { font-family: "Courier New", monospace; font-size: 13.5px; line-height: 1.45; resize: vertical; }
+#tel-app input:focus, #tel-app select:focus, #tel-app textarea:focus { outline: none; border-color: var(--primary-color); }
+.tel-griglia { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.tel-largo { grid-column: 1 / -1; }
+.tel-tipi { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.tel-tipo { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 8px 12px; text-align: left; font: inherit; color: var(--text-main); background: var(--dark-color); border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; }
+.tel-tipo:hover, .tel-tipo.on { border-color: var(--primary-color); }
+.tel-tipo-ic { font-size: 26px; flex: none; }
+.tel-tipo strong { display: block; font-size: 15px; }
+.tel-tipo small { display: block; font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.tel-due { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.tel-lato { position: sticky; top: 60px; }
+.tel-dom { padding: 10px 0; border-bottom: 1px solid var(--border-color); }
+.tel-dom-t { font-size: 15px; font-weight: bold; color: var(--text-main); margin-bottom: 7px; }
+.tel-dom-t small { font-weight: normal; color: var(--text-muted); }
+.tel-opz { display: flex; flex-wrap: wrap; gap: 6px; }
+.tel-op { min-height: 40px; padding: 7px 12px; font: inherit; font-size: 14px; color: var(--text-main); background: var(--dark-color); border: 1px solid var(--border-color); border-radius: 999px; cursor: pointer; }
+.tel-op:hover { border-color: var(--primary-color); }
+.tel-op.on { background: var(--primary-color); border-color: var(--primary-color); color: #111; font-weight: bold; }
+.tel-op.crit.on { background: var(--danger-color); border-color: var(--danger-color); color: #fff; }
+.tel-ist, .tel-crit { margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: var(--dark-color); border: 1px solid var(--primary-color); }
+.tel-crit { border-color: var(--danger-color); background: rgba(175, 43, 30, .14); }
+.tel-ist-t { font-size: 12.5px; font-weight: bold; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin-bottom: 6px; }
+.tel-ist ol, .tel-crit ul { margin: 0; padding-left: 20px; }
+.tel-ist li, .tel-crit li { margin: 5px 0; font-size: 14.5px; line-height: 1.4; color: var(--text-main); }
+.tel-ist label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; margin: 0; font-size: 14.5px; font-weight: normal; text-transform: none; letter-spacing: normal; color: var(--text-main); }
+.tel-ist input[type=checkbox] { flex: none; width: 20px; height: 20px; margin-top: 1px; accent-color: var(--primary-color); }
+.tel-nota { font-size: 12.5px; color: var(--text-muted); }
+.tel-azioni { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.tel-btn { min-height: 40px; padding: 7px 13px; font: inherit; font-size: 13.5px; font-weight: bold; color: var(--text-main); background: var(--dark-color); border: 1px solid var(--border-color); border-radius: 6px; cursor: pointer; }
+.tel-btn:hover { border-color: var(--primary-color); }
+.tel-btn-prim { background: var(--primary-color); border-color: var(--primary-color); color: #111; }
+.tel-esito { font-size: 13px; color: var(--text-muted); margin-top: 6px; }
+.tel-piede { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--border-color); font-size: 12px; color: var(--text-muted); }
+@container (max-width: 620px) {
+    .tel-due, .tel-griglia { grid-template-columns: minmax(0, 1fr); }
+    .tel-lato { position: static; }
+    .tel-nb { padding: 0 10px; }
+}

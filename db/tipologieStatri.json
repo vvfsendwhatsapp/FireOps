@@ -1,0 +1,874 @@
+[
+  {
+    "codice": "0",
+    "descrizione": "Falso allarme",
+    "gruppo": {
+      "codice": "0",
+      "descrizione": "Falso allarme"
+    }
+  },
+  {
+    "codice": "1",
+    "descrizione": "Incendio normale (generico)",
+    "gruppo": {
+      "codice": "1",
+      "descrizione": "Incendi ed esplosioni"
+    }
+  },
+  {
+    "codice": "2",
+    "descrizione": "Incendio ed esplosione",
+    "gruppo": {
+      "codice": "1",
+      "descrizione": "Incendi ed esplosioni"
+    }
+  },
+  {
+    "codice": "3",
+    "descrizione": "Esplosione da sostanza esplodente",
+    "gruppo": {
+      "codice": "1",
+      "descrizione": "Incendi ed esplosioni"
+    }
+  },
+  {
+    "codice": "4",
+    "descrizione": "Esplosione (escluso esplosione da sostanza esplodente)",
+    "gruppo": {
+      "codice": "1",
+      "descrizione": "Incendi ed esplosioni"
+    }
+  },
+  {
+    "codice": "301",
+    "descrizione": "Incendio di vegetazione",
+    "gruppo": {
+      "codice": "1",
+      "descrizione": "Incendi ed esplosioni"
+    }
+  },
+  {
+    "codice": "302",
+    "descrizione": "Incidente seguito da incendio di mezzo trasportante merci pericolose",
+    "gruppo": {
+      "codice": "1",
+      "descrizione": "Incendi ed esplosioni"
+    }
+  },
+  {
+    "codice": "5",
+    "descrizione": "Incendio aeromobile",
+    "gruppo": {
+      "codice": "2",
+      "descrizione": "Aeroporti"
+    }
+  },
+  {
+    "codice": "7",
+    "descrizione": "Emergenza carrello aeromobile bloccato",
+    "gruppo": {
+      "codice": "2",
+      "descrizione": "Aeroporti"
+    }
+  },
+  {
+    "codice": "8",
+    "descrizione": "Recupero aeromobile",
+    "gruppo": {
+      "codice": "2",
+      "descrizione": "Aeroporti"
+    }
+  },
+  {
+    "codice": "9",
+    "descrizione": "Ricerca aeromobile",
+    "gruppo": {
+      "codice": "2",
+      "descrizione": "Aeroporti"
+    }
+  },
+  {
+    "codice": "303",
+    "descrizione": "Incendio in sedime aeroportuale",
+    "gruppo": {
+      "codice": "2",
+      "descrizione": "Aeroporti"
+    }
+  },
+  {
+    "codice": "304",
+    "descrizione": "Emergenza aeroportuale di altro genere",
+    "gruppo": {
+      "codice": "2",
+      "descrizione": "Aeroporti"
+    }
+  },
+  {
+    "codice": "305",
+    "descrizione": "Incidente aeromobile di altro genere",
+    "gruppo": {
+      "codice": "2",
+      "descrizione": "Aeroporti"
+    }
+  },
+  {
+    "codice": "6",
+    "descrizione": "Incendio nave o traghetto",
+    "gruppo": {
+      "codice": "3",
+      "descrizione": "Porti"
+    }
+  },
+  {
+    "codice": "306",
+    "descrizione": "Incendi natanti diversi da navi e traghetti",
+    "gruppo": {
+      "codice": "3",
+      "descrizione": "Porti"
+    }
+  },
+  {
+    "codice": "307",
+    "descrizione": "Recupero di piccoli natanti",
+    "gruppo": {
+      "codice": "3",
+      "descrizione": "Porti"
+    }
+  },
+  {
+    "codice": "308",
+    "descrizione": "Soccorso a imbarcazione senza governo",
+    "gruppo": {
+      "codice": "3",
+      "descrizione": "Porti"
+    }
+  },
+  {
+    "codice": "309",
+    "descrizione": "Ricerca e/o soccorso in ambiente acquatico di imbarcazioni o natanti",
+    "gruppo": {
+      "codice": "3",
+      "descrizione": "Porti"
+    }
+  },
+  {
+    "codice": "310",
+    "descrizione": "Operazioni antinquinamento",
+    "gruppo": {
+      "codice": "3",
+      "descrizione": "Porti"
+    }
+  },
+  {
+    "codice": "311",
+    "descrizione": "Ricerca e/o soccorso a persona in mare (SAR)",
+    "gruppo": {
+      "codice": "3",
+      "descrizione": "Porti"
+    }
+  },
+  {
+    "codice": "312",
+    "descrizione": "Recupero di ostacoli alla navigazione",
+    "gruppo": {
+      "codice": "3",
+      "descrizione": "Porti"
+    }
+  },
+  {
+    "codice": "313",
+    "descrizione": "Supporto nautico per operazioni a terra",
+    "gruppo": {
+      "codice": "3",
+      "descrizione": "Porti"
+    }
+  },
+  {
+    "codice": "10",
+    "descrizione": "Incidente stradale generico",
+    "gruppo": {
+      "codice": "4",
+      "descrizione": "Incidenti stradali"
+    }
+  },
+  {
+    "codice": "11",
+    "descrizione": "Incidente stradale con mezzo trasportante merci pericolose",
+    "gruppo": {
+      "codice": "4",
+      "descrizione": "Incidenti stradali"
+    }
+  },
+  {
+    "codice": "12",
+    "descrizione": "Ribaltamento di mezzo trasportante merci pericolose",
+    "gruppo": {
+      "codice": "4",
+      "descrizione": "Incidenti stradali"
+    }
+  },
+  {
+    "codice": "13",
+    "descrizione": "Rimozione ostacoli non dovuti al traffico",
+    "gruppo": {
+      "codice": "4",
+      "descrizione": "Incidenti stradali"
+    }
+  },
+  {
+    "codice": "314",
+    "descrizione": "Incidente stradale in galleria",
+    "gruppo": {
+      "codice": "4",
+      "descrizione": "Incidenti stradali"
+    }
+  },
+  {
+    "codice": "14",
+    "descrizione": "Recupero merci e beni",
+    "gruppo": {
+      "codice": "5",
+      "descrizione": "Recuperi"
+    }
+  },
+  {
+    "codice": "15",
+    "descrizione": "Recupero sostanze radioattive",
+    "gruppo": {
+      "codice": "5",
+      "descrizione": "Recuperi"
+    }
+  },
+  {
+    "codice": "16",
+    "descrizione": "Recupero parafulmini radioattivi",
+    "gruppo": {
+      "codice": "5",
+      "descrizione": "Recuperi"
+    }
+  },
+  {
+    "codice": "315",
+    "descrizione": "Recupero sostanza pericolosa",
+    "gruppo": {
+      "codice": "5",
+      "descrizione": "Recuperi"
+    }
+  },
+  {
+    "codice": "18",
+    "descrizione": "Valanghe",
+    "gruppo": {
+      "codice": "6",
+      "descrizione": "Statica"
+    }
+  },
+  {
+    "codice": "316",
+    "descrizione": "Frane",
+    "gruppo": {
+      "codice": "6",
+      "descrizione": "Statica"
+    }
+  },
+  {
+    "codice": "19",
+    "descrizione": "Cedimento terreno, voragine",
+    "gruppo": {
+      "codice": "6",
+      "descrizione": "Statica"
+    }
+  },
+  {
+    "codice": "20",
+    "descrizione": "Cedimento sede stradale",
+    "gruppo": {
+      "codice": "6",
+      "descrizione": "Statica"
+    }
+  },
+  {
+    "codice": "21",
+    "descrizione": "Dissesto statico di elementi costruttivi",
+    "gruppo": {
+      "codice": "6",
+      "descrizione": "Statica"
+    }
+  },
+  {
+    "codice": "317",
+    "descrizione": "Valanghe, slavine",
+    "gruppo": {
+      "codice": "6",
+      "descrizione": "Statica"
+    }
+  },
+  {
+    "codice": "318",
+    "descrizione": "Crollo parziale di elementi strutturali",
+    "gruppo": {
+      "codice": "6",
+      "descrizione": "Statica"
+    }
+  },
+  {
+    "codice": "319",
+    "descrizione": "Crollo generalizzato di opere e costruzioni",
+    "gruppo": {
+      "codice": "6",
+      "descrizione": "Statica"
+    }
+  },
+  {
+    "codice": "22",
+    "descrizione": "Danni d'acqua in genere",
+    "gruppo": {
+      "codice": "7",
+      "descrizione": "Acqua"
+    }
+  },
+  {
+    "codice": "23",
+    "descrizione": "Straripamenti, inondazioni, mareggiate",
+    "gruppo": {
+      "codice": "7",
+      "descrizione": "Acqua"
+    }
+  },
+  {
+    "codice": "24",
+    "descrizione": "Rifornimento idrico",
+    "gruppo": {
+      "codice": "7",
+      "descrizione": "Acqua"
+    }
+  },
+  {
+    "codice": "25",
+    "descrizione": "Prosciugamento in genere",
+    "gruppo": {
+      "codice": "7",
+      "descrizione": "Acqua"
+    }
+  },
+  {
+    "codice": "320",
+    "descrizione": "Danni d'acqua per rottura o fuoriuscita da tubazioni, canali e simili",
+    "gruppo": {
+      "codice": "7",
+      "descrizione": "Acqua"
+    }
+  },
+  {
+    "codice": "26",
+    "descrizione": "Soccorso a persone",
+    "gruppo": {
+      "codice": "9",
+      "descrizione": "Soccorsi e salvataggi"
+    }
+  },
+  {
+    "codice": "27",
+    "descrizione": "Salvataggio persone",
+    "gruppo": {
+      "codice": "9",
+      "descrizione": "Soccorsi e salvataggi"
+    }
+  },
+  {
+    "codice": "28",
+    "descrizione": "Salvataggio animali",
+    "gruppo": {
+      "codice": "9",
+      "descrizione": "Soccorsi e salvataggi"
+    }
+  },
+  {
+    "codice": "29",
+    "descrizione": "Recupero salme",
+    "gruppo": {
+      "codice": "8",
+      "descrizione": "Vari"
+    }
+  },
+  {
+    "codice": "30",
+    "descrizione": "Recupero animali morti",
+    "gruppo": {
+      "codice": "8",
+      "descrizione": "Vari"
+    }
+  },
+  {
+    "codice": "31",
+    "descrizione": "Trasporto ammalati o infortunati",
+    "gruppo": {
+      "codice": "9",
+      "descrizione": "Soccorsi e salvataggi"
+    }
+  },
+  {
+    "codice": "33",
+    "descrizione": "Ascensori bloccati",
+    "gruppo": {
+      "codice": "9",
+      "descrizione": "Soccorsi e salvataggi"
+    }
+  },
+  {
+    "codice": "34",
+    "descrizione": "Apertura porte e finestre",
+    "gruppo": {
+      "codice": "8",
+      "descrizione": "Vari"
+    }
+  },
+  {
+    "codice": "35",
+    "descrizione": "Incidenti sul lavoro",
+    "gruppo": {
+      "codice": "8",
+      "descrizione": "Vari"
+    }
+  },
+  {
+    "codice": "36",
+    "descrizione": "Servizio di assistenza (generico)",
+    "gruppo": {
+      "codice": "8",
+      "descrizione": "Vari"
+    }
+  },
+  {
+    "codice": "37",
+    "descrizione": "Fuga gas",
+    "gruppo": {
+      "codice": "8",
+      "descrizione": "Vari"
+    }
+  },
+  {
+    "codice": "38",
+    "descrizione": "Lavaggio strada",
+    "gruppo": {
+      "codice": "8",
+      "descrizione": "Vari"
+    }
+  },
+  {
+    "codice": "321",
+    "descrizione": "Incidente ferroviario",
+    "gruppo": {
+      "codice": "8",
+      "descrizione": "Vari"
+    }
+  },
+  {
+    "codice": "322",
+    "descrizione": "Scoppio (cedimento meccanico)",
+    "gruppo": {
+      "codice": "8",
+      "descrizione": "Vari"
+    }
+  },
+  {
+    "codice": "324",
+    "descrizione": "Ricerca persona (SAR)",
+    "gruppo": {
+      "codice": "9",
+      "descrizione": "Soccorsi e salvataggi"
+    }
+  },
+  {
+    "codice": "325",
+    "descrizione": "Recupero animali",
+    "gruppo": {
+      "codice": "9",
+      "descrizione": "Soccorsi e salvataggi"
+    }
+  },
+  {
+    "codice": "327",
+    "descrizione": "Assistenza Trattamento Sanitario Obbl. (TSO)",
+    "gruppo": {
+      "codice": "9",
+      "descrizione": "Soccorsi e salvataggi"
+    }
+  },
+  {
+    "codice": "328",
+    "descrizione": "Bonifica da insetti",
+    "gruppo": {
+      "codice": "9",
+      "descrizione": "Soccorsi e salvataggi"
+    }
+  },
+  {
+    "codice": "329",
+    "descrizione": "Assistenza per abbandono locali e/o ambienti",
+    "gruppo": {
+      "codice": "9",
+      "descrizione": "Soccorsi e salvataggi"
+    }
+  },
+  {
+    "codice": "330",
+    "descrizione": "Recupero con verricello elicottero",
+    "gruppo": {
+      "codice": "9",
+      "descrizione": "Soccorsi e salvataggi"
+    }
+  },
+  {
+    "codice": "331",
+    "descrizione": "Ricerca e ricognizione aerea",
+    "gruppo": {
+      "codice": "9",
+      "descrizione": "Soccorsi e salvataggi"
+    }
+  },
+  {
+    "codice": "332",
+    "descrizione": "Ricerca da allarme COSPAS e simili",
+    "gruppo": {
+      "codice": "9",
+      "descrizione": "Soccorsi e salvataggi"
+    }
+  },
+  {
+    "codice": "333",
+    "descrizione": "Trasporto al gancio baricentrico elicottero",
+    "gruppo": {
+      "codice": "9",
+      "descrizione": "Soccorsi e salvataggi"
+    }
+  },
+  {
+    "codice": "334",
+    "descrizione": "Mancata adozione di dispositivi di protezione individuale",
+    "gruppo": {
+      "codice": "9",
+      "descrizione": "Soccorsi e salvataggi"
+    }
+  },
+  {
+    "codice": "335",
+    "descrizione": "Di sostanza infiammabile/combustibile",
+    "gruppo": {
+      "codice": "10",
+      "descrizione": "Fuoriuscite - dispersioni - emissioni - inquinamenti"
+    }
+  },
+  {
+    "codice": "336",
+    "descrizione": "Di sostanza comburente",
+    "gruppo": {
+      "codice": "10",
+      "descrizione": "Fuoriuscite - dispersioni - emissioni - inquinamenti"
+    }
+  },
+  {
+    "codice": "337",
+    "descrizione": "Di sostanza tossica",
+    "gruppo": {
+      "codice": "10",
+      "descrizione": "Fuoriuscite - dispersioni - emissioni - inquinamenti"
+    }
+  },
+  {
+    "codice": "338",
+    "descrizione": "Di sostanza asfissiante",
+    "gruppo": {
+      "codice": "10",
+      "descrizione": "Fuoriuscite - dispersioni - emissioni - inquinamenti"
+    }
+  },
+  {
+    "codice": "339",
+    "descrizione": "Di sostanza radioattiva",
+    "gruppo": {
+      "codice": "10",
+      "descrizione": "Fuoriuscite - dispersioni - emissioni - inquinamenti"
+    }
+  },
+  {
+    "codice": "340",
+    "descrizione": "Di sostanza biologica",
+    "gruppo": {
+      "codice": "10",
+      "descrizione": "Fuoriuscite - dispersioni - emissioni - inquinamenti"
+    }
+  },
+  {
+    "codice": "341",
+    "descrizione": "Di sostanza combustibile in polvere",
+    "gruppo": {
+      "codice": "10",
+      "descrizione": "Fuoriuscite - dispersioni - emissioni - inquinamenti"
+    }
+  },
+  {
+    "codice": "342",
+    "descrizione": "Di sostanza infiammabile seguita da incendio",
+    "gruppo": {
+      "codice": "10",
+      "descrizione": "Fuoriuscite - dispersioni - emissioni - inquinamenti"
+    }
+  },
+  {
+    "codice": "343",
+    "descrizione": "Di altro tipo di sostanza",
+    "gruppo": {
+      "codice": "10",
+      "descrizione": "Fuoriuscite - dispersioni - emissioni - inquinamenti"
+    }
+  },
+  {
+    "codice": "344",
+    "descrizione": "Inquinamento acque superficiali o di falda",
+    "gruppo": {
+      "codice": "10",
+      "descrizione": "Fuoriuscite - dispersioni - emissioni - inquinamenti"
+    }
+  },
+  {
+    "codice": "345",
+    "descrizione": "Inquinamento di aria",
+    "gruppo": {
+      "codice": "10",
+      "descrizione": "Fuoriuscite - dispersioni - emissioni - inquinamenti"
+    }
+  },
+  {
+    "codice": "900",
+    "descrizione": "Supporto ai Sindaci per attivita' di informazione",
+    "gruppo": {
+      "codice": "90",
+      "descrizione": "Emergenza protezione civile"
+    }
+  },
+  {
+    "codice": "901",
+    "descrizione": "Assistenza attivita' di Protezione Civile e Ospedali",
+    "gruppo": {
+      "codice": "90",
+      "descrizione": "Emergenza protezione civile"
+    }
+  },
+  {
+    "codice": "902",
+    "descrizione": "Igienizzazione locali pubblici o aree esterne",
+    "gruppo": {
+      "codice": "90",
+      "descrizione": "Emergenza protezione civile"
+    }
+  },
+  {
+    "codice": "903",
+    "descrizione": "Supporto trasporto materiale urgente",
+    "gruppo": {
+      "codice": "90",
+      "descrizione": "Emergenza protezione civile"
+    }
+  },
+  {
+    "codice": "904",
+    "descrizione": "Supporto gestione comunale persone senza dimora",
+    "gruppo": {
+      "codice": "90",
+      "descrizione": "Emergenza protezione civile"
+    }
+  },
+  {
+    "codice": "90",
+    "descrizione": "Emergenza protezione civile",
+    "gruppo": {
+      "codice": "90",
+      "descrizione": "Emergenza protezione civile"
+    }
+  },
+  {
+    "codice": "346",
+    "descrizione": "Alberi pericolanti",
+    "gruppo": {
+      "codice": "8",
+      "descrizione": "Vari"
+    }
+  },
+  {
+    "codice": "347",
+    "descrizione": "Messa in sicurezza di imbarcazioni, natanti e/o galleggianti",
+    "gruppo": {
+      "codice": "9",
+      "descrizione": "Soccorsi e salvataggi"
+    }
+  },
+  {
+    "codice": "348",
+    "descrizione": "Recupero autovetture e veicoli",
+    "gruppo": {
+      "codice": "5",
+      "descrizione": "Recuperi"
+    }
+  },
+  {
+    "codice": "349",
+    "descrizione": "Rimozione neve dai tetti",
+    "gruppo": {
+      "codice": "8",
+      "descrizione": "Vari"
+    }
+  },
+  {
+    "codice": "350",
+    "descrizione": "Coperture tetti",
+    "gruppo": {
+      "codice": "8",
+      "descrizione": "Vari"
+    }
+  },
+  {
+    "codice": "351",
+    "descrizione": "Smontaggio controllato di elementi costruttivi",
+    "gruppo": {
+      "codice": "6",
+      "descrizione": "Statica"
+    }
+  },
+  {
+    "codice": "352",
+    "descrizione": "Demolizioni",
+    "gruppo": {
+      "codice": "6",
+      "descrizione": "Statica"
+    }
+  },
+  {
+    "codice": "353",
+    "descrizione": "Rimozione macerie",
+    "gruppo": {
+      "codice": "6",
+      "descrizione": "Statica"
+    }
+  },
+  {
+    "codice": "354",
+    "descrizione": "Sopralluoghi e verifiche di stabilita' su edifici, manufatti, cedimenti, frane, voragini",
+    "gruppo": {
+      "codice": "6",
+      "descrizione": "Statica"
+    }
+  },
+  {
+    "codice": "355",
+    "descrizione": "Progettazione opere provvisionali",
+    "gruppo": {
+      "codice": "8",
+      "descrizione": "Vari"
+    }
+  },
+  {
+    "codice": "356",
+    "descrizione": "Opere provvisionali senza progettazione",
+    "gruppo": {
+      "codice": "8",
+      "descrizione": "Vari"
+    }
+  },
+  {
+    "codice": "357",
+    "descrizione": "Opere provvisionali con progettazione",
+    "gruppo": {
+      "codice": "8",
+      "descrizione": "Vari"
+    }
+  },
+  {
+    "codice": "358",
+    "descrizione": "Recupero merci avariate",
+    "gruppo": {
+      "codice": "5",
+      "descrizione": "Recuperi"
+    }
+  },
+  {
+    "codice": "359",
+    "descrizione": "Messa in sicurezza serbatoi GPL",
+    "gruppo": {
+      "codice": "8",
+      "descrizione": "Vari"
+    }
+  },
+  {
+    "codice": "360",
+    "descrizione": "Messa in sicurezza impianti tecnologici di servizio (acqua, energia elettrica, gas)",
+    "gruppo": {
+      "codice": "8",
+      "descrizione": "Vari"
+    }
+  },
+  {
+    "codice": "361",
+    "descrizione": "Monitoraggio strumentale presenza di sostanze pericolose",
+    "gruppo": {
+      "codice": "10",
+      "descrizione": "Fuoriuscite - dispersioni - emissioni - inquinamenti"
+    }
+  },
+  {
+    "codice": "362",
+    "descrizione": "Incidente nautico",
+    "gruppo": {
+      "codice": "3",
+      "descrizione": "Porti"
+    }
+  },
+  {
+    "codice": "363",
+    "descrizione": "Verifiche statiche per compilazione schede AEDES",
+    "gruppo": {
+      "codice": "6",
+      "descrizione": "Statica"
+    }
+  },
+  {
+    "codice": "364",
+    "descrizione": "Verifiche statiche speditive (TRIAGE)",
+    "gruppo": {
+      "codice": "6",
+      "descrizione": "Statica"
+    }
+  },
+  {
+    "codice": "365",
+    "descrizione": "Incendio rifiuti",
+    "gruppo": {
+      "codice": "1",
+      "descrizione": "Incendi ed esplosioni"
+    }
+  },
+  {
+    "codice": "366",
+    "descrizione": "Attivita' di Polizia Giudiziaria",
+    "gruppo": {
+      "codice": "8",
+      "descrizione": "Vari"
+    }
+  },
+  {
+    "codice": "412",
+    "descrizione": "Verifiche stabilita' edifici, manufatti, frane, voragini - sisma",
+    "gruppo": {
+      "codice": "6",
+      "descrizione": "Statica"
+    }
+  },
+  {
+    "codice": "99",
+    "descrizione": "Intervento non più necessario",
+    "gruppo": {
+      "codice": "99",
+      "descrizione": "Intervento non più necessario"
+    }
+  }
+]
