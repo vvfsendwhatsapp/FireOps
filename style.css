@@ -10058,7 +10058,7 @@ body.pros-pop-aperto { overflow: hidden; }
 .tel-ist-t { font-size: 12.5px; font-weight: bold; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin-bottom: 6px; }
 .tel-ist ol, .tel-crit ul { margin: 0; padding-left: 20px; }
 .tel-ist li, .tel-crit li { margin: 5px 0; font-size: 14.5px; line-height: 1.4; color: var(--text-main); }
-.tel-ist label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; margin: 0; font-size: 14.5px; font-weight: normal; text-transform: none; letter-spacing: normal; color: var(--text-main); }
+#tel-app .tel-ist label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; margin: 0; font-size: 14.5px; font-weight: normal; text-transform: none; letter-spacing: normal; color: var(--text-main); }
 .tel-ist input[type=checkbox] { flex: none; width: 20px; height: 20px; margin-top: 1px; accent-color: var(--primary-color); }
 .tel-nota { font-size: 12.5px; color: var(--text-muted); }
 .tel-azioni { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -10078,3 +10078,20 @@ body.pros-pop-aperto { overflow: hidden; }
 .tel-tipo-cod { flex: none; min-width: 38px; text-align: center; font: bold 14px "Courier New", monospace; color: var(--primary-color); }
 .tel-cat-titolo { margin: 10px 0 8px; font-size: 15px; font-weight: bold; color: var(--text-main); }
 .tel-indietro-cat { min-height: 34px; font-size: 13px; }
+/* RCP guidata: metronomo delle compressioni */
+.tel-rcp { margin-bottom: 12px; padding: 12px; border-radius: 8px; border: 2px solid var(--danger-color); background: rgba(175, 43, 30, .12); }
+.tel-rcp-riga { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 6px 0 8px; }
+.tel-rcp-vai { min-height: 48px; padding: 0 16px; font: inherit; font-size: 15px; font-weight: bold; color: #fff; background: var(--danger-color); border: 0; border-radius: 8px; cursor: pointer; }
+.tel-rcp-vai.on { background: var(--dark-color); color: var(--text-main); border: 1px solid var(--border-color); }
+.tel-rcp-cerchio { flex: none; width: 68px; height: 68px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: bold 26px Arial, sans-serif; color: #fff; background: var(--danger-color); }
+.tel-rcp-cerchio.batte { animation: tel-batte .32s ease-out; }
+@keyframes tel-batte { 0% { transform: scale(1.22); box-shadow: 0 0 0 8px rgba(255, 80, 60, .35); } 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 80, 60, 0); } }
+.tel-rcp-dati { font-size: 13.5px; color: var(--text-main); }
+.tel-rcp-dati strong { font-size: 20px; }
+#tel-rcp-tempo { font: bold 18px "Courier New", monospace; color: var(--text-main); margin-top: 2px; }
+#tel-app .tel-rcp-suono { display: flex; gap: 8px; align-items: center; margin: 0 0 6px; font-size: 13px; font-weight: normal; text-transform: none; letter-spacing: normal; color: var(--text-muted); }
+.tel-rcp-avviso { font-size: 14px; font-weight: bold; color: var(--primary-color); min-height: 1em; }
+.tel-rcp-avviso:empty { display: none; }
+.tel-rcp ol { margin: 6px 0 0; padding-left: 20px; }
+.tel-rcp li { margin: 5px 0; font-size: 14.5px; line-height: 1.4; color: var(--text-main); }
+@media (prefers-reduced-motion: reduce) { .tel-rcp-cerchio.batte { animation: none; outline: 3px solid #fff; } }

@@ -21,6 +21,8 @@
     const ORDINE_GRUPPI = ["1", "4", "9", "7", "8", "6", "10", "5", "3", "2", "90"];
     const ICONA_GRUPPO = { "1": "🔥", "4": "🚗", "9": "🆘", "7": "💧", "8": "🧰", "6": "🏚️", "10": "☣️", "5": "📦", "3": "⚓", "2": "✈️", "90": "🛟" };
     let filtro = "";
+    // Metronomo RCP: vive fuori dal disegno della pagina, così non si ferma quando si risponde alle domande
+    const rcp = { on: false, n: 0, t0: 0, prossimo: 0, timer: 0, audio: null, suono: true, ultimoCambio: 0 };
     let st = nuovoStato();
     let box = null, timer = 0;
 
@@ -28,7 +30,7 @@
 
     function nuovoStato() {
         return { inizio: Date.now(), passo: 0, chiamante: { nome: "", tel: "" },
-            prot: "", base: "", gruppo: "", codice: "", risposte: {}, dette: {}, testo: null };
+            prot: "", base: "", gruppo: "", codice: "", risposte: {}, dette: {}, testo: null, rcp: null };
     }
     function salva() { try { sessionStorage.setItem(CHIAVE, JSON.stringify(st)); } catch (e) { /* niente */ } }
     function carica() {
@@ -78,6 +80,7 @@
             return v ? `${d.testo.replace(/\?$/, "")}: ${v}` : "";
         }).filter(Boolean);
         if (notizie.length) r.push(`NOTIZIE: ${notizie.join(". ")}.`);
+        if (st.rcp) r.push(`RCP GUIDATA AL TELEFONO: avviata alle ${new Date(st.rcp).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}`);
         const dette = istruzioni().filter(i => st.dette[i.t]).map(i => i.t.replace(/\.$/, ""));
         if (dette.length) r.push(`ISTRUZIONI DATE AL CHIAMANTE: ${dette.join("; ")}.`);
         return r.join("\n");
@@ -174,6 +177,63 @@
         return `<div class="tel-ist"><div class="tel-ist-t">📢 Da dire al chiamante</div><ol>${ist.map(i => `<li>${conSpunte
             ? `<label><input type="checkbox" data-detta="${esc(i.t)}"${st.dette[i.t] ? " checked" : ""}> ${esc(i.t)}</label>` : esc(i.t)}</li>`).join("")}</ol></div>`;
     }
+    const rcpAttiva = () => { const p = prot(); return !!(p && p.rcp && soddisfa(p.rcp.se)); };
+    function bloccoRcp() {
+        if (!rcpAttiva()) return "";
+        const r = prot().rcp;
+        return `<div class="tel-rcp">
+            <div class="tel-ist-t">❤️ RCP guidata · compressioni ${r.frequenza}/min</div>
+            <div class="tel-rcp-riga">
+                <button type="button" class="tel-rcp-vai${rcp.on ? " on" : ""}" data-az="rcp">${rcp.on ? "■ Ferma" : "▶ Avvia metronomo"}</button>
+                <div class="tel-rcp-cerchio" id="tel-rcp-cerchio">${rcp.on ? (rcp.n % 30) || 30 : "♥"}</div>
+                <div class="tel-rcp-dati"><div><strong id="tel-rcp-num">${rcp.n}</strong> compressioni</div><div id="tel-rcp-tempo">${fmt(rcp.on ? Date.now() - rcp.t0 : 0)}</div></div>
+            </div>
+            <label class="tel-rcp-suono"><input type="checkbox" id="tel-rcp-suono"${rcp.suono ? " checked" : ""}> Suono (il chiamante lo sente dal vivavoce)</label>
+            <div class="tel-rcp-avviso" id="tel-rcp-avviso" aria-live="assertive"></div>
+            <ol>${r.passi.map(x => `<li>${esc(x)}</li>`).join("")}</ol>
+        </div>`;
+    }
+    const fmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
+    function suona(freq, durata, volume) {
+        if (!rcp.suono || !rcp.audio) return;
+        const a = rcp.audio, o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+        o.frequency.value = freq; o.type = "square";
+        g.gain.setValueAtTime(volume, t); g.gain.exponentialRampToValueAtTime(0.0001, t + durata);
+        o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + durata + 0.02);
+    }
+    function battito() {
+        if (!rcp.on) return;
+        rcp.n++;
+        const el = id => box && box.querySelector("#" + id);
+        const c = el("tel-rcp-cerchio");
+        if (c) { c.textContent = (rcp.n % 30) || 30; c.classList.remove("batte"); void c.offsetWidth; c.classList.add("batte"); }
+        if (el("tel-rcp-num")) el("tel-rcp-num").textContent = rcp.n;
+        const trascorso = Date.now() - rcp.t0;
+        if (el("tel-rcp-tempo")) el("tel-rcp-tempo").textContent = fmt(trascorso);
+        const blocchi = Math.floor(trascorso / 120000);
+        if (blocchi > rcp.ultimoCambio) {
+            rcp.ultimoCambio = blocchi;
+            suona(520, 0.5, 0.35);
+            if (el("tel-rcp-avviso")) el("tel-rcp-avviso").textContent = `⏱ ${blocchi * 2} minuti: se c'è un'altra persona, cambio di chi fa le compressioni (senza fermarsi).`;
+        } else {
+            suona(1100, 0.05, 0.25);
+        }
+        // passo fisso dall'avvio: il ritmo non deriva anche se il browser ritarda un colpo
+        const passo = 60000 / prot().rcp.frequenza;
+        rcp.prossimo += passo;
+        rcp.timer = setTimeout(battito, Math.max(0, rcp.prossimo - performance.now()));
+    }
+    function avviaRcp() {
+        if (rcp.on) { fermaRcp(); render(); return; }
+        try { rcp.audio = rcp.audio || new (window.AudioContext || window.webkitAudioContext)(); rcp.audio.resume(); } catch (e) { rcp.audio = null; }
+        rcp.on = true; rcp.n = 0; rcp.t0 = Date.now(); rcp.ultimoCambio = 0;
+        rcp.prossimo = performance.now();
+        if (!st.rcp) { st.rcp = Date.now(); salva(); }
+        render();
+        battito();
+    }
+    function fermaRcp() { rcp.on = false; clearTimeout(rcp.timer); }
+
     function bloccoCritici() {
         const c = critici();
         return c.length ? `<div class="tel-crit"><div class="tel-ist-t">⚠ Elementi critici</div><ul>${c.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
@@ -181,7 +241,8 @@
     function passoDomande() {
         const p = prot();
         if (!p) return `<p class="tel-guida">Scegli prima la tipologia.</p>`;
-        return `<div class="tel-due">
+        // in arresto la RCP guidata va in cima, sopra le domande
+        return `${bloccoRcp()}<div class="tel-due">
             <div>${domandeVisibili(p).map(rigaDomanda).join("")}<div class="tel-dom">${selectCodice()}</div></div>
             <div class="tel-lato">${bloccoCritici()}${bloccoIstruzioni(false)}</div>
         </div>`;
@@ -189,7 +250,7 @@
     function passoFinale() {
         if (st.testo == null) st.testo = testoSO115();
         return `<div class="tel-due">
-            <div>${bloccoCritici()}${bloccoIstruzioni(true)}<p class="tel-nota">Spunta le istruzioni che hai dato: finiscono nel testo per SO115.</p></div>
+            <div>${bloccoRcp()}${bloccoCritici()}${bloccoIstruzioni(true)}<p class="tel-nota">Spunta le istruzioni che hai dato: finiscono nel testo per SO115.</p></div>
             <div>
                 <label class="tel-et" for="tel-testo">Testo da incollare in SO115</label>
                 <textarea id="tel-testo" rows="12">${esc(st.testo)}</textarea>
@@ -256,9 +317,10 @@
                 if (a === "avanti") return vai(st.passo + 1);
                 if (a === "nuova") {
                     if (st.prot || st.chiamante.tel || st.chiamante.nome) { if (!confirm("Azzerare la chiamata in corso e iniziarne una nuova?")) return; }
-                    st = nuovoStato(); filtro = ""; salva(); render(); return;
+                    fermaRcp(); st = nuovoStato(); filtro = ""; salva(); render(); return;
                 }
                 if (a === "messaggistica") { return passaAMessaggistica(); }
+                if (a === "rcp") { return avviaRcp(); }
                 if (a === "rigenera") { st.testo = testoSO115(); salva(); render(); return; }
                 if (a === "copia") {
                     const txt = box.querySelector("#tel-testo").value;
@@ -297,6 +359,7 @@
                 } else {
                     st.risposte[d.id] = st.risposte[d.id] === v ? "" : v;
                 }
+                if (rcp.on && !rcpAttiva()) fermaRcp();
                 salva(); render(); return;
             }
         });
@@ -322,6 +385,7 @@
         });
         box.addEventListener("change", e => {
             const t = e.target;
+            if (t.id === "tel-rcp-suono") { rcp.suono = t.checked; return; }
             if (t.id === "tel-codice") { st.codice = t.value; salva(); render(); return; }
             if (t.dataset.detta != null) { st.dette[t.dataset.detta] = t.checked; st.testo = testoSO115(); salva(); render(); }
         });
