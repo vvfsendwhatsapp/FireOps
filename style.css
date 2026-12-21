@@ -10193,3 +10193,6 @@ body.pros-pop-aperto { overflow: hidden; }
 .tel-strum-b { display: inline-flex; align-items: center; min-height: 34px; padding: 4px 10px; font: inherit; font-size: 13px; font-weight: bold; text-decoration: none; color: var(--text-main); background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 999px; cursor: pointer; }
 .tel-strum-b:hover { border-color: var(--primary-color); }
 .tel-strum-b.int { border-color: var(--primary-color); color: var(--primary-color); }
+/* Tipologia suggerita dalle parole del chiamante */
+.tel-sug-t { margin: 10px 0 6px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: .04em; color: var(--primary-color); }
+#tel-app .tel-tipo.tel-sug { border-color: var(--primary-color); }

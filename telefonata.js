@@ -204,11 +204,39 @@
             <span><strong>${esc(t.descrizione)}</strong><small>${guidata(t.codice) ? "★ domande guidate" : "domande generiche"}</small></span>
         </button>`;
     }
+    // ---- Tipologia suggerita dalle parole del chiamante (db/parolechiave.json) ----
+    let paroleChiave = {}, generiche = new Set();
+    const normTesto = t => " " + String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim() + " ";
+    function suggerisci(testo) {
+        const q = normTesto(testo), parole = q.trim().split(" ").filter(Boolean);
+        if (!parole.length) return [];
+        const esiti = [];
+        Object.entries(paroleChiave).forEach(([cod, lista]) => {
+            if (!perCodice.has(cod)) return;
+            let punti = 0; const trovate = [];
+            lista.forEach(k => {
+                const kn = normTesto(k).trim();
+                if (!kn) return;
+                const ok = kn.includes(" ")
+                    ? q.includes(" " + kn + " ")
+                    : parole.some(w => w === kn || (kn.length >= 4 && w.startsWith(kn)));   // brucia = bruciando
+                if (ok) { punti += generiche.has(kn) ? 0.3 : (kn.includes(" ") ? 2 : 1); trovate.push(k); }
+            });
+            if (punti) esiti.push({ t: perCodice.get(cod), punti: punti + (guidata(cod) ? 0.5 : 0), trovate });
+        });
+        return esiti.sort((a, b) => b.punti - a.punti).slice(0, 5);
+    }
     function elencoTipologie() {
         const q = filtro.trim().toLowerCase();
         if (q) {
-            const ok = gruppi().flatMap(g => g.tipi).filter(t => t.codice === q || `${t.codice} ${t.descrizione} ${t.gruppo.descrizione}`.toLowerCase().includes(q));
-            return ok.length ? `<div class="tel-tipi">${ok.map(bottoneTipologia).join("")}</div>` : `<p class="tel-nota">Nessuna tipologia per «${esc(filtro)}».</p>`;
+            const sug = /^\d+$/.test(q) ? [] : suggerisci(q);
+            const gia = new Set(sug.map(x => x.t.codice));
+            const ok = gruppi().flatMap(g => g.tipi).filter(t => !gia.has(t.codice) && (t.codice === q || `${t.codice} ${t.descrizione} ${t.gruppo.descrizione}`.toLowerCase().includes(q)));
+            const htmlSug = sug.length ? `<div class="tel-sug-t">💡 Suggerite da quello che dice il chiamante</div>
+                <div class="tel-tipi">${sug.map(x => bottoneTipologia(x.t).replace("</small>", ` · riconosciuto: ${esc(x.trovate.slice(0, 4).join(", "))}</small>`).replace('class="tel-tipo', 'class="tel-tipo tel-sug')).join("")}</div>` : "";
+            const htmlOk = ok.length ? `${sug.length ? '<div class="tel-sug-t">Altre tipologie con queste parole</div>' : ""}<div class="tel-tipi">${ok.map(bottoneTipologia).join("")}</div>` : "";
+            return htmlSug || htmlOk ? htmlSug + htmlOk : `<p class="tel-nota">Nessuna tipologia per «${esc(filtro)}»: prova con altre parole o scegli dalla categoria.</p>`;
         }
         const g = gruppi().find(x => x.codice === st.gruppo);
         if (g) {
@@ -223,8 +251,8 @@
         </button>`).join("")}</div>`;
     }
     function passoTipologia() {
-        return `<p class="tel-guida">Che cosa sta succedendo? Scegli la categoria e poi la tipologia STAT-Ri, oppure cercala.</p>
-            <input type="search" id="tel-filtro" placeholder="Cerca tipologia (es. gas, ascensore, 28)" value="${esc(filtro)}" autocomplete="off">
+        return `<p class="tel-guida">Che cosa sta succedendo? Scrivi le parole del chiamante: ti propongo la tipologia. Oppure scegli categoria e tipologia STAT-Ri.</p>
+            <input type="search" id="tel-filtro" placeholder="Cosa dice il chiamante? (es. puzza di gas in cucina, cavallo nel fosso) o codice" value="${esc(filtro)}" autocomplete="off">
             <div id="tel-elenco" class="tel-elenco">${elencoTipologie()}</div>${bloccoGuide()}`;
     }
     function selectCodice() {
@@ -644,8 +672,11 @@
         Promise.all([
             fetch(`db/telefonata.json?v=${v}`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
             fetch(`db/tipologieStatri.json?v=${v}`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
-            fetch(`db/linkUtili.json?v=${v}`).then(r => r.ok ? r.json() : []).catch(() => [])
-        ]).then(([pr, tp, lu]) => {
+            fetch(`db/linkUtili.json?v=${v}`).then(r => r.ok ? r.json() : []).catch(() => []),
+            fetch(`db/parolechiave.json?v=${v}`).then(r => r.ok ? r.json() : {}).catch(() => ({}))
+        ]).then(([pr, tp, lu, pc]) => {
+            paroleChiave = (pc && pc.parole) || {};
+            generiche = new Set(((pc && pc.generiche) || []).map(x => normTesto(x).trim()));
             linkUtili = Array.isArray(lu) ? lu : [];
             protocolli = pr.protocolli || [];
             apertura = pr.apertura || null; finali = pr.finali || []; categorie = pr.categorie || {}; guide = pr.guide || [];
