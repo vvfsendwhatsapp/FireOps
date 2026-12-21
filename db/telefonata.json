@@ -2693,13 +2693,37 @@
      }
     },
     {
-     "t": "Accenda le luci esterne.",
+     "t": "Resti all'aria aperta e non rientri in casa: aspetti fuori i soccorritori.",
      "cat": "arrivo",
      "se": {
-      "!dove": [
-       "In mare",
-       "In un lago, una cava o un laghetto",
-       "In un fiume, un torrente o un canale"
+      "dove": [
+       "In casa o in un edificio"
+      ],
+      "camino": [
+       "Sì",
+       "Non so"
+      ]
+     }
+    },
+    {
+     "t": "Se è buio, accenda le luci esterne e quelle del portone.",
+     "cat": "arrivo",
+     "se": {
+      "dove": [
+       "In casa o in un edificio"
+      ],
+      "!camino": [
+       "Sì",
+       "Non so"
+      ]
+     }
+    },
+    {
+     "t": "Lasci aperti il portone o il cancello.",
+     "cat": "arrivo",
+     "se": {
+      "dove": [
+       "In casa o in un edificio"
       ]
      }
     },
@@ -2707,10 +2731,30 @@
      "t": "Tenga chiusi o legati gli animali.",
      "cat": "arrivo",
      "se": {
-      "!dove": [
-       "In mare",
-       "In un lago, una cava o un laghetto",
-       "In un fiume, un torrente o un canale"
+      "dove": [
+       "In casa o in un edificio"
+      ],
+      "!camino": [
+       "Sì",
+       "Non so"
+      ]
+     }
+    },
+    {
+     "t": "Se è buio, si faccia vedere: luci dell'auto, torcia o luce del telefono.",
+     "cat": "arrivo",
+     "se": {
+      "dove": [
+       "In strada o all'aperto"
+      ]
+     }
+    },
+    {
+     "t": "Se è buio, si faccia vedere con la torcia o la luce del telefono, a intermittenza per risparmiare la batteria.",
+     "cat": "arrivo",
+     "se": {
+      "dove": [
+       "In montagna, in un dirupo o in una zona impervia"
       ]
      }
     },
@@ -2722,6 +2766,9 @@
        "In mare",
        "In un lago, una cava o un laghetto",
        "In un fiume, un torrente o un canale"
+      ],
+      "!mon_raggiungibile": [
+       "Sono io la persona in difficoltà"
       ]
      }
     }
@@ -2857,8 +2904,13 @@
      "cat": "arrivo"
     },
     {
-     "t": "Appena è buio, accenda le luci che ha: torcia o telefono.",
-     "cat": "arrivo"
+     "t": "Appena è buio, accenda ogni tanto la torcia o la luce del telefono, senza consumare tutta la batteria.",
+     "cat": "arrivo",
+     "se": {
+      "chi": [
+       "La persona dispersa"
+      ]
+     }
     }
    ],
    "strumenti": [
