@@ -147,15 +147,15 @@
   "sigla": "BZ",
   "provincia": "Bolzano",
   "regione": "Trentino-Alto Adige",
-  "sedi": 344,
-  "convalidate": 173,
+  "sedi": 333,
+  "convalidate": 333,
   "file": "province/BZ.geojson"
  },
  {
   "sigla": "CA",
   "provincia": "Cagliari",
   "regione": "Sardegna",
-  "sedi": 12,
+  "sedi": 13,
   "convalidate": 12,
   "file": "province/CA.geojson"
  },
@@ -363,8 +363,8 @@
   "sigla": "LI",
   "provincia": "Livorno",
   "regione": "Toscana",
-  "sedi": 10,
-  "convalidate": 10,
+  "sedi": 11,
+  "convalidate": 9,
   "file": "province/LI.geojson"
  },
  {
@@ -451,7 +451,7 @@
   "sigla": "MT",
   "provincia": "Matera",
   "regione": "Basilicata",
-  "sedi": 6,
+  "sedi": 7,
   "convalidate": 6,
   "file": "province/MT.geojson"
  },
@@ -480,12 +480,28 @@
   "file": "province/NU.geojson"
  },
  {
+  "sigla": "OG",
+  "provincia": "Ogliastra",
+  "regione": "Sardegna",
+  "sedi": 1,
+  "convalidate": 0,
+  "file": "province/OG.geojson"
+ },
+ {
   "sigla": "OR",
   "provincia": "Oristano",
   "regione": "Sardegna",
   "sedi": 4,
   "convalidate": 4,
   "file": "province/OR.geojson"
+ },
+ {
+  "sigla": "OT",
+  "provincia": "Gallura Nord-Est Sardegna",
+  "regione": "Sardegna",
+  "sedi": 1,
+  "convalidate": 0,
+  "file": "province/OT.geojson"
  },
  {
   "sigla": "PA",
@@ -699,7 +715,7 @@
   "sigla": "SS",
   "provincia": "Sassari",
   "regione": "Sardegna",
-  "sedi": 17,
+  "sedi": 19,
   "convalidate": 17,
   "file": "province/SS.geojson"
  },
