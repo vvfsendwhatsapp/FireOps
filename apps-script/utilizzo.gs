@@ -17,6 +17,7 @@ function rispostaJson_(obj) {
 }
 
 function registraUtilizzo_(p) {
+  if (p.tipo === "frase_telefonata") return registraFraseTelefonata_(p);   // Gestore telefonata: frase -> tipologia
   const comando = String(p.comando || "").trim().slice(0, 80);
   if (!comando) return;
   const piattaforma = p.piattaforma === "mobile" ? "mobile" : "desktop";
@@ -47,6 +48,7 @@ function registraUtilizzo_(p) {
 // Prima di rispondere completa DB_Utilizzo con i Comandi presenti in DB_ID_Search (Messaggistica)
 // che non ci sono ancora: ultimo invio come UltimoAccesso, numero di invii come Aperture, Piattaforma "storico".
 function elencoUtilizzo_(giorni) {
+  if (giorni === -1) return {ok: true, frasi: elencoFrasiTelefonata_()};   // ?utilizzo=1&giorni=-1: frasi del Gestore telefonata
   const ss = SpreadsheetApp.openById("1rcBe5m4StM4KAG5YBEK5BLCIkSQBHLkKhaH7b_Qvb3c");
   let sh = ss.getSheetByName("DB_Utilizzo");
   if (!sh) {
@@ -83,4 +85,44 @@ function elencoUtilizzo_(giorni) {
     .map(r => ({comando: r[0], piattaforma: r[1], versione: String(r[2]), ultimo: new Date(r[3]).toISOString(), aperture: Number(r[4] || 0)}))
     .sort((a, b) => b.ultimo.localeCompare(a.ultimo));
   return {comandi: comandi};
+}
+
+
+/* ---------- Gestore telefonata: frasi del chiamante non riconosciute, con la tipologia scelta dall'operatore ----------
+ * Foglio "DB_Frasi_Telefonata": Frase | Codice | Comando | Prima | Ultima | Volte. Una riga per frase + codice.
+ * Passa da registraUtilizzo_ / elencoUtilizzo_ per non dover toccare doPost/doGet del progetto. */
+function ftFoglio_() {
+  const ss = SpreadsheetApp.openById("1rcBe5m4StM4KAG5YBEK5BLCIkSQBHLkKhaH7b_Qvb3c");
+  let sh = ss.getSheetByName("DB_Frasi_Telefonata");
+  if (!sh) {
+    sh = ss.insertSheet("DB_Frasi_Telefonata");
+    sh.appendRow(["Frase", "Codice", "Comando", "Prima", "Ultima", "Volte"]);
+  }
+  return sh;
+}
+function registraFraseTelefonata_(p) {
+  const frase = String(p.frase || "").replace(/[\r\n\t]+/g, " ").trim().toLowerCase().slice(0, 200);
+  const codice = String(p.codice || "").replace(/[^0-9]/g, "").slice(0, 5);
+  if (!frase || !codice) return;
+  const comando = String(p.comando || "").trim().slice(0, 80);
+  const cella = v => /^[=+\-@]/.test(v) ? "'" + v : v;   // niente formule dal testo libero
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = ftFoglio_();
+    const dati = sh.getDataRange().getValues();
+    for (let i = 1; i < dati.length; i++) {
+      if (String(dati[i][0]).toLowerCase() === frase && String(dati[i][1]) === codice) {
+        sh.getRange(i + 1, 5, 1, 2).setValues([[new Date(), Number(dati[i][5] || 0) + 1]]);
+        return;
+      }
+    }
+    sh.appendRow([cella(frase), codice, cella(comando), new Date(), new Date(), 1]);
+  } finally {
+    lock.releaseLock();
+  }
+}
+function elencoFrasiTelefonata_() {
+  const v = ftFoglio_().getDataRange().getValues().slice(1);
+  return v.filter(r => r[0] && r[1]).map(r => ({frase: String(r[0]), codice: String(r[1]), volte: Number(r[5] || 1)}));
 }

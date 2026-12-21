@@ -206,6 +206,28 @@
     }
     // ---- Tipologia suggerita dalle parole del chiamante (db/parolechiave.json) ----
     let paroleChiave = {}, generiche = new Set();
+    // Frasi apprese: quando una frase non viene riconosciuta e l'operatore sceglie la tipologia, la frase si salva
+    // (foglio DB_Frasi_Telefonata, tramite la Web App di FireOps: vedi apps-script/utilizzo.gs) e da lì vale per tutti.
+    const WEBAPP = "https://script.google.com/macros/s/AKfycbyp6jQ331Yk5q7_hkM74ZyhUh1c3zQUJG7SpuoE18HslBO36YKSTYIQf-z7gSwXR4Yv/exec";
+    let apprese = [];
+    const VUOTE = new Set("il lo la i gli le un uno una di da in con su per tra fra e ed o che non si mi ti ci vi ne del della dei delle nel nella sul sulla al alla ho ha hanno sono sta stanno c e era mio mia suo sua qui li la c'e lei lui".split(" "));
+    const significative = t => normTesto(t).trim().split(" ").filter(w => w.length >= 4 && !VUOTE.has(w) && !generiche.has(w));
+    function caricaApprese() {
+        fetch(WEBAPP + "?" + new URLSearchParams({ utilizzo: "1", giorni: "-1" }))
+            .then(r => r.ok ? r.json() : null)
+            .then(j => { if (j && Array.isArray(j.frasi)) { apprese = j.frasi.map(f => ({ frase: normTesto(f.frase).trim(), codice: String(f.codice) })).filter(f => f.frase); if (st.passo === 0 && box) { const el = box.querySelector("#tel-elenco"); if (el) el.innerHTML = elencoTipologie(); } } })
+            .catch(() => { /* senza rete restano solo le parole chiave */ });
+    }
+    function salvaFrase(frase, codice) {
+        const f = normTesto(frase).trim();
+        if (!f || /^\d+$/.test(f) || f.length < 4) return;
+        apprese.push({ frase: f, codice });   // vale subito su questa postazione
+        const c = window.FireOpsComandoAttivo;
+        try {
+            fetch(WEBAPP, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" },
+                body: JSON.stringify({ foglio: "DB_Utilizzo", tipo: "frase_telefonata", frase: f, codice, comando: (c && c.Comando) || "" }) }).catch(() => {});
+        } catch (e) { /* niente */ }
+    }
     const normTesto = t => " " + String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
         .replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim() + " ";
     function suggerisci(testo) {
@@ -225,6 +247,19 @@
             });
             if (punti) esiti.push({ t: perCodice.get(cod), punti: punti + (guidata(cod) ? 0.5 : 0), trovate });
         });
+        // frasi apprese dalla sala: frase uguale = molto forte; parole significative in comune = un po'
+        const sigQ = new Set(significative(testo));
+        apprese.forEach(a => {
+            if (!perCodice.has(a.codice)) return;
+            let p = 0;
+            if (q.includes(" " + a.frase + " ")) p = 3;
+            else { const comuni = significative(a.frase).filter(w => sigQ.has(w)); if (comuni.length) p = 1.2 * comuni.length; }
+            if (!p) return;
+            let e = esiti.find(x => x.t.codice === a.codice);
+            if (!e) { e = { t: perCodice.get(a.codice), punti: guidata(a.codice) ? 0.5 : 0, trovate: [] }; esiti.push(e); }
+            e.punti += p;
+            if (!e.trovate.includes("frase appresa")) e.trovate.push("frase appresa");
+        });
         return esiti.sort((a, b) => b.punti - a.punti).slice(0, 5);
     }
     function elencoTipologie() {
@@ -236,8 +271,12 @@
             const htmlSug = sug.length ? `<div class="tel-sug-t">💡 Suggerite da quello che dice il chiamante</div>
                 <div class="tel-tipi">${sug.map(x => bottoneTipologia(x.t).replace("</small>", ` · riconosciuto: ${esc(x.trovate.slice(0, 4).join(", "))}</small>`).replace('class="tel-tipo', 'class="tel-tipo tel-sug')).join("")}</div>` : "";
             const htmlOk = ok.length ? `${sug.length ? '<div class="tel-sug-t">Altre tipologie con queste parole</div>' : ""}<div class="tel-tipi">${ok.map(bottoneTipologia).join("")}</div>` : "";
-            return htmlSug || htmlOk ? htmlSug + htmlOk : `<p class="tel-nota">Nessuna tipologia per «${esc(filtro)}»: prova con altre parole o scegli dalla categoria.</p>`;
+            if (htmlSug || htmlOk) return htmlSug + htmlOk + `<details class="tel-altre"${st.gruppo ? " open" : ""}><summary>Non è nessuna di queste? Scegli dalla categoria</summary>${vistaCategorie()}</details>`;
+            return `<p class="tel-nota">Nessuna tipologia riconosciuta per «${esc(filtro)}». Scegli dalla categoria: la frase verrà salvata con la tipologia scelta e la prossima volta la riconosco.</p>${vistaCategorie()}`;
         }
+        return vistaCategorie();
+    }
+    function vistaCategorie() {
         const g = gruppi().find(x => x.codice === st.gruppo);
         if (g) {
             const tipi = [...g.tipi].sort((a, b) => guidata(b.codice) - guidata(a.codice));
@@ -575,6 +614,8 @@
             const tc = t.closest("[data-cod]");
             if (tc) {
                 const cod = tc.dataset.cod, p = protocolloPer(cod);
+                // frase non riconosciuta (o riconosciuta male): si salva con la tipologia scelta dall'operatore
+                if (filtro.trim() && !/^\d+$/.test(filtro.trim())) { const sug = suggerisci(filtro); if (!sug.length || sug[0].t.codice !== cod) salvaFrase(filtro, cod); }
                 if (st.base !== cod) {
                     st.base = cod; st.gruppo = (perCodice.get(cod) || { gruppo: {} }).gruppo.codice || st.gruppo;
                     if (st.prot !== p.id) { st.risposte = {}; st.dette = {}; st.viste = {}; st.conf = {}; st.modifica = ""; }
@@ -676,6 +717,7 @@
             fetch(`db/parolechiave.json?v=${v}`).then(r => r.ok ? r.json() : {}).catch(() => ({}))
         ]).then(([pr, tp, lu, pc]) => {
             paroleChiave = (pc && pc.parole) || {};
+            caricaApprese();
             generiche = new Set(((pc && pc.generiche) || []).map(x => normTesto(x).trim()));
             linkUtili = Array.isArray(lu) ? lu : [];
             protocolli = pr.protocolli || [];

@@ -10196,3 +10196,5 @@ body.pros-pop-aperto { overflow: hidden; }
 /* Tipologia suggerita dalle parole del chiamante */
 .tel-sug-t { margin: 10px 0 6px; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: .04em; color: var(--primary-color); }
 #tel-app .tel-tipo.tel-sug { border-color: var(--primary-color); }
+.tel-altre { margin-top: 12px; }
+.tel-altre summary { cursor: pointer; font-size: 13.5px; font-weight: bold; color: var(--text-muted); padding: 6px 0; }
