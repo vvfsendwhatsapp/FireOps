@@ -10140,7 +10140,9 @@ body.pros-pop-aperto { overflow: hidden; }
 .tel-legenda { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 .tel-legenda .tel-ipacat { margin: 0; }
 /* emoji del Gestore telefonata: font a colori espliciti, così Windows non ripiega su un font senza simboli */
-#tel-app .tel-tipo-ic, #tel-app .tel-testata, #tel-app .tel-ist-t, #tel-app .tel-dadire-t { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif; }
+#tel-app .tel-tipo-ic { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif; }
+/* testo con emoji: prima il carattere normale (altrimenti gli spazi vengono larghissimi), le emoji come riserva */
+#tel-app .tel-testata, #tel-app .tel-ist-t, #tel-app .tel-dadire-t { font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif; }
 /* sottotitoli delle categorie e delle tipologie: leggibili (prima grigio su grigio) */
 #tel-app .tel-tipo small { color: var(--text-main); opacity: .78; font-size: 12.5px; }
 .tel-nota-op { margin: 4px 0 10px; padding: 9px 11px; border-radius: 8px; font-size: 13.5px; line-height: 1.45; color: var(--text-main); background: var(--dark-color); border: 1px dashed var(--border-color); }
@@ -10198,3 +10200,31 @@ body.pros-pop-aperto { overflow: hidden; }
 #tel-app .tel-tipo.tel-sug { border-color: var(--primary-color); }
 .tel-altre { margin-top: 12px; }
 .tel-altre summary { cursor: pointer; font-size: 13.5px; font-weight: bold; color: var(--text-muted); padding: 6px 0; }
+
+/* Radio e telefoni, smartphone: CON e SOCAV su più righe invece di 4 colonne fuori schermo */
+@media (max-width: 600px) {
+    #radio-telefoni .rt-naz { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; padding: 10px; }
+    #radio-telefoni .rt-naz-nome, #radio-telefoni .rt-naz-desc { grid-column: 1 / -1; }
+    #radio-telefoni .rt-naz-desc { white-space: normal; margin-top: -4px; }
+    #radio-telefoni .rt-naz-dato { flex-wrap: wrap; gap: 2px 6px; white-space: normal; min-width: 0; }
+    #radio-telefoni .rt-naz-dato .telefono-cliccabile { white-space: nowrap; }
+}
+
+/* Gestore telefonata, smartphone: etichetta del passo su una riga sua, pulsanti sotto */
+@media (max-width: 600px) {
+    .tel-nav { flex-wrap: wrap; row-gap: 6px; }
+    .tel-nl { order: -1; flex: 1 0 100%; }
+    .tel-nb-indietro, .tel-nav [data-az="indietro"], .tel-nav [data-az="avanti"] { flex: 1 1 0; }
+}
+
+/* Gestore telefonata, smartphone: il tasto "Detto" va sotto la frase, che usa tutta la larghezza */
+@media (max-width: 600px) {
+    .tel-dadire-r { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .tel-dadire-r > button, .tel-dadire-r > .tel-nb { justify-self: end; }
+}
+
+/* Testate con nota e pulsanti (es. Radio e telefoni), smartphone: vanno a capo invece di uscire a sinistra */
+@media (max-width: 600px) {
+    .pagina-box-header-con-nota { flex-wrap: wrap; gap: 8px; }
+    .pagina-box-header-con-nota .pagina-nota-inline { flex: 1 0 100%; min-width: 0; }
+}
