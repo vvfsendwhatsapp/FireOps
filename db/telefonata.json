@@ -3634,7 +3634,6 @@
   "eli": "🚁 Elicottero (Reparto Volo)",
   "smzt": "Sommozzatori (SMZT)",
   "saf": "SAF (Speleo Alpino Fluviale)",
-  "cnsas": "Soccorso Alpino e Speleologico (CNSAS)",
   "cp": "⚓ Guardia Costiera (1530)",
   "san": "🚑 Sanitari 118"
  },
@@ -3683,7 +3682,6 @@
    "attiva": [
     "eli",
     "saf",
-    "cnsas",
     "san"
    ]
   },
@@ -3692,7 +3690,6 @@
    "nota": "Il telefono in grotta prende poco: raccogli subito ingresso, percorso e da quanto tempo è dentro.",
    "attiva": [
     "saf",
-    "cnsas",
     "san"
    ]
   },
