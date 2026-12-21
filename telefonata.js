@@ -34,7 +34,7 @@
 
     function nuovoStato() {
         return { inizio: Date.now(), passo: 0, chiamante: { nome: "", tel: "" },
-            prot: "", base: "", gruppo: "", codice: "", risposte: {}, conf: {}, modifica: "", dette: {}, viste: {}, testo: null, rcp: null, san118: 0 };
+            prot: "", base: "", gruppo: "", codice: "", risposte: {}, conf: {}, modifica: "", dette: {}, viste: {}, testo: null, rcp: null, san118: 0, attivati: {} };
     }
     function salva() { try { sessionStorage.setItem(CHIAVE, JSON.stringify(st)); } catch (e) { /* niente */ } }
     function carica() {
@@ -44,7 +44,12 @@
     const prot = () => protocolli.find(p => p.id === st.prot) || null;
     const lista = v => Array.isArray(v) ? v : (v == null || v === "" ? [] : [v]);
     // la condizione "se" è vera quando, per ogni domanda citata, la risposta è fra quelle elencate
-    const soddisfa = se => !se || Object.entries(se).every(([id, valori]) => lista(st.risposte[id]).some(v => valori.includes(v)));
+    // "se": tutte le condizioni devono valere; un elenco di blocchi = basta uno (oppure);
+    // chiave con "!" davanti = la risposta NON deve essere fra quelle elencate (vale anche se non c'è risposta)
+    const vale = se => Object.entries(se).every(([id, valori]) => id[0] === "!"
+        ? !lista(st.risposte[id.slice(1)]).some(v => valori.includes(v))
+        : lista(st.risposte[id]).some(v => valori.includes(v)));
+    const soddisfa = se => !se || (Array.isArray(se) ? se.some(vale) : vale(se));
 
     function domandeVisibili(p) { return p ? p.domande.filter(d => soddisfa(d.se)) : []; }
     function opzioniScelte(p) {
@@ -71,10 +76,30 @@
         return { attiva: !!p.sanitario || motivi.length > 0, motivi: [...new Set(motivi)] };
     }
     // il 118 risulta allertato se l'operatore lo ha segnato o se il chiamante ha detto che è già stato chiamato
-    const allertato118 = () => !!st.san118 || lista(st.risposte.sanitario).includes("Sì");
+    const allertato118 = () => !!st.san118 || !!(st.attivati || {}).san || lista(st.risposte.sanitario).includes("Sì");
+    // Ambienti (mare, lago, fiume, montagna, grotta, pozzo…): allerta in cima con le attivazioni da confermare
+    let ambienti = {}, attivazioni = {};
+    function ambientiAttivi() {
+        const p = prot();
+        if (!p) return [];
+        const k = [...(p.ambiente ? [p.ambiente] : []), ...opzioniScelte(p).map(o => o.ambiente).filter(Boolean)];
+        return [...new Set(k)].filter(x => ambienti[x]).map(x => ambienti[x]);
+    }
+    const inAcqua = () => ambientiAttivi().length > 0;
+    const daAttivare = () => [...new Set(ambientiAttivi().flatMap(a => a.attiva))];
+    const oraDi = t => new Date(t).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+    function bloccoAcqua() {
+        const am = ambientiAttivi();
+        if (!am.length) return "";
+        const at = st.attivati || {};
+        return `<div class="tel-acqua" role="alert">
+            ${am.map(a => `<div class="tel-acqua-t">${esc(a.titolo)}</div><div class="tel-acqua-n">${esc(a.nota)}</div>`).join("")}
+            <div class="tel-acqua-b">${daAttivare().map(k => `<button type="button" class="tel-btn${at[k] ? " fatto" : ""}" data-attiva="${k}">${at[k] ? "✓ " + esc(attivazioni[k] || k) + " · " + oraDi(at[k]) : "Attiva " + esc(attivazioni[k] || k)}</button>`).join("")}</div>
+        </div>`;
+    }
     function bloccoSanitario() {
         const s = sanitario();
-        if (!s.attiva) return "";
+        if (!s.attiva || inAcqua()) return "";
         if (allertato118()) return `<div class="tel-san ok">🚑 Emergenza sanitaria · ✓ 118 ${st.san118 ? "allertato alle " + new Date(st.san118).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "già allertato dal chiamante"}</div>`;
         return `<div class="tel-san" role="alert">
             <div class="tel-san-t">🚑 EMERGENZA SANITARIA · allertare il 118</div>
@@ -104,7 +129,10 @@
         r.push(`TIPOLOGIA: ${descrTipologia(codiceAttivo())}`);
         r.push(`ORA CHIAMATA: ${ora}`);
         if (rigaChiamante()) r.push(rigaChiamante());
-        if (sanitario().attiva) r.push(`EMERGENZA SANITARIA: ${allertato118() ? (st.san118 ? "118 allertato alle " + new Date(st.san118).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "118 già allertato dal chiamante") : "118 DA ALLERTARE"}`);
+        if (inAcqua()) {
+            const at = st.attivati || {};
+            r.push(`${ambientiAttivi().map(a => a.titolo.replace(/^\S+ /, "")).join(" + ")}: ${daAttivare().map(k => `${(attivazioni[k] || k).replace(/^[^A-Za-zÀ-ú]+/, "")} ${at[k] ? "attivato alle " + oraDi(at[k]) : "DA ATTIVARE"}`).join("; ")}`);
+        } else if (sanitario().attiva) r.push(`EMERGENZA SANITARIA: ${allertato118() ? (st.san118 ? "118 allertato alle " + new Date(st.san118).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "118 già allertato dal chiamante") : "118 DA ALLERTARE"}`);
         const cr = critici();
         if (cr.length) r.push(`ELEMENTI CRITICI: ${cr.join("; ")}`);
         const notizie = domandeVisibili(p).map(d => {
@@ -308,7 +336,7 @@
         const fine = !cor ? `<div class="tel-finite">✓ Domande completate · <a href="#" data-az="avanti">vai a IPA e testo SO115</a></div><div class="tel-dom">${selectCodice()}</div>` : "";
         // Tutto in un'unica colonna, nell'ordine in cui serve: RCP (se c'è arresto), azioni critiche,
         // risposte già date, istruzioni da dire ORA (appena una risposta le fa scattare), domanda corrente.
-        return `${bloccoSanitario()}${bloccoRcp()}${p.nota ? `<div class="tel-nota-op">ℹ️ <b>Nota per l'operatore</b> ${esc(p.nota)}</div>` : ""}${bloccoCritici()}
+        return `${bloccoAcqua()}${bloccoSanitario()}${bloccoRcp()}${p.nota ? `<div class="tel-nota-op">ℹ️ <b>Nota per l'operatore</b> ${esc(p.nota)}</div>` : ""}${bloccoCritici()}
             ${prima.map(rigaFatta).join("")}
             ${bloccoDaDire()}
             ${cor ? domandaAttiva(cor, vis.indexOf(cor) + 1, vis.length) : ""}${dopoFatte.map(rigaFatta).join("")}${fine}
@@ -355,7 +383,7 @@
     function passoFinale() {
         if (st.testo == null) st.testo = testoSO115();
         return `<div class="tel-due">
-            <div>${bloccoSanitario()}${bloccoRcp()}${bloccoCritici()}${(() => { const n = istruzioni().filter(i => !st.dette[i.t]).length; return n ? `<div class="tel-dadire" role="alert"><div class="tel-dadire-t">⚠ ${n === 1 ? "1 IPA non ancora data" : n + " IPA non ancora date"}</div><div class="tel-nota" style="margin:0">Sono quelle senza spunta qui sotto: dalle al chiamante prima di chiudere.</div></div>` : ""; })()}${bloccoIstruzioni(true)}<p class="tel-nota">Spunta le IPA che hai dato: finiscono nel testo per SO115.</p></div>
+            <div>${bloccoAcqua()}${bloccoSanitario()}${bloccoRcp()}${bloccoCritici()}${(() => { const n = istruzioni().filter(i => !st.dette[i.t]).length; return n ? `<div class="tel-dadire" role="alert"><div class="tel-dadire-t">⚠ ${n === 1 ? "1 IPA non ancora data" : n + " IPA non ancora date"}</div><div class="tel-nota" style="margin:0">Sono quelle senza spunta qui sotto: dalle al chiamante prima di chiudere.</div></div>` : ""; })()}${bloccoIstruzioni(true)}<p class="tel-nota">Spunta le IPA che hai dato: finiscono nel testo per SO115.</p></div>
             <div>
                 <label class="tel-et" for="tel-testo">Testo da incollare in SO115</label>
                 <textarea id="tel-testo" rows="12">${esc(st.testo)}</textarea>
@@ -427,7 +455,7 @@
                 }
                 if (a === "messaggistica") { return passaAMessaggistica(); }
                 if (a === "rcp") { return avviaRcp(); }
-                if (a === "san118") { st.san118 = Date.now(); st.testo = null; salva(); render(); return; }
+                if (a === "san118x") { st.san118 = Date.now(); st.testo = null; salva(); render(); return; }
                 if (a === "rigenera") { st.testo = testoSO115(); salva(); render(); return; }
                 if (a === "copia") {
                     const txt = box.querySelector("#tel-testo").value;
@@ -469,6 +497,9 @@
                 st.risposte[d.id] = v;   // scelta singola: si passa subito alla domanda dopo
                 return chiudiDomanda(d.id);
             }
+            const atv = t.closest("[data-attiva]");
+            if (atv) { st.attivati = st.attivati || {}; const k = atv.dataset.attiva; st.attivati[k] = st.attivati[k] ? 0 : Date.now(); st.testo = null; salva(); render(); return; }
+            if (t.closest('[data-az="san118"]')) { st.san118 = Date.now(); st.testo = null; salva(); render(); return; }
             const dt = t.closest("[data-detto]");
             if (dt) { st.dette[dt.dataset.detto] = true; st.testo = null; salva(); render(); return; }
             if (t.closest("[data-detto-tutte]")) { istruzioni().forEach(i => { st.dette[i.t] = true; }); st.testo = null; salva(); render(); return; }
@@ -523,6 +554,7 @@
         ]).then(([pr, tp]) => {
             protocolli = pr.protocolli || [];
             apertura = pr.apertura || null; finali = pr.finali || []; categorie = pr.categorie || {}; guide = pr.guide || [];
+            ambienti = pr.ambienti || {}; attivazioni = pr.attivazioni || {};
             tipologie = tp || [];
             perCodice = new Map(tipologie.map(t => [String(t.codice), t]));
             collega();

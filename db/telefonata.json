@@ -1,5 +1,5 @@
 {
- "nota": "Protocolli del Gestore telefonata (BIS). Le istruzioni sono le IPA (Istruzioni Pre-Arrivo), scritte come vanno dette al chiamante (dando del Lei). BOZZA da validare in Sala Operativa: testi scritti per FireOps, non presi dal protocollo FPDS/IAED. Codici e descrizioni delle tipologie da db/tipologieStatri.json (STAT-Ri). Ogni opzione può avere: codice (cambia la tipologia STAT-Ri proposta), critico (compare negli elementi critici e nel testo SO115). 'se' = la domanda o l'istruzione compare solo se la risposta indicata è fra quelle elencate. Apertura e finali valgono per tutte le tipologie (Scheda N.1 Incendio appartamento come modello). cat: salvavita, sicurezza, conservativa, generica, arrivo. Schede IPA di riferimento: Scheda 1-24 (cartella Drive di Pel); metro (22) e POS aeroportuale non inserite. 'finali' nel protocollo sostituisce le finali comuni; 'nota' = nota per l'operatore. 'sanitario': true su una risposta (o sul protocollo) = persone colpite o coinvolte: compare l'allerta EMERGENZA SANITARIA (118).",
+ "nota": "Protocolli del Gestore telefonata (BIS). Le istruzioni sono le IPA (Istruzioni Pre-Arrivo), scritte come vanno dette al chiamante (dando del Lei). BOZZA da validare in Sala Operativa: testi scritti per FireOps, non presi dal protocollo FPDS/IAED. Codici e descrizioni delle tipologie da db/tipologieStatri.json (STAT-Ri). Ogni opzione può avere: codice (cambia la tipologia STAT-Ri proposta), critico (compare negli elementi critici e nel testo SO115). 'se' = la domanda o l'istruzione compare solo se la risposta indicata è fra quelle elencate. Apertura e finali valgono per tutte le tipologie (Scheda N.1 Incendio appartamento come modello). cat: salvavita, sicurezza, conservativa, generica, arrivo. Schede IPA di riferimento: Scheda 1-24 (cartella Drive di Pel); metro (22) e POS aeroportuale non inserite. 'finali' nel protocollo sostituisce le finali comuni; 'nota' = nota per l'operatore. 'sanitario': true su una risposta (o sul protocollo) = persone colpite o coinvolte: compare l'allerta EMERGENZA SANITARIA (118). 'ambiente' su una risposta (mare, lago, fiume, acqua, montagna, grotta, pozzo) = allerta in cima con le attivazioni dell'elenco 'ambienti'. 'se' può essere un elenco di condizioni alternative (basta una); una chiave con '!' davanti vale 'risposta diversa da'.",
  "protocolli": [
   {
    "id": "incendio",
@@ -708,8 +708,14 @@
        "critico": "Veicolo ribaltato"
       },
       {
-       "t": "In acqua o in una scarpata",
-       "critico": "Veicolo in acqua o in scarpata"
+       "t": "In acqua",
+       "critico": "Veicolo in acqua con persone",
+       "sanitario": true,
+       "ambiente": "acqua"
+      },
+      {
+       "t": "In una scarpata",
+       "critico": "Veicolo in scarpata"
       }
      ]
     },
@@ -1209,6 +1215,24 @@
       },
       {
        "t": "No"
+      }
+     ]
+    },
+    {
+     "id": "trascinati",
+     "testo": "C'è qualcuno caduto in acqua o trascinato dalla corrente?",
+     "opzioni": [
+      {
+       "t": "No"
+      },
+      {
+       "t": "Sì",
+       "critico": "Persona in acqua",
+       "sanitario": true,
+       "ambiente": "fiume"
+      },
+      {
+       "t": "Non so"
       }
      ]
     },
@@ -1761,8 +1785,279 @@
    "nome": "Soccorso a persona",
    "icona": "🆘",
    "codice": "26",
-   "alternative": [],
+   "alternative": [
+    "27",
+    "311"
+   ],
    "domande": [
+    {
+     "id": "dove",
+     "testo": "Dove si trova la persona?",
+     "opzioni": [
+      {
+       "t": "In casa o in un edificio"
+      },
+      {
+       "t": "In strada o all'aperto"
+      },
+      {
+       "t": "In mare",
+       "critico": "Persona mare",
+       "sanitario": true,
+       "ambiente": "mare"
+      },
+      {
+       "t": "In un lago, una cava o un laghetto",
+       "critico": "Persona un lago, una cava o un laghetto",
+       "sanitario": true,
+       "ambiente": "lago"
+      },
+      {
+       "t": "In un fiume, un torrente o un canale",
+       "critico": "Persona un fiume, un torrente o un canale",
+       "sanitario": true,
+       "ambiente": "fiume"
+      },
+      {
+       "t": "In montagna, in un dirupo o in una zona impervia",
+       "critico": "Persona montagna, in un dirupo o in una zona impervia",
+       "sanitario": true,
+       "ambiente": "montagna"
+      },
+      {
+       "t": "In grotta",
+       "critico": "Persona grotta",
+       "sanitario": true,
+       "ambiente": "grotta"
+      },
+      {
+       "t": "In un pozzo, una cisterna o una vasca",
+       "critico": "Persona un pozzo, una cisterna o una vasca",
+       "sanitario": true,
+       "ambiente": "pozzo"
+      }
+     ]
+    },
+    {
+     "id": "mon_raggiungibile",
+     "testo": "Lei è vicino alla persona? Riesce a raggiungerla senza rischi?",
+     "se": {
+      "dove": [
+       "In montagna, in un dirupo o in una zona impervia"
+      ]
+     },
+     "opzioni": [
+      {
+       "t": "Sono io la persona in difficoltà",
+       "critico": "Chiamante in difficoltà in zona impervia"
+      },
+      {
+       "t": "Sì, sono vicino"
+      },
+      {
+       "t": "No, la vedo da lontano"
+      }
+     ]
+    },
+    {
+     "id": "mon_batteria",
+     "tipo": "testo",
+     "testo": "Quanta batteria ha il telefono? Come è vestito, è al riparo?",
+     "se": {
+      "dove": [
+       "In montagna, in un dirupo o in una zona impervia"
+      ]
+     }
+    },
+    {
+     "id": "gro_ingresso",
+     "tipo": "testo",
+     "testo": "Da quale ingresso è entrata, da quanto tempo, quanto è lontana dall'ingresso?",
+     "se": {
+      "dove": [
+       "In grotta"
+      ]
+     }
+    },
+    {
+     "id": "gro_acqua",
+     "testo": "In grotta c'è acqua che sale o si allaga?",
+     "se": {
+      "dove": [
+       "In grotta"
+      ]
+     },
+     "opzioni": [
+      {
+       "t": "No"
+      },
+      {
+       "t": "Sì",
+       "critico": "Grotta che si allaga"
+      },
+      {
+       "t": "Non so"
+      }
+     ]
+    },
+    {
+     "id": "poz_prof",
+     "tipo": "testo",
+     "testo": "Quanto è profondo? C'è acqua sul fondo?",
+     "se": {
+      "dove": [
+       "In un pozzo, una cisterna o una vasca"
+      ]
+     }
+    },
+    {
+     "id": "poz_risponde",
+     "testo": "La persona risponde quando la chiamate dall'alto?",
+     "se": {
+      "dove": [
+       "In un pozzo, una cisterna o una vasca"
+      ]
+     },
+     "opzioni": [
+      {
+       "t": "Sì"
+      },
+      {
+       "t": "No",
+       "critico": "Persona nel pozzo che non risponde"
+      }
+     ]
+    },
+    {
+     "id": "chi",
+     "testo": "Chi è in acqua?",
+     "opzioni": [
+      {
+       "t": "Una persona a riva che la vede"
+      },
+      {
+       "t": "Il chiamante stesso è in acqua",
+       "critico": "Il chiamante è in acqua"
+      },
+      {
+       "t": "Il chiamante è in un'auto finita in acqua",
+       "critico": "Auto in acqua con persone a bordo"
+      }
+     ],
+     "se": {
+      "dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     }
+    },
+    {
+     "id": "vede",
+     "testo": "La vede ancora?",
+     "se": {
+      "chi": [
+       "Una persona a riva che la vede"
+      ],
+      "dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     },
+     "opzioni": [
+      {
+       "t": "Sì"
+      },
+      {
+       "t": "No, è andata sotto",
+       "critico": "Persona non più visibile: segnare il punto esatto"
+      }
+     ]
+    },
+    {
+     "id": "stato",
+     "testo": "Come sta? Riesce a stare a galla?",
+     "se": {
+      "chi": [
+       "Una persona a riva che la vede"
+      ],
+      "dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     },
+     "opzioni": [
+      {
+       "t": "Sta a galla o si tiene a qualcosa"
+      },
+      {
+       "t": "Si agita e va sotto",
+       "critico": "Persona che sta annegando"
+      },
+      {
+       "t": "È ferma, non si muove",
+       "critico": "Persona immobile in acqua"
+      }
+     ]
+    },
+    {
+     "id": "corrente",
+     "testo": "La corrente la sta portando via?",
+     "se": {
+      "dove": [
+       "In mare",
+       "In un fiume, un torrente o un canale"
+      ]
+     },
+     "opzioni": [
+      {
+       "t": "No"
+      },
+      {
+       "t": "Sì",
+       "critico": "Persona trascinata dalla corrente"
+      },
+      {
+       "t": "Non so"
+      }
+     ]
+    },
+    {
+     "id": "fuori",
+     "testo": "La persona è già fuori dall'acqua?",
+     "se": {
+      "chi": [
+       "Una persona a riva che la vede"
+      ],
+      "dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     },
+     "opzioni": [
+      {
+       "t": "No, è ancora in acqua"
+      },
+      {
+       "t": "Sì, è fuori dall'acqua"
+      }
+     ]
+    },
+    {
+     "id": "riferimento",
+     "tipo": "testo",
+     "testo": "Punto di riferimento preciso (ponte, argine, chilometro, nome della spiaggia o del lago)",
+     "se": {
+      "dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     }
+    },
     {
      "id": "cosa",
      "tipo": "testo",
@@ -1797,6 +2092,20 @@
        "t": "No, non risponde",
        "critico": "Persona non cosciente",
        "sanitario": true
+      }
+     ],
+     "se": [
+      {
+       "!dove": [
+        "In mare",
+        "In un lago, una cava o un laghetto",
+        "In un fiume, un torrente o un canale"
+       ]
+      },
+      {
+       "fuori": [
+        "Sì, è fuori dall'acqua"
+       ]
       }
      ]
     },
@@ -1866,6 +2175,133 @@
    ],
    "istruzioni": [
     {
+     "t": "Resti al telefono con me e non riattacchi: mi dica sempre dove si trova la persona.",
+     "cat": "generica",
+     "se": {
+      "chi": [
+       "Una persona a riva che la vede"
+      ],
+      "dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     }
+    },
+    {
+     "t": "Non entri in acqua per nessun motivo.",
+     "cat": "salvavita",
+     "se": {
+      "chi": [
+       "Una persona a riva che la vede"
+      ],
+      "dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     }
+    },
+    {
+     "t": "Non la perda di vista. Se va sotto, tenga lo sguardo fisso sul punto dove l'ha vista l'ultima volta.",
+     "cat": "salvavita",
+     "se": {
+      "chi": [
+       "Una persona a riva che la vede"
+      ],
+      "dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     }
+    },
+    {
+     "t": "Le lanci qualcosa che galleggia: un salvagente, una tanica vuota, un pallone, un pezzo di legno.",
+     "cat": "conservativa",
+     "se": {
+      "fuori": [
+       "No, è ancora in acqua"
+      ],
+      "dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     }
+    },
+    {
+     "t": "Se è vicina alla riva, le allunghi un ramo, un bastone o una corda, restando sdraiato o ben fermo a terra.",
+     "cat": "conservativa",
+     "se": {
+      "fuori": [
+       "No, è ancora in acqua"
+      ],
+      "dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     }
+    },
+    {
+     "t": "Se la corrente la porta via, la segua da riva senza avvicinarsi all'acqua e mi dica dove arriva.",
+     "cat": "sicurezza",
+     "se": {
+      "corrente": [
+       "Sì",
+       "Non so"
+      ],
+      "dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     }
+    },
+    {
+     "t": "Slacci subito la cintura, apra o rompa il finestrino ed esca, facendo uscire prima i bambini. Non aspetti che l'auto si riempia d'acqua.",
+     "cat": "salvavita",
+     "se": {
+      "chi": [
+       "Il chiamante è in un'auto finita in acqua"
+      ],
+      "dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     }
+    },
+    {
+     "t": "Si giri a pancia in su e resti a galla senza agitarsi. Se c'è corrente, si lasci portare con i piedi in avanti e si aggrappi a qualcosa appena può.",
+     "cat": "salvavita",
+     "se": {
+      "chi": [
+       "Il chiamante stesso è in acqua"
+      ],
+      "dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     }
+    },
+    {
+     "t": "Mandi qualcuno su un ponte o in un punto ben visibile per indicare la posizione ai soccorsi.",
+     "cat": "conservativa",
+     "se": {
+      "chi": [
+       "Una persona a riva che la vede"
+      ],
+      "dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     }
+    },
+    {
      "t": "La metta sul fianco, in posizione laterale di sicurezza, e controlli che continui a respirare. Se smette, me lo dica subito.",
      "se": {
       "respira": [
@@ -1910,6 +2346,87 @@
       ]
      },
      "cat": "arrivo"
+    },
+    {
+     "t": "Non si muova se non è al sicuro e non provi a scendere o a raggiungere la persona da solo.",
+     "cat": "salvavita",
+     "se": {
+      "dove": [
+       "In montagna, in un dirupo o in una zona impervia"
+      ]
+     }
+    },
+    {
+     "t": "Si copra e si ripari dal vento e dal freddo.",
+     "cat": "conservativa",
+     "se": {
+      "dove": [
+       "In montagna, in un dirupo o in una zona impervia"
+      ]
+     }
+    },
+    {
+     "t": "Risparmi la batteria del telefono: non faccia altre chiamate. Le mando un link per mandarmi la posizione.",
+     "cat": "conservativa",
+     "se": {
+      "dove": [
+       "In montagna, in un dirupo o in una zona impervia"
+      ]
+     }
+    },
+    {
+     "t": "Non torni indietro da solo e non vada oltre: resti dove si trova.",
+     "cat": "salvavita",
+     "se": {
+      "dove": [
+       "In grotta"
+      ]
+     }
+    },
+    {
+     "t": "Risparmi la luce e la batteria, e si tenga caldo.",
+     "cat": "conservativa",
+     "se": {
+      "dove": [
+       "In grotta"
+      ]
+     }
+    },
+    {
+     "t": "Se l'acqua sale, si sposti verso un punto più alto della grotta e resti lì.",
+     "cat": "salvavita",
+     "se": {
+      "gro_acqua": [
+       "Sì"
+      ]
+     }
+    },
+    {
+     "t": "Non scenda nel pozzo per nessun motivo, e non faccia scendere nessuno: può mancare l'aria.",
+     "cat": "salvavita",
+     "se": {
+      "dove": [
+       "In un pozzo, una cisterna o una vasca"
+      ]
+     }
+    },
+    {
+     "t": "Tenga lontane le persone dal bordo e non getti niente di pesante.",
+     "cat": "sicurezza",
+     "se": {
+      "dove": [
+       "In un pozzo, una cisterna o una vasca"
+      ]
+     }
+    },
+    {
+     "t": "Parli con la persona dall'alto e le dica che stiamo arrivando.",
+     "cat": "conservativa",
+     "se": {
+      "poz_risponde": [
+       "Sì"
+      ]
+     }
     }
    ],
    "rcp": {
@@ -1929,23 +2446,84 @@
      "Se c'è un'altra persona, vi date il cambio ogni due minuti, senza fermare le compressioni."
     ]
    },
-   "nota": "Soccorso sanitario: raccogli i dati essenziali (dove, telefono, cosa è successo, età, è sveglio, respira) e trasferisci la chiamata al 118.",
+   "nota": "Soccorso sanitario: raccogli i dati essenziali (dove, telefono, cosa è successo, età, è sveglio, respira) e trasferisci la chiamata al 118. Persona in acqua: NON interrompere la conversazione, il chiamante deve continuare a vederla. Annegamento: se chi soccorre è addestrato, prima 5 ventilazioni.",
    "finali": [
     {
+     "t": "Non chiuda la telefonata: resti in linea con me.",
+     "cat": "arrivo",
+     "se": {
+      "dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     }
+    },
+    {
+     "t": "Tenga lontane le altre persone dall'acqua: nessuno deve entrare.",
+     "cat": "arrivo",
+     "se": {
+      "dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     }
+    },
+    {
+     "t": "Mandi qualcuno incontro ai soccorritori, in un punto facile da trovare.",
+     "cat": "arrivo",
+     "se": {
+      "dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     }
+    },
+    {
      "t": "Tenga il telefono con sé e lasci la linea libera.",
-     "cat": "arrivo"
+     "cat": "arrivo",
+     "se": {
+      "!dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     }
     },
     {
      "t": "Accenda le luci esterne.",
-     "cat": "arrivo"
+     "cat": "arrivo",
+     "se": {
+      "!dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     }
     },
     {
      "t": "Tenga chiusi o legati gli animali.",
-     "cat": "arrivo"
+     "cat": "arrivo",
+     "se": {
+      "!dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     }
     },
     {
      "t": "Mandi qualcuno incontro ai soccorritori.",
-     "cat": "arrivo"
+     "cat": "arrivo",
+     "se": {
+      "!dove": [
+       "In mare",
+       "In un lago, una cava o un laghetto",
+       "In un fiume, un torrente o un canale"
+      ]
+     }
     }
    ],
    "sanitario": true
@@ -3051,5 +3629,81 @@
     }
    ]
   }
- ]
+ ],
+ "attivazioni": {
+  "eli": "🚁 Elicottero (Reparto Volo)",
+  "smzt": "Sommozzatori (SMZT)",
+  "saf": "SAF (Speleo Alpino Fluviale)",
+  "cnsas": "Soccorso Alpino e Speleologico (CNSAS)",
+  "cp": "⚓ Guardia Costiera (1530)",
+  "san": "🚑 Sanitari 118"
+ },
+ "ambienti": {
+  "mare": {
+   "titolo": "🌊 PERSONA IN MARE",
+   "nota": "NON interrompere la conversazione: il chiamante deve continuare a vedere la persona.",
+   "attiva": [
+    "eli",
+    "smzt",
+    "cp",
+    "san"
+   ]
+  },
+  "lago": {
+   "titolo": "🌊 PERSONA IN ACQUA · lago o cava",
+   "nota": "NON interrompere la conversazione: il chiamante deve continuare a vedere la persona.",
+   "attiva": [
+    "eli",
+    "smzt",
+    "san"
+   ]
+  },
+  "fiume": {
+   "titolo": "🌊 PERSONA IN ACQUA · fiume, torrente o canale",
+   "nota": "NON interrompere la conversazione: il chiamante deve continuare a vedere la persona.",
+   "attiva": [
+    "eli",
+    "smzt",
+    "saf",
+    "san"
+   ]
+  },
+  "acqua": {
+   "titolo": "🌊 PERSONA IN ACQUA",
+   "nota": "NON interrompere la conversazione: il chiamante deve continuare a vedere la persona.",
+   "attiva": [
+    "eli",
+    "smzt",
+    "san"
+   ]
+  },
+  "montagna": {
+   "titolo": "⛰️ MONTAGNA O ZONA IMPERVIA",
+   "nota": "Chiedi la posizione precisa (link di localizzazione) e fai risparmiare la batteria del telefono.",
+   "attiva": [
+    "eli",
+    "saf",
+    "cnsas",
+    "san"
+   ]
+  },
+  "grotta": {
+   "titolo": "🕳️ PERSONA IN GROTTA",
+   "nota": "Il telefono in grotta prende poco: raccogli subito ingresso, percorso e da quanto tempo è dentro.",
+   "attiva": [
+    "saf",
+    "cnsas",
+    "san"
+   ]
+  },
+  "pozzo": {
+   "titolo": "⚠️ POZZO, CISTERNA O VASCA · spazio confinato",
+   "nota": "Nessuno deve scendere: può mancare l'aria o esserci gas.",
+   "attiva": [
+    "saf",
+    "smzt",
+    "san"
+   ]
+  }
+ }
 }

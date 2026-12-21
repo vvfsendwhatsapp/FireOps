@@ -10164,3 +10164,12 @@ body.pros-pop-aperto { overflow: hidden; }
 /* titoli ed elenchi del Gestore telefonata: allineati a sinistra, niente giustificazione né a capo sul trattino */
 #tel-app .tel-ist-t, #tel-app .tel-dadire-t, #tel-app .tel-san-t, #tel-app .tel-dadire-r span, #tel-app li, #tel-app .tel-dom-t { text-align: left; hyphens: manual; }
 #tel-app .tel-dadire-t, #tel-app .tel-ist-t { letter-spacing: .03em; word-spacing: normal; }
+/* Persona in acqua: allerta fissa con le tre attivazioni */
+.tel-acqua { margin: 4px 0 10px; padding: 10px 12px; border-radius: 8px; color: #fff; background: #0d47a1; border: 2px solid #64b5f6; animation: tel-richiamo-b 1.2s ease-out 3; }
+@keyframes tel-richiamo-b { 0% { box-shadow: 0 0 0 0 rgba(100, 181, 246, .7); } 100% { box-shadow: 0 0 0 12px rgba(100, 181, 246, 0); } }
+@media (prefers-reduced-motion: reduce) { .tel-acqua { animation: none; } }
+.tel-acqua-t { font-size: 17px; font-weight: bold; letter-spacing: .03em; }
+.tel-acqua-n { font-size: 14.5px; font-weight: bold; margin-top: 3px; color: #ffeb3b; }
+.tel-acqua-b { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; margin-top: 8px; }
+.tel-acqua-b .tel-btn { background: #fff; color: #0d47a1; border-color: #fff; }
+.tel-acqua-b .tel-btn.fatto { background: #2e7d32; color: #fff; border-color: #2e7d32; }
