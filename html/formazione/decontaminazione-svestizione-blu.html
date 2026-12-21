@@ -51,7 +51,21 @@ h2{font-size:clamp(22px,2vw,28px);line-height:1.15;margin:0}
 .nav .main{background:var(--g);border-color:var(--g);color:#08110b}
 .nav .on{background:#173520;border-color:var(--g);color:var(--gl)}
 footer{grid-column:1/-1;color:#7d8b81;font-size:12px}
-@media (max-width:860px){.app{grid-template-columns:1fr;grid-template-rows:auto;height:auto}.stage{aspect-ratio:8/5}.n{font-size:44px}}
+@media (max-width:860px){
+.app{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto;min-height:100vh;gap:10px;padding:10px}
+header{gap:2px}h1{font-size:20px}header p{font-size:12.5px}
+.stage{order:1;aspect-ratio:1/1;border-radius:14px}
+.ctl{order:2;gap:8px}
+.panel{order:3;padding:14px 16px;gap:10px}
+footer{order:4}
+.steps{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;flex:none;width:100%;overflow:visible;padding:0}
+.steps button{height:40px;padding:0;font-size:14px;border-radius:8px}
+.nav{display:grid;grid-template-columns:1fr 1fr 1.5fr 1.9fr;width:100%;gap:6px}
+.nav button{padding:0 4px;font-size:14px}
+.nav .w{display:none}
+.n{font-size:40px}h2{font-size:22px}
+.txt{font-size:16px;text-align:left}.note{text-align:left}
+}
 </style>
 <div class="app">
 <header><h1>Svestizione e decontaminazione <b>in 10 passaggi</b></h1><p>Ai margini della zona rossa, con e senza amianto, per prevenire la contaminazione incrociata</p></header>
@@ -66,7 +80,7 @@ footer{grid-column:1/-1;color:#7d8b81;font-size:12px}
 </aside>
 <div class="ctl">
 <div class="steps" id="steps" role="tablist" aria-label="Passaggi"></div>
-<div class="nav"><button id="prev" aria-label="Passaggio precedente">◀ Indietro</button><button id="rep">↻ Ripeti</button><button id="next" class="main">Avanti ▶</button><button id="auto" aria-pressed="false">Riproduci tutto</button></div>
+<div class="nav"><button id="prev" aria-label="Passaggio precedente">◀<span class="w"> Indietro</span></button><button id="rep" aria-label="Ripeti il passaggio">↻<span class="w"> Ripeti</span></button><button id="next" class="main">Avanti ▶</button><button id="auto" aria-pressed="false">Riproduci tutto</button></div>
 </div>
 <footer>Sequenza adattata da: Comando VV.F. Rimini – Linee guida per la decontaminazione post-incendio, Allegato 1. Animazione schematica a scopo didattico. Tasti: ← → per cambiare passaggio, spazio per ripetere.</footer>
 </div>
@@ -228,8 +242,8 @@ const kn=lp([hx,425],sd<0?[364,528]:[436,528],k),ft=lp([hx,510],sd<0?[352,539]:[
 let G=S0;
 function render(s,T){G=s;const k=s.kneel,dy=95*k,hc=[400,135+dy];
 const SL=[340,205+dy],SR=[460,205+dy];const aL=ik(SL,[s.lx,s.ly],-1),aR=ik(SR,[s.rx,s.ry],1);const HL=aL.H,HR=aR.H;
-let o=`<rect width="960" height="600" fill="#E9EFE9"/>${truck}<rect y="545" width="960" height="55" fill="#D4DED5"/><path d="M0 545 H960" stroke="#b9c7bb" stroke-width="2"/>`;
-o+=`<g opacity=".6"><path d="M0 592 H960" stroke="#d63b3b" stroke-width="7" stroke-dasharray="22 14"/><text x="400" y="577" text-anchor="middle" font-size="15" font-family="Inter,Arial,sans-serif" fill="#7a3030" font-weight="700">margine zona rossa</text></g>`;
+let o=`<rect x="-300" y="-500" width="1560" height="1200" fill="#E9EFE9"/>${truck}<rect x="-300" y="545" width="1560" height="160" fill="#D4DED5"/><path d="M-300 545 H1260" stroke="#b9c7bb" stroke-width="2"/>`;
+o+=`<g opacity=".6"><path d="M-300 592 H1260" stroke="#d63b3b" stroke-width="7" stroke-dasharray="22 14"/><text x="400" y="577" text-anchor="middle" font-size="15" font-family="Inter,Arial,sans-serif" fill="#7a3030" font-weight="700">margine zona rossa</text></g>`;
 if(s.bin>0.01)o+=`<g opacity="${f(s.bin)}"><path d="M880 480 L930 480 L938 545 L872 545 Z" fill="#26292d"/><path d="M890 480 q15 -16 30 0" stroke="#26292d" stroke-width="5" fill="none"/><text x="905" y="572" text-anchor="middle" font-size="14" font-family="Inter,Arial,sans-serif" fill="#445" font-weight="700">rifiuti</text></g>`;
 if(s.bags>0.01){o+=`<g opacity="${f(s.bags)}"><path d="M30 420 L140 420 L150 545 L20 545 Z" fill="#d43a3f" stroke="#8d1f24" stroke-width="3"/><rect x="28" y="${f(545-118*s.fillR)}" width="114" height="${f(118*s.fillR)}" fill="#0003"/>`;
 o+=`<path d="M160 420 L270 420 L280 545 L150 545 Z" fill="rgba(200,220,240,.55)" stroke="#7f98ad" stroke-width="3"/><rect x="158" y="${f(545-118*s.fillC)}" width="114" height="${f(118*s.fillC)}" fill="#f2c23040"/>`;
@@ -309,12 +323,17 @@ const $=i=>document.getElementById(i);
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let cur=0,start=0,auto=false,timer=null,ended=false;
 $('steps').innerHTML=STEPS.map((s,i)=>`<button role="tab" data-i="${i}" aria-label="Passaggio ${i+1}: ${s.t}">${i+1}</button>`).join('');
-function go(i){cur=Math.max(0,Math.min(9,i));start=performance.now();ended=false;clearTimeout(timer);
+function go(i){prevCam=cur;cur=Math.max(0,Math.min(9,i));if(prevCam!==cur-1&&prevCam!==cur)prevCam=cur;start=performance.now();ended=false;clearTimeout(timer);
 const s=STEPS[cur];$('n').textContent=String(cur+1).padStart(2,'0');$('t').textContent=s.t;$('x').textContent=s.x;$('note').textContent=s.n||'';
 document.querySelectorAll('#steps button').forEach((b,j)=>{b.className=j===cur?'cur':j<cur?'done':'';b.setAttribute('aria-selected',j===cur)});
 $('prev').disabled=cur===0;$('next').textContent=cur===9?'Ricomincia ▶':'Avanti ▶';
 try{history.replaceState(null,'','#passo-'+(cur+1))}catch(e){}}
-function frame(now){const c=C[cur];let t=now-start;if(RM)t=c.dur;
+const CAM=[[520,580],[500,600],[520,640],[520,640],[520,640],[520,640],[330,660],[620,700],[620,700],[640,720]];
+const svgEl=document.getElementById('svg'),stg=document.getElementById('stage');let prevCam=0;
+function camera(t){const W=stg.clientWidth,H=stg.clientHeight;if(!W||W/H>1.3){svgEl.setAttribute('viewBox','0 0 960 600');return}
+const a=CAM[prevCam],b=CAM[cur],p=RM?1:E.io(Math.min(1,t/900)),cx=lerp(a[0],b[0],p),w=lerp(a[1],b[1],p),h=w*H/W;
+svgEl.setAttribute('viewBox',`${f(cx-w/2)} ${f(600-h)} ${f(w)} ${f(h)}`)}
+function frame(now){const c=C[cur];let t=now-start;if(RM)t=c.dur;camera(now-start);
 render(stateAt(cur,Math.min(t,c.dur)),now);bar.style.width=Math.min(100,t/c.dur*100)+'%';
 if(t>=c.dur&&!ended){ended=true;if(auto)timer=setTimeout(()=>{if(cur<9)go(cur+1);else{auto=false;setAuto()}},2600)}
 requestAnimationFrame(frame)}
