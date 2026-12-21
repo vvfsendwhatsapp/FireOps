@@ -2750,15 +2750,6 @@
      }
     },
     {
-     "t": "Se è buio, si faccia vedere con la torcia o la luce del telefono, a intermittenza per risparmiare la batteria.",
-     "cat": "arrivo",
-     "se": {
-      "dove": [
-       "In montagna, in un dirupo o in una zona impervia"
-      ]
-     }
-    },
-    {
      "t": "Mandi qualcuno incontro ai soccorritori.",
      "cat": "arrivo",
      "se": {
