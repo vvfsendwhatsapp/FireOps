@@ -343,7 +343,7 @@
         if (!box || box.dataset.sp) return;
         box.dataset.sp = "1";
         box.innerHTML = `<div id="sp-contenuto">
-            <h3>Schede Sostanze Pericolose</h3>
+            <div class="sp-testa"><h3>Schede Sostanze Pericolose</h3><button type="button" class="sp-btn sp-btn-reset" id="sp-reset">↺ Reset dati</button></div>
             <div class="sp-cima">
                 <div class="sp-ricerca">
                     <label for="sp-cerca" class="sp-et">Cerca sostanza</label>
@@ -367,7 +367,6 @@
             <div id="sp-adr-nome"></div>
             <div class="sp-piede">
                 <span><span id="sp-copertura">Caricamento schede…</span><span id="sp-fonte-adr"></span></span>
-                <button type="button" class="sp-btn sp-btn-reset" id="sp-reset">↺ Reset dati</button>
             </div>
         </div>`;
 

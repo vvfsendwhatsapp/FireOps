@@ -17,7 +17,7 @@
     const CHIAVE = "fireops-telefonata";
     const PASSI = ["Tipologia", "Domande chiave", "IPA, testo SO115 e chiamante"];
     let protocolli = [], tipologie = [], perCodice = new Map();
-    let apertura = null, finali = [], categorie = {};
+    let apertura = null, finali = [], categorie = {}, guide = [];
     // ordine di priorità delle IPA (come nelle schede: salvavita prima di tutto, arrivo soccorsi in fondo)
     const ORDINE_CAT = ["salvavita", "sicurezza", "conservativa", "generica", "arrivo"];
     // Categorie STAT-Ri nell'ordine in cui servono più spesso in sala; 0 e 99 sono esiti, non chiamate
@@ -64,13 +64,13 @@
     }
     const codiceAttivo = () => st.codice || codiceAutomatico(prot());
     const critici = () => [...new Set(opzioniScelte(prot()).filter(o => o.critico).map(o => o.critico))];
-    // IPA in vigore: frase di apertura, quelle del protocollo (in ordine di priorità) e, a domande finite, le istruzioni finali
+    // IPA in vigore: frase di apertura, quelle del protocollo (nell'ordine della scheda) e, a domande finite, le istruzioni finali
     function istruzioni() {
         const p = prot();
         if (!p) return [];
-        const pr = p.istruzioni.filter(i => soddisfa(i.se)).map((i, n) => [i, n])
-            .sort((a, b) => (ORDINE_CAT.indexOf(a[0].cat) - ORDINE_CAT.indexOf(b[0].cat)) || (a[1] - b[1])).map(x => x[0]);
-        const fin = st.passo === 2 || !domandaCorrente(p) ? finali : [];
+        // nell'ordine della scheda: è la sequenza in cui vanno dette
+        const pr = p.istruzioni.filter(i => soddisfa(i.se));
+        const fin = st.passo === 2 || !domandaCorrente(p) ? (p.finali || finali).filter(i => soddisfa(i.se)) : [];
         return [...(apertura ? [apertura] : []), ...pr, ...fin];
     }
     function descrTipologia(c) { const t = perCodice.get(String(c)); return t ? `${t.codice} - ${t.descrizione}` : (c ? String(c) : "da scegliere"); }
@@ -107,6 +107,7 @@
             <div class="tel-nav">
                 <button type="button" class="tel-nb" data-az="indietro" ${st.passo === 0 ? "disabled" : ""}>◀ Indietro</button>
                 <div class="tel-nl">${st.passo + 1}/${PASSI.length} · ${PASSI[st.passo]}<span class="tel-timer" id="tel-timer"></span></div>
+                <button type="button" class="tel-nb tel-nb-reset" data-az="nuova" title="Nuova chiamata: azzera tutto (reset dati)" aria-label="Nuova chiamata, reset dati">↺<span> Reset</span></button>
                 <button type="button" class="tel-nb tel-nb-avanti" data-az="avanti" ${puoAvanti ? "" : "disabled"}>Avanti ▶</button>
             </div>
             <div class="tel-passi">${PASSI.map((n, i) => `<button type="button" class="tel-passo${i === st.passo ? " on" : i < st.passo ? " done" : ""}" data-passo="${i}" title="${esc(n)}" aria-label="${esc(n)}"></button>`).join("")}</div>
@@ -114,7 +115,7 @@
             <div class="tel-corpo">${[passoTipologia, passoDomande, passoFinale][st.passo]()}</div>
             <div class="tel-piede">
                 <span>Bozza da validare: domande e istruzioni scritte per FireOps · tipologie STAT-Ri</span>
-                <button type="button" class="tel-btn" data-az="nuova">↺ Nuova chiamata (reset dati)</button>
+
             </div>
         </div>`;
         aggiornaTimer();
@@ -161,7 +162,7 @@
     function passoTipologia() {
         return `<p class="tel-guida">Che cosa sta succedendo? Scegli la categoria e poi la tipologia STAT-Ri, oppure cercala.</p>
             <input type="search" id="tel-filtro" placeholder="Cerca tipologia (es. gas, ascensore, 28)" value="${esc(filtro)}" autocomplete="off">
-            <div id="tel-elenco" class="tel-elenco">${elencoTipologie()}</div>`;
+            <div id="tel-elenco" class="tel-elenco">${elencoTipologie()}</div>${bloccoGuide()}`;
     }
     function selectCodice() {
         const auto = codiceAutomatico(prot());
@@ -287,11 +288,18 @@
         const fine = !cor ? `<div class="tel-finite">✓ Domande completate · <a href="#" data-az="avanti">vai a IPA e testo SO115</a></div><div class="tel-dom">${selectCodice()}</div>` : "";
         // Tutto in un'unica colonna, nell'ordine in cui serve: RCP (se c'è arresto), azioni critiche,
         // risposte già date, istruzioni da dire ORA (appena una risposta le fa scattare), domanda corrente.
-        return `${bloccoRcp()}${bloccoCritici()}
+        return `${bloccoRcp()}${p.nota ? `<div class="tel-nota-op">ℹ️ <b>Nota per l'operatore</b> ${esc(p.nota)}</div>` : ""}${bloccoCritici()}
             ${prima.map(rigaFatta).join("")}
             ${bloccoDaDire()}
             ${cor ? domandaAttiva(cor, vis.indexOf(cor) + 1, vis.length) : ""}${dopoFatte.map(rigaFatta).join("")}${fine}
-            ${bloccoDette()}`;
+            ${bloccoDette()}${bloccoGuide()}`;
+    }
+    // guide per l'operatore (non sono IPA): sempre consultabili in fondo alle domande
+    function bloccoGuide() {
+        if (!guide.length) return "";
+        return guide.map(g => `<details class="tel-guida-op"><summary>📘 Guida per l'operatore: ${esc(g.titolo)}</summary>
+            ${g.sezioni.map(s => `<div class="tel-ist-t">${esc(s.titolo)}</div><ul>${s.voci.map(v => `<li>${esc(v)}</li>`).join("")}</ul>`).join("")}
+            ${g.fonte ? `<p class="tel-nota">Fonte: ${esc(g.fonte)}</p>` : ""}</details>`).join("");
     }
     // istruzioni che valgono ora e non sono ancora state date: ben in vista, ognuna con "✓ Detto"
     function bloccoDaDire() {
@@ -309,8 +317,8 @@
             ${legenda()}
         </div>`;
     }
-    const badgeCat = i => `<em class="tel-cat cat-${esc(i.cat || "generica")}">${esc(categorie[i.cat || "generica"] || "")}</em>`;
-    const legenda = () => `<div class="tel-legenda">${ORDINE_CAT.map(c => `<span class="tel-cat cat-${c}">${esc(categorie[c] || c)}</span>`).join("")}</div>`;
+    const badgeCat = i => `<em class="tel-ipacat cat-${esc(i.cat || "generica")}">${esc(categorie[i.cat || "generica"] || "")}</em>`;
+    const legenda = () => `<div class="tel-legenda">${ORDINE_CAT.map(c => `<span class="tel-ipacat cat-${c}">${esc(categorie[c] || c)}</span>`).join("")}</div>`;
     function bloccoDette() {
         const fatte = istruzioni().filter(i => st.dette[i.t]);
         return fatte.length ? `<details class="tel-dette"><summary>✓ IPA già date (${fatte.length})</summary><ol>${fatte.map(i => `<li>${esc(i.t)}</li>`).join("")}</ol></details>` : "";
@@ -493,7 +501,7 @@
             fetch(`db/tipologieStatri.json?v=${v}`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
         ]).then(([pr, tp]) => {
             protocolli = pr.protocolli || [];
-            apertura = pr.apertura || null; finali = pr.finali || []; categorie = pr.categorie || {};
+            apertura = pr.apertura || null; finali = pr.finali || []; categorie = pr.categorie || {}; guide = pr.guide || [];
             tipologie = tp || [];
             perCodice = new Map(tipologie.map(t => [String(t.codice), t]));
             collega();

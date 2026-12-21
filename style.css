@@ -10127,17 +10127,29 @@ body.pros-pop-aperto { overflow: hidden; }
 .tel-dadire-r.nuova span { color: var(--primary-color); }
 .tel-nuova { display: inline-block; padding: 1px 6px; margin-right: 2px; border-radius: 4px; font-style: normal; font-size: 11px; letter-spacing: .05em; color: #111; background: var(--primary-color); vertical-align: 2px; }
 /* IPA: categorie come nelle schede (salvavita rosso, sicurezza arancio, conservativa giallo, arrivo soccorsi azzurro, generica grigio) */
-.tel-cat { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 4px; font-style: normal; font-size: 10.5px; font-weight: bold; letter-spacing: .04em; text-transform: uppercase; vertical-align: 2px; color: #111; background: #bdbdbd; }
-.tel-cat.cat-salvavita { background: #e53935; color: #fff; }
-.tel-cat.cat-sicurezza { background: #ef7d1a; }
-.tel-cat.cat-conservativa { background: #ffd600; }
-.tel-cat.cat-arrivo { background: #8db4e2; }
+.tel-ipacat { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 4px; font-style: normal; font-size: 10.5px; font-weight: bold; letter-spacing: .04em; text-transform: uppercase; vertical-align: 2px; color: #111; background: #bdbdbd; }
+.tel-ipacat.cat-salvavita { background: #e53935; color: #fff; }
+.tel-ipacat.cat-sicurezza { background: #ef7d1a; }
+.tel-ipacat.cat-conservativa { background: #ffd600; }
+.tel-ipacat.cat-arrivo { background: #8db4e2; }
 .tel-dadire-r { border-left: 5px solid #bdbdbd; padding-left: 8px !important; margin-top: 4px; }
 .tel-dadire-r.cat-salvavita { border-left-color: #e53935; }
 .tel-dadire-r.cat-sicurezza { border-left-color: #ef7d1a; }
 .tel-dadire-r.cat-conservativa { border-left-color: #ffd600; }
 .tel-dadire-r.cat-arrivo { border-left-color: #8db4e2; }
 .tel-legenda { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
-.tel-legenda .tel-cat { margin: 0; }
+.tel-legenda .tel-ipacat { margin: 0; }
 /* emoji del Gestore telefonata: font a colori espliciti, così Windows non ripiega su un font senza simboli */
 #tel-app .tel-tipo-ic, #tel-app .tel-testata, #tel-app .tel-ist-t, #tel-app .tel-dadire-t { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif; }
+/* sottotitoli delle categorie e delle tipologie: leggibili (prima grigio su grigio) */
+#tel-app .tel-tipo small { color: var(--text-main); opacity: .78; font-size: 12.5px; }
+.tel-nota-op { margin: 4px 0 10px; padding: 9px 11px; border-radius: 8px; font-size: 13.5px; line-height: 1.45; color: var(--text-main); background: var(--dark-color); border: 1px dashed var(--border-color); }
+.tel-guida-op { margin: 12px 0 4px; padding: 8px 11px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--dark-color); color: var(--text-main); font-size: 14px; }
+.tel-guida-op summary { cursor: pointer; font-weight: bold; }
+.tel-guida-op ul { margin: 4px 0 8px; padding-left: 20px; }
+.tel-guida-op li { margin: 3px 0; line-height: 1.4; }
+
+.tel-nb-reset { padding: 0 12px; }
+@container (max-width: 520px) { .tel-nb-reset span { display: none; } .tel-nb-reset { font-size: 18px; } }
+.sp-testa { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+.sp-testa h3 { margin: 0; }
