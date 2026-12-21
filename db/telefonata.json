@@ -1,5 +1,5 @@
 {
- "nota": "Protocolli del Gestore telefonata (BIS). Le istruzioni sono le IPA (Istruzioni Pre-Arrivo), scritte come vanno dette al chiamante (dando del Lei). BOZZA da validare in Sala Operativa: testi scritti per FireOps, non presi dal protocollo FPDS/IAED. Codici e descrizioni delle tipologie da db/tipologieStatri.json (STAT-Ri). Ogni opzione può avere: codice (cambia la tipologia STAT-Ri proposta), critico (compare negli elementi critici e nel testo SO115). 'se' = la domanda o l'istruzione compare solo se la risposta indicata è fra quelle elencate. Apertura e finali valgono per tutte le tipologie (Scheda N.1 Incendio appartamento come modello). cat: salvavita, sicurezza, conservativa, generica, arrivo. Schede IPA di riferimento: Scheda 1-24 (cartella Drive di Pel); metro (22) e POS aeroportuale non inserite. 'finali' nel protocollo sostituisce le finali comuni; 'nota' = nota per l'operatore.",
+ "nota": "Protocolli del Gestore telefonata (BIS). Le istruzioni sono le IPA (Istruzioni Pre-Arrivo), scritte come vanno dette al chiamante (dando del Lei). BOZZA da validare in Sala Operativa: testi scritti per FireOps, non presi dal protocollo FPDS/IAED. Codici e descrizioni delle tipologie da db/tipologieStatri.json (STAT-Ri). Ogni opzione può avere: codice (cambia la tipologia STAT-Ri proposta), critico (compare negli elementi critici e nel testo SO115). 'se' = la domanda o l'istruzione compare solo se la risposta indicata è fra quelle elencate. Apertura e finali valgono per tutte le tipologie (Scheda N.1 Incendio appartamento come modello). cat: salvavita, sicurezza, conservativa, generica, arrivo. Schede IPA di riferimento: Scheda 1-24 (cartella Drive di Pel); metro (22) e POS aeroportuale non inserite. 'finali' nel protocollo sostituisce le finali comuni; 'nota' = nota per l'operatore. 'sanitario': true su una risposta (o sul protocollo) = persone colpite o coinvolte: compare l'allerta EMERGENZA SANITARIA (118).",
  "protocolli": [
   {
    "id": "incendio",
@@ -59,7 +59,8 @@
      "opzioni": [
       {
        "t": "Una persona in pericolo (degente, studente, visitatore, dipendente)",
-       "critico": "Chiamante in pericolo dentro la struttura"
+       "critico": "Chiamante in pericolo dentro la struttura",
+       "sanitario": true
       },
       {
        "t": "Un dipendente da un luogo sicuro (es. portineria)"
@@ -84,7 +85,8 @@
       },
       {
        "t": "No",
-       "critico": "Chiamante bloccato dall'incendio"
+       "critico": "Chiamante bloccato dall'incendio",
+       "sanitario": true
       }
      ]
     },
@@ -124,7 +126,8 @@
       },
       {
        "t": "Sì",
-       "critico": "Persone all'interno o bloccate"
+       "critico": "Persone all'interno o bloccate",
+       "sanitario": true
       },
       {
        "t": "Non so",
@@ -141,7 +144,8 @@
       },
       {
        "t": "Sì",
-       "critico": "Feriti o intossicati: allertare 118"
+       "critico": "Feriti o intossicati: allertare 118",
+       "sanitario": true
       }
      ]
     },
@@ -451,7 +455,8 @@
       },
       {
        "t": "Circondato dal fuoco",
-       "critico": "Chiamante circondato dal fuoco"
+       "critico": "Chiamante circondato dal fuoco",
+       "sanitario": true
       }
      ]
     },
@@ -496,7 +501,8 @@
       },
       {
        "t": "Sì",
-       "critico": "Persone minacciate dal fuoco"
+       "critico": "Persone minacciate dal fuoco",
+       "sanitario": true
       }
      ]
     },
@@ -643,7 +649,8 @@
       },
       {
        "t": "Sì",
-       "critico": "Persone incastrate"
+       "critico": "Persone incastrate",
+       "sanitario": true
       },
       {
        "t": "Non so",
@@ -660,7 +667,8 @@
       },
       {
        "t": "Sì",
-       "critico": "Feriti: allertare 118"
+       "critico": "Feriti: allertare 118",
+       "sanitario": true
       },
       {
        "t": "Non so"
@@ -958,7 +966,8 @@
       },
       {
        "t": "Sì",
-       "critico": "Persone con malori: allertare 118"
+       "critico": "Persone con malori: allertare 118",
+       "sanitario": true
       }
      ]
     },
@@ -1195,7 +1204,8 @@
      "opzioni": [
       {
        "t": "Sì",
-       "critico": "Persone bloccate in casa dall'alluvione"
+       "critico": "Persone bloccate in casa dall'alluvione",
+       "sanitario": true
       },
       {
        "t": "No"
@@ -1243,7 +1253,8 @@
       },
       {
        "t": "Sì",
-       "critico": "Persone bloccate dall'acqua"
+       "critico": "Persone bloccate dall'acqua",
+       "sanitario": true
       }
      ]
     },
@@ -1426,15 +1437,18 @@
      "opzioni": [
       {
        "t": "Persona dentro che non risponde",
-       "critico": "Persona all'interno che non risponde"
+       "critico": "Persona all'interno che non risponde",
+       "sanitario": true
       },
       {
        "t": "Persona caduta o che chiede aiuto",
-       "critico": "Persona all'interno che chiede aiuto"
+       "critico": "Persona all'interno che chiede aiuto",
+       "sanitario": true
       },
       {
        "t": "Bambino o persona non autosufficiente chiusi dentro",
-       "critico": "Bambino o persona non autosufficiente all'interno"
+       "critico": "Bambino o persona non autosufficiente all'interno",
+       "sanitario": true
       },
       {
        "t": "Fornello, rubinetto o ferro da stiro accesi dentro",
@@ -1557,7 +1571,8 @@
       },
       {
        "t": "Qualcuno sta male, ha attacchi di panico o è un bambino o un anziano",
-       "critico": "Persona in difficoltà nella cabina"
+       "critico": "Persona in difficoltà nella cabina",
+       "sanitario": true
       }
      ]
     },
@@ -1674,14 +1689,22 @@
     },
     {
      "id": "colpiti",
-     "testo": "Ci sono persone o veicoli colpiti?",
+     "testo": "Ci sono persone colpite? E veicoli o cose?",
      "opzioni": [
       {
        "t": "No"
       },
       {
-       "t": "Sì",
-       "critico": "Persone o veicoli colpiti"
+       "t": "Sì, persone",
+       "critico": "Persone coinvolte",
+       "sanitario": true
+      },
+      {
+       "t": "Solo case, veicoli o cose",
+       "critico": "Veicoli o cose colpiti"
+      },
+      {
+       "t": "Non so"
       }
      ]
     }
@@ -1772,7 +1795,8 @@
       },
       {
        "t": "No, non risponde",
-       "critico": "Persona non cosciente"
+       "critico": "Persona non cosciente",
+       "sanitario": true
       }
      ]
     },
@@ -1790,11 +1814,13 @@
       },
       {
        "t": "No, o boccheggia",
-       "critico": "Possibile arresto cardiaco: RCP guidata, allertare subito 118"
+       "critico": "Possibile arresto cardiaco: RCP guidata, allertare subito 118",
+       "sanitario": true
       },
       {
        "t": "Non so",
-       "critico": "Respiro non accertato: trattare come arresto cardiaco, allertare subito 118"
+       "critico": "Respiro non accertato: trattare come arresto cardiaco, allertare subito 118",
+       "sanitario": true
       }
      ]
     },
@@ -1921,7 +1947,8 @@
      "t": "Mandi qualcuno incontro ai soccorritori.",
      "cat": "arrivo"
     }
-   ]
+   ],
+   "sanitario": true
   },
   {
    "id": "dispersa",
@@ -1957,7 +1984,8 @@
       },
       {
        "t": "Sì",
-       "critico": "Disperso ferito: allertare 118"
+       "critico": "Disperso ferito: allertare 118",
+       "sanitario": true
       }
      ]
     },
@@ -2201,7 +2229,8 @@
       },
       {
        "t": "Sì",
-       "critico": "Persone intrappolate o ferite"
+       "critico": "Persone intrappolate o ferite",
+       "sanitario": true
       },
       {
        "t": "Non so"
@@ -2344,14 +2373,19 @@
    "domande": [
     {
      "id": "coinvolti",
-     "testo": "Ci sono persone, case o veicoli coinvolti?",
+     "testo": "Ci sono persone coinvolte? E case o veicoli?",
      "opzioni": [
       {
        "t": "No"
       },
       {
-       "t": "Sì",
-       "critico": "Persone, case o veicoli coinvolti dalla frana"
+       "t": "Sì, persone",
+       "critico": "Persone coinvolte",
+       "sanitario": true
+      },
+      {
+       "t": "Solo case, veicoli o cose",
+       "critico": "Case o veicoli coinvolti dalla frana"
       },
       {
        "t": "Non so"
@@ -2454,14 +2488,22 @@
     },
     {
      "id": "colpiti",
-     "testo": "Ci sono persone o veicoli colpiti?",
+     "testo": "Ci sono persone colpite? E veicoli o cose?",
      "opzioni": [
       {
        "t": "No"
       },
       {
-       "t": "Sì",
-       "critico": "Persone o veicoli colpiti"
+       "t": "Sì, persone",
+       "critico": "Persone coinvolte",
+       "sanitario": true
+      },
+      {
+       "t": "Solo case, veicoli o cose",
+       "critico": "Veicoli o cose colpiti"
+      },
+      {
+       "t": "Non so"
       }
      ]
     },
@@ -2542,7 +2584,8 @@
       },
       {
        "t": "Sì",
-       "critico": "Persone esposte"
+       "critico": "Persone esposte",
+       "sanitario": true
       },
       {
        "t": "Non so"
@@ -2558,7 +2601,8 @@
       },
       {
        "t": "Sì",
-       "critico": "Persone con sintomi: allertare 118"
+       "critico": "Persone con sintomi: allertare 118",
+       "sanitario": true
       }
      ]
     },
@@ -2896,7 +2940,8 @@
       },
       {
        "t": "Sì",
-       "critico": "Persone in pericolo"
+       "critico": "Persone in pericolo",
+       "sanitario": true
       },
       {
        "t": "Non so"
@@ -2912,7 +2957,8 @@
       },
       {
        "t": "Sì",
-       "critico": "Feriti: allertare 118"
+       "critico": "Feriti: allertare 118",
+       "sanitario": true
       }
      ]
     },

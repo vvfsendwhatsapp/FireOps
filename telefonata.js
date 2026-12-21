@@ -34,7 +34,7 @@
 
     function nuovoStato() {
         return { inizio: Date.now(), passo: 0, chiamante: { nome: "", tel: "" },
-            prot: "", base: "", gruppo: "", codice: "", risposte: {}, conf: {}, modifica: "", dette: {}, viste: {}, testo: null, rcp: null };
+            prot: "", base: "", gruppo: "", codice: "", risposte: {}, conf: {}, modifica: "", dette: {}, viste: {}, testo: null, rcp: null, san118: 0 };
     }
     function salva() { try { sessionStorage.setItem(CHIAVE, JSON.stringify(st)); } catch (e) { /* niente */ } }
     function carica() {
@@ -63,6 +63,25 @@
         return c;
     }
     const codiceAttivo = () => st.codice || codiceAutomatico(prot());
+    // Regola generale: persone colpite o coinvolte = EMERGENZA SANITARIA (118)
+    function sanitario() {
+        const p = prot();
+        if (!p) return { attiva: false, motivi: [] };
+        const motivi = opzioniScelte(p).filter(o => o.sanitario).map(o => o.critico || o.t);
+        return { attiva: !!p.sanitario || motivi.length > 0, motivi: [...new Set(motivi)] };
+    }
+    // il 118 risulta allertato se l'operatore lo ha segnato o se il chiamante ha detto che è già stato chiamato
+    const allertato118 = () => !!st.san118 || lista(st.risposte.sanitario).includes("Sì");
+    function bloccoSanitario() {
+        const s = sanitario();
+        if (!s.attiva) return "";
+        if (allertato118()) return `<div class="tel-san ok">🚑 Emergenza sanitaria · ✓ 118 ${st.san118 ? "allertato alle " + new Date(st.san118).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "già allertato dal chiamante"}</div>`;
+        return `<div class="tel-san" role="alert">
+            <div class="tel-san-t">🚑 EMERGENZA SANITARIA · allertare il 118</div>
+            ${s.motivi.length ? `<div class="tel-san-m">${s.motivi.map(esc).join(" · ")}</div>` : ""}
+            <button type="button" class="tel-btn tel-san-b" data-az="san118">✓ 118 allertato</button>
+        </div>`;
+    }
     const critici = () => [...new Set(opzioniScelte(prot()).filter(o => o.critico).map(o => o.critico))];
     // IPA in vigore: frase di apertura, quelle del protocollo (nell'ordine della scheda) e, a domande finite, le istruzioni finali
     function istruzioni() {
@@ -85,6 +104,7 @@
         r.push(`TIPOLOGIA: ${descrTipologia(codiceAttivo())}`);
         r.push(`ORA CHIAMATA: ${ora}`);
         if (rigaChiamante()) r.push(rigaChiamante());
+        if (sanitario().attiva) r.push(`EMERGENZA SANITARIA: ${allertato118() ? (st.san118 ? "118 allertato alle " + new Date(st.san118).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "118 già allertato dal chiamante") : "118 DA ALLERTARE"}`);
         const cr = critici();
         if (cr.length) r.push(`ELEMENTI CRITICI: ${cr.join("; ")}`);
         const notizie = domandeVisibili(p).map(d => {
@@ -187,7 +207,7 @@
     function bloccoIstruzioni(conSpunte) {
         const ist = istruzioni();
         if (!ist.length) return "";
-        return `<div class="tel-ist"><div class="tel-ist-t">📢 Istruzioni Pre-Arrivo (IPA)</div><ol>${ist.map(i => `<li>${conSpunte
+        return `<div class="tel-ist"><div class="tel-ist-t">📢 Istruzioni Pre‑Arrivo (IPA)</div><ol>${ist.map(i => `<li>${conSpunte
             ? `<label><input type="checkbox" data-detta="${esc(i.t)}"${st.dette[i.t] ? " checked" : ""}> <span>${badgeCat(i)}${esc(i.t)}</span></label>` : esc(i.t)}</li>`).join("")}</ol></div>`;
     }
     const rcpAttiva = () => { const p = prot(); return !!(p && p.rcp && soddisfa(p.rcp.se)); };
@@ -288,7 +308,7 @@
         const fine = !cor ? `<div class="tel-finite">✓ Domande completate · <a href="#" data-az="avanti">vai a IPA e testo SO115</a></div><div class="tel-dom">${selectCodice()}</div>` : "";
         // Tutto in un'unica colonna, nell'ordine in cui serve: RCP (se c'è arresto), azioni critiche,
         // risposte già date, istruzioni da dire ORA (appena una risposta le fa scattare), domanda corrente.
-        return `${bloccoRcp()}${p.nota ? `<div class="tel-nota-op">ℹ️ <b>Nota per l'operatore</b> ${esc(p.nota)}</div>` : ""}${bloccoCritici()}
+        return `${bloccoSanitario()}${bloccoRcp()}${p.nota ? `<div class="tel-nota-op">ℹ️ <b>Nota per l'operatore</b> ${esc(p.nota)}</div>` : ""}${bloccoCritici()}
             ${prima.map(rigaFatta).join("")}
             ${bloccoDaDire()}
             ${cor ? domandaAttiva(cor, vis.indexOf(cor) + 1, vis.length) : ""}${dopoFatte.map(rigaFatta).join("")}${fine}
@@ -311,7 +331,7 @@
         const nuove = new Set(prime ? [] : da.filter(i => !st.viste[i.t]).map(i => i.t));
         da.forEach(i => { st.viste[i.t] = true; });
         return `<div class="tel-dadire" role="alert">
-            <div class="tel-dadire-t">📢 IPA · Istruzioni Pre-Arrivo da dare subito</div>
+            <div class="tel-dadire-t">📢 IPA · Istruzioni Pre‑Arrivo da dare subito</div>
             ${da.map(i => `<div class="tel-dadire-r cat-${esc(i.cat || "generica")}${nuove.has(i.t) ? " nuova" : ""}"><span>${badgeCat(i)}${nuove.has(i.t) ? '<em class="tel-nuova">NUOVA</em> ' : ""}${esc(i.t)}</span><button type="button" class="tel-btn tel-btn-prim" data-detto="${esc(i.t)}">✓ Detto</button></div>`).join("")}
             ${da.length > 1 ? `<button type="button" class="tel-btn tel-dadire-tutte" data-detto-tutte="1">✓ Dette tutte</button>` : ""}
             ${legenda()}
@@ -335,7 +355,7 @@
     function passoFinale() {
         if (st.testo == null) st.testo = testoSO115();
         return `<div class="tel-due">
-            <div>${bloccoRcp()}${bloccoCritici()}${(() => { const n = istruzioni().filter(i => !st.dette[i.t]).length; return n ? `<div class="tel-dadire" role="alert"><div class="tel-dadire-t">⚠ ${n === 1 ? "1 IPA non ancora data" : n + " IPA non ancora date"}</div><div class="tel-nota" style="margin:0">Sono quelle senza spunta qui sotto: dalle al chiamante prima di chiudere.</div></div>` : ""; })()}${bloccoIstruzioni(true)}<p class="tel-nota">Spunta le IPA che hai dato: finiscono nel testo per SO115.</p></div>
+            <div>${bloccoSanitario()}${bloccoRcp()}${bloccoCritici()}${(() => { const n = istruzioni().filter(i => !st.dette[i.t]).length; return n ? `<div class="tel-dadire" role="alert"><div class="tel-dadire-t">⚠ ${n === 1 ? "1 IPA non ancora data" : n + " IPA non ancora date"}</div><div class="tel-nota" style="margin:0">Sono quelle senza spunta qui sotto: dalle al chiamante prima di chiudere.</div></div>` : ""; })()}${bloccoIstruzioni(true)}<p class="tel-nota">Spunta le IPA che hai dato: finiscono nel testo per SO115.</p></div>
             <div>
                 <label class="tel-et" for="tel-testo">Testo da incollare in SO115</label>
                 <textarea id="tel-testo" rows="12">${esc(st.testo)}</textarea>
@@ -407,6 +427,7 @@
                 }
                 if (a === "messaggistica") { return passaAMessaggistica(); }
                 if (a === "rcp") { return avviaRcp(); }
+                if (a === "san118") { st.san118 = Date.now(); st.testo = null; salva(); render(); return; }
                 if (a === "rigenera") { st.testo = testoSO115(); salva(); render(); return; }
                 if (a === "copia") {
                     const txt = box.querySelector("#tel-testo").value;
