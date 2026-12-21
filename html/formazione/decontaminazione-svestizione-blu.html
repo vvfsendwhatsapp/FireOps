@@ -52,19 +52,20 @@ h2{font-size:clamp(22px,2vw,28px);line-height:1.15;margin:0}
 .nav .on{background:#173520;border-color:var(--g);color:var(--gl)}
 footer{grid-column:1/-1;color:#7d8b81;font-size:12px}
 @media (max-width:860px){
-.app{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto;min-height:100vh;gap:10px;padding:10px}
-header{gap:2px}h1{font-size:20px}header p{font-size:12.5px}
-.stage{order:1;aspect-ratio:1/1;border-radius:14px}
-.ctl{order:2;gap:8px}
-.panel{order:3;padding:14px 16px;gap:10px}
-footer{order:4}
+.app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto minmax(0,1fr);height:100vh;height:100dvh;gap:8px;padding:8px}
+header{gap:2px}h1{font-size:18px}header p{display:none}
+.stage{order:1;border-radius:14px}
+.ctl{order:2;gap:6px}
+.panel{order:3;padding:12px 14px;gap:8px;overflow:auto}
+footer{display:none}
+.top{gap:10px}.pos{padding:4px 10px}
 .steps{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;flex:none;width:100%;overflow:visible;padding:0}
 .steps button{height:40px;padding:0;font-size:14px;border-radius:8px}
 .nav{display:grid;grid-template-columns:1fr 1fr 1.5fr 1.9fr;width:100%;gap:6px}
-.nav button{padding:0 4px;font-size:14px}
+.nav button{padding:0 4px;font-size:13.5px;white-space:nowrap}
 .nav .w{display:none}
-.n{font-size:40px}h2{font-size:22px}
-.txt{font-size:16px;text-align:left}.note{text-align:left}
+.n{font-size:32px}h2{font-size:20px}
+.txt{font-size:15.5px;text-align:left}.chip{font-size:12px;padding:4px 8px}.note{text-align:left}
 }
 </style>
 <div class="app">
