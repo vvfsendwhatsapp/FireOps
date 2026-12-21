@@ -10187,3 +10187,9 @@ body.pros-pop-aperto { overflow: hidden; }
     .tel-veic-r select[data-veic$="alim"] { grid-column: 2; grid-row: 2; }
     .tel-veic-r input[data-veic$="modello"] { grid-column: 3 / 5; grid-row: 2; }
 }
+/* Gestore telefonata: strumenti collegati (link utili e pagine di FireOps) */
+.tel-strum { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: var(--dark-color); border: 1px solid var(--border-color); }
+.tel-strum-t { font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin-right: 2px; }
+.tel-strum-b { display: inline-flex; align-items: center; min-height: 34px; padding: 4px 10px; font: inherit; font-size: 13px; font-weight: bold; text-decoration: none; color: var(--text-main); background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 999px; cursor: pointer; }
+.tel-strum-b:hover { border-color: var(--primary-color); }
+.tel-strum-b.int { border-color: var(--primary-color); color: var(--primary-color); }

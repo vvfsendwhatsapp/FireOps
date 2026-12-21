@@ -174,6 +174,7 @@
             </div>
             <div class="tel-passi">${PASSI.map((n, i) => `<button type="button" class="tel-passo${i === st.passo ? " on" : i < st.passo ? " done" : ""}" data-passo="${i}" title="${esc(n)}" aria-label="${esc(n)}"></button>`).join("")}</div>
             ${p && st.passo > 0 ? `<div class="tel-testata">${esc(p.id === "altro" ? (ICONA_GRUPPO[(perCodice.get(codiceAttivo()) || {gruppo: {}}).gruppo.codice] || p.icona) : p.icona)} <strong>${esc(descrTipologia(codiceAttivo()))}</strong></div>` : ""}
+            ${p && st.passo > 0 ? bloccoStrumenti() : ""}
             <div class="tel-corpo">${[passoTipologia, passoDomande, passoFinale][st.passo]()}</div>
             <div class="tel-piede">
                 <span>Bozza da validare: domande e istruzioni scritte per FireOps · tipologie STAT-Ri</span>
@@ -446,6 +447,55 @@
         box.querySelector("#tel-app").scrollIntoView({ block: "nearest" });
     }
 
+    // ---------- Strumenti collegati: link utili e pagine di FireOps per tipologia, risposte e ambiente ----------
+    let linkUtili = null;
+    function strumenti() {
+        const p = prot();
+        if (!p) return [];
+        const tutti = [...(p.strumenti || []), ...opzioniScelte(p).flatMap(o => o.strumenti || []), ...ambientiAttivi().flatMap(a => a.strumenti || [])];
+        const visti = new Set();
+        return tutti.filter(x => { const k = x.pagina || x.link; if (visti.has(k)) return false; visti.add(k); return true; });
+    }
+    // {{LAT}}/{{LNG}} con le coordinate del Comando attivo (come in Link utili)
+    function conCoordinate(url) {
+        if (!url || !url.includes("{{LAT}}")) return url;
+        const c = window.FireOpsComandoAttivo;
+        const pp = c && c["Coordinate"] ? String(c["Coordinate"]).split(",").map(x => parseFloat(x.trim())) : [];
+        if (pp.length !== 2 || pp.some(Number.isNaN)) return url.replace(/[?#].*$/, "");
+        return url.split("{{LAT}}").join(pp[0]).split("{{LNG}}").join(pp[1]);
+    }
+    function bloccoStrumenti() {
+        const lst = strumenti();
+        if (!lst.length) return "";
+        return `<div class="tel-strum"><span class="tel-strum-t">🔗 Strumenti collegati</span>${lst.map(x => {
+            if (x.pagina) return `<button type="button" class="tel-strum-b int" data-pagina="${esc(x.pagina)}"${x.riempi ? ` data-riempi="${esc(x.riempi)}"` : ""} title="Apre la pagina di FireOps nell'altro pannello">📂 ${esc(x.nome)}</button>`;
+            const l = (linkUtili || []).find(u => u.Nome === x.link);
+            if (!l) return "";
+            return `<a class="tel-strum-b" href="${esc(conCoordinate(l.URL))}" target="_blank" rel="noopener" title="${esc(l.Nota || l.Nome)}">↗ ${esc(l.Nome)}</a>`;
+        }).join("")}</div>`;
+    }
+    // apre una pagina di FireOps nel pannello che non mostra il Gestore telefonata
+    function apriPagina(id) {
+        const sel = ["select-pannello-destra", "select-pannello-sinistra"].map(i => document.getElementById(i)).filter(Boolean);
+        if (sel.some(x => x.value === id)) return true;
+        const altro = sel.find(x => x.value !== "gestione-fpds") || sel[0];
+        if (!altro || !altro.querySelector(`option[value="${id}"]`)) return false;
+        altro.value = id; altro.dispatchEvent(new Event("change", { bubbles: true }));
+        return true;
+    }
+    // Sostanze pericolose: compila Kemler e ONU letti dal pannello arancione ("33 / 1203")
+    function riempiSostanze() {
+        const txt = lista(st.risposte.pannello).join(" ");
+        const m = txt.toUpperCase().match(/(X?\d{2,3})\D+(\d{4})/);
+        if (!m) return;
+        setTimeout(() => {
+            const k = document.getElementById("sp-kemler"), o = document.getElementById("sp-onu");
+            if (!k || !o) return;
+            k.value = m[1]; k.dispatchEvent(new Event("input", { bubbles: true }));
+            o.value = m[2]; o.dispatchEvent(new Event("input", { bubbles: true }));
+        }, 400);
+    }
+
     // Mette il numero nel campo della Messaggistica e, se non è aperta in nessun pannello,
     // la apre nell'altro pannello (quello che non mostra il Gestore telefonata)
     function passaAMessaggistica() {
@@ -530,6 +580,8 @@
                 const r = box.querySelectorAll(".tel-veic-r"); if (va && r.length) r[r.length - 1].querySelector("input").focus();
                 return;
             }
+            const pg = t.closest("[data-pagina]");
+            if (pg) { if (apriPagina(pg.dataset.pagina) && pg.dataset.riempi === "pannello") riempiSostanze(); return; }
             const atv = t.closest("[data-attiva]");
             if (atv) { st.attivati = st.attivati || {}; const k = atv.dataset.attiva; st.attivati[k] = st.attivati[k] ? 0 : Date.now(); st.testo = null; salva(); render(); return; }
             if (t.closest('[data-az="san118"]')) { st.san118 = Date.now(); st.testo = null; salva(); render(); return; }
@@ -591,8 +643,10 @@
         const v = window.FIREOPS_VERSIONE || Date.now();
         Promise.all([
             fetch(`db/telefonata.json?v=${v}`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
-            fetch(`db/tipologieStatri.json?v=${v}`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-        ]).then(([pr, tp]) => {
+            fetch(`db/tipologieStatri.json?v=${v}`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+            fetch(`db/linkUtili.json?v=${v}`).then(r => r.ok ? r.json() : []).catch(() => [])
+        ]).then(([pr, tp, lu]) => {
+            linkUtili = Array.isArray(lu) ? lu : [];
             protocolli = pr.protocolli || [];
             apertura = pr.apertura || null; finali = pr.finali || []; categorie = pr.categorie || {}; guide = pr.guide || [];
             ambienti = pr.ambienti || {}; attivazioni = pr.attivazioni || {};

@@ -1,5 +1,5 @@
 {
- "nota": "Protocolli del Gestore telefonata (BIS). Le istruzioni sono le IPA (Istruzioni Pre-Arrivo), scritte come vanno dette al chiamante (dando del Lei). BOZZA da validare in Sala Operativa: testi scritti per FireOps, non presi dal protocollo FPDS/IAED. Codici e descrizioni delle tipologie da db/tipologieStatri.json (STAT-Ri). Ogni opzione può avere: codice (cambia la tipologia STAT-Ri proposta), critico (compare negli elementi critici e nel testo SO115). 'se' = la domanda o l'istruzione compare solo se la risposta indicata è fra quelle elencate. Apertura e finali valgono per tutte le tipologie (Scheda N.1 Incendio appartamento come modello). cat: salvavita, sicurezza, conservativa, generica, arrivo. Schede IPA di riferimento: Scheda 1-24 (cartella Drive di Pel); metro (22) e POS aeroportuale non inserite. 'finali' nel protocollo sostituisce le finali comuni; 'nota' = nota per l'operatore. 'sanitario': true su una risposta (o sul protocollo) = persone colpite o coinvolte: compare l'allerta EMERGENZA SANITARIA (118). 'ambiente' su una risposta (mare, lago, fiume, acqua, montagna, grotta, pozzo) = allerta in cima con le attivazioni dell'elenco 'ambienti'. 'se' può essere un elenco di condizioni alternative (basta una); una chiave con '!' davanti vale 'risposta diversa da'. tipo 'veicoli' = elenco di veicoli (targa, alimentazione, modello) con '+'; la chiave '<id>_alim' raccoglie le alimentazioni per le condizioni 'se'.",
+ "nota": "Protocolli del Gestore telefonata (BIS). Le istruzioni sono le IPA (Istruzioni Pre-Arrivo), scritte come vanno dette al chiamante (dando del Lei). BOZZA da validare in Sala Operativa: testi scritti per FireOps, non presi dal protocollo FPDS/IAED. Codici e descrizioni delle tipologie da db/tipologieStatri.json (STAT-Ri). Ogni opzione può avere: codice (cambia la tipologia STAT-Ri proposta), critico (compare negli elementi critici e nel testo SO115). 'se' = la domanda o l'istruzione compare solo se la risposta indicata è fra quelle elencate. Apertura e finali valgono per tutte le tipologie (Scheda N.1 Incendio appartamento come modello). cat: salvavita, sicurezza, conservativa, generica, arrivo. Schede IPA di riferimento: Scheda 1-24 (cartella Drive di Pel); metro (22) e POS aeroportuale non inserite. 'finali' nel protocollo sostituisce le finali comuni; 'nota' = nota per l'operatore. 'sanitario': true su una risposta (o sul protocollo) = persone colpite o coinvolte: compare l'allerta EMERGENZA SANITARIA (118). 'ambiente' su una risposta (mare, lago, fiume, acqua, montagna, grotta, pozzo) = allerta in cima con le attivazioni dell'elenco 'ambienti'. 'se' può essere un elenco di condizioni alternative (basta una); una chiave con '!' davanti vale 'risposta diversa da'. tipo 'veicoli' = elenco di veicoli (targa, alimentazione, modello) con '+'; la chiave '<id>_alim' raccoglie le alimentazioni per le condizioni 'se'. 'strumenti' (protocollo, risposta o ambiente): {link: Nome in db/linkUtili.json} oppure {pagina: id sezione FireOps, nome, riempi?}.",
  "protocolli": [
   {
    "id": "incendio",
@@ -33,7 +33,12 @@
        "t": "Garage o cantina"
       },
       {
-       "t": "Capannone o attività"
+       "t": "Capannone o attività",
+       "strumenti": [
+        {
+         "link": "Rischio Incidente Rilevante"
+        }
+       ]
       },
       {
        "t": "Veicolo"
@@ -169,7 +174,16 @@
       },
       {
        "t": "Sì",
-       "critico": "Bombole, serbatoi o sostanze pericolose coinvolte"
+       "critico": "Bombole, serbatoi o sostanze pericolose coinvolte",
+       "strumenti": [
+        {
+         "pagina": "sostanze-pericolose",
+         "nome": "Sostanze pericolose"
+        },
+        {
+         "link": "Rischio Incidente Rilevante"
+        }
+       ]
       },
       {
        "t": "Non so"
@@ -413,6 +427,11 @@
       ]
      }
     }
+   ],
+   "strumenti": [
+    {
+     "link": "Windy – Meteo"
+    }
    ]
   },
   {
@@ -586,6 +605,28 @@
      "t": "Indichi alle squadre i sentieri per arrivare e le riserve d'acqua.",
      "cat": "arrivo"
     }
+   ],
+   "strumenti": [
+    {
+     "pagina": "sitac-aib",
+     "nome": "SITAC AIB"
+    },
+    {
+     "pagina": "convertitore",
+     "nome": "Convertitore coordinate"
+    },
+    {
+     "link": "Windy – Meteo"
+    },
+    {
+     "link": "Flotta Aerea"
+    },
+    {
+     "link": "AFM"
+    },
+    {
+     "link": "FlightRadar24"
+    }
    ]
   },
   {
@@ -627,7 +668,20 @@
       {
        "t": "Mezzo con pannello arancione",
        "codice": "11",
-       "critico": "Mezzo con merci pericolose"
+       "critico": "Mezzo con merci pericolose",
+       "strumenti": [
+        {
+         "pagina": "sostanze-pericolose",
+         "nome": "Sostanze pericolose",
+         "riempi": "pannello"
+        },
+        {
+         "link": "Schede ERIC"
+        },
+        {
+         "link": "FederChimica SET"
+        }
+       ]
       },
       {
        "t": "Auto elettrica o ibrida",
@@ -735,7 +789,12 @@
        "t": "Statale o provinciale"
       },
       {
-       "t": "Autostrada (chiedere km e direzione)"
+       "t": "Autostrada (chiedere km e direzione)",
+       "strumenti": [
+        {
+         "link": "Tratte Autostradali"
+        }
+       ]
       },
       {
        "t": "Galleria",
@@ -937,6 +996,20 @@
     {
      "t": "Tenga chiusi o legati gli animali.",
      "cat": "arrivo"
+    }
+   ],
+   "strumenti": [
+    {
+     "link": "Schede soccorso Euro NCAP"
+    },
+    {
+     "link": "RescueSheet.info"
+    },
+    {
+     "link": "Portale dell'Automobilista"
+    },
+    {
+     "link": "HERE WeGo – Traffico"
     }
    ]
   },
@@ -1188,6 +1261,11 @@
     {
      "t": "Mandi qualcuno incontro ai soccorritori.",
      "cat": "arrivo"
+    }
+   ],
+   "strumenti": [
+    {
+     "link": "ARERA – Gas"
     }
    ]
   },
@@ -1469,6 +1547,18 @@
     {
      "t": "Se non è pericoloso, mandi qualcuno incontro ai soccorritori.",
      "cat": "arrivo"
+    }
+   ],
+   "strumenti": [
+    {
+     "pagina": "mappa-meteo",
+     "nome": "Meteo locale"
+    },
+    {
+     "link": "Windy – Meteo"
+    },
+    {
+     "link": "CAP-Viewer"
     }
    ]
   },
@@ -2773,6 +2863,35 @@
      "t": "Appena è buio, accenda le luci che ha: torcia o telefono.",
      "cat": "arrivo"
     }
+   ],
+   "strumenti": [
+    {
+     "pagina": "sar-gestione",
+     "nome": "SAR – Gestione ricerca"
+    },
+    {
+     "pagina": "messaggistica",
+     "nome": "Messaggistica (link posizione)"
+    },
+    {
+     "pagina": "convertitore",
+     "nome": "Convertitore coordinate"
+    },
+    {
+     "link": "GeoLoc"
+    },
+    {
+     "link": "Antenne LTE"
+    },
+    {
+     "link": "Strava Heatmap"
+    },
+    {
+     "link": "Locus Map Web"
+    },
+    {
+     "link": "COSPAS-SARSAT Italia"
+    }
    ]
   },
   {
@@ -2885,6 +3004,27 @@
     {
      "t": "Se fa buio, accenda le luci che ha: casa, auto, torce.",
      "cat": "arrivo"
+    }
+   ],
+   "strumenti": [
+    {
+     "pagina": "convertitore",
+     "nome": "Convertitore coordinate"
+    },
+    {
+     "link": "Flotta Aerea"
+    },
+    {
+     "link": "AFM"
+    },
+    {
+     "link": "FlightRadar24"
+    },
+    {
+     "link": "FlightAware"
+    },
+    {
+     "link": "Windy – Meteo"
     }
    ]
   },
@@ -3050,6 +3190,15 @@
      "t": "Mandi qualcuno incontro ai soccorritori.",
      "cat": "arrivo"
     }
+   ],
+   "strumenti": [
+    {
+     "pagina": "terremoti",
+     "nome": "Terremoti INGV"
+    },
+    {
+     "link": "CAP-Viewer"
+    }
    ]
   },
   {
@@ -3146,6 +3295,18 @@
     {
      "t": "Se non è pericoloso, mandi qualcuno incontro ai soccorritori.",
      "cat": "arrivo"
+    }
+   ],
+   "strumenti": [
+    {
+     "pagina": "convertitore",
+     "nome": "Convertitore coordinate"
+    },
+    {
+     "link": "GeoPortale ArcGIS"
+    },
+    {
+     "link": "Windy – Meteo"
     }
    ]
   },
@@ -3246,6 +3407,11 @@
     {
      "t": "Se non è pericoloso, mandi qualcuno incontro ai soccorritori.",
      "cat": "arrivo"
+    }
+   ],
+   "strumenti": [
+    {
+     "link": "GeoPortale ArcGIS"
     }
    ]
   },
@@ -3369,6 +3535,21 @@
     {
      "t": "Prepari un elenco delle persone che sono state esposte e di quelle che si sono allontanate.",
      "cat": "arrivo"
+    }
+   ],
+   "strumenti": [
+    {
+     "pagina": "sostanze-pericolose",
+     "nome": "Sostanze pericolose"
+    },
+    {
+     "link": "Schede ERIC"
+    },
+    {
+     "link": "ILO – Schede ICSC"
+    },
+    {
+     "link": "Centro Naz. Sostanze Chimiche"
     }
    ]
   },
@@ -3613,6 +3794,15 @@
      "t": "Non entri e non rientri nella zona di pericolo.",
      "cat": "arrivo"
     }
+   ],
+   "strumenti": [
+    {
+     "pagina": "convertitore",
+     "nome": "Convertitore coordinate"
+    },
+    {
+     "link": "HERE WeGo – Traffico"
+    }
    ]
   },
   {
@@ -3759,6 +3949,30 @@
     "smzt",
     "cp",
     "san"
+   ],
+   "strumenti": [
+    {
+     "pagina": "convertitore",
+     "nome": "Convertitore coordinate"
+    },
+    {
+     "link": "MarineTraffic"
+    },
+    {
+     "link": "VesselFinder"
+    },
+    {
+     "link": "Windy – Meteo"
+    },
+    {
+     "link": "Flotta Aerea"
+    },
+    {
+     "link": "AFM"
+    },
+    {
+     "link": "FlightRadar24"
+    }
    ]
   },
   "lago": {
@@ -3768,6 +3982,24 @@
     "eli",
     "smzt",
     "san"
+   ],
+   "strumenti": [
+    {
+     "pagina": "convertitore",
+     "nome": "Convertitore coordinate"
+    },
+    {
+     "link": "Windy – Meteo"
+    },
+    {
+     "link": "Flotta Aerea"
+    },
+    {
+     "link": "AFM"
+    },
+    {
+     "link": "FlightRadar24"
+    }
    ]
   },
   "fiume": {
@@ -3778,6 +4010,27 @@
     "smzt",
     "saf",
     "san"
+   ],
+   "strumenti": [
+    {
+     "pagina": "convertitore",
+     "nome": "Convertitore coordinate"
+    },
+    {
+     "link": "Windy – Meteo"
+    },
+    {
+     "link": "CAP-Viewer"
+    },
+    {
+     "link": "Flotta Aerea"
+    },
+    {
+     "link": "AFM"
+    },
+    {
+     "link": "FlightRadar24"
+    }
    ]
   },
   "acqua": {
@@ -3787,6 +4040,21 @@
     "eli",
     "smzt",
     "san"
+   ],
+   "strumenti": [
+    {
+     "pagina": "convertitore",
+     "nome": "Convertitore coordinate"
+    },
+    {
+     "link": "Flotta Aerea"
+    },
+    {
+     "link": "AFM"
+    },
+    {
+     "link": "FlightRadar24"
+    }
    ]
   },
   "montagna": {
@@ -3796,6 +4064,40 @@
     "eli",
     "saf",
     "san"
+   ],
+   "strumenti": [
+    {
+     "pagina": "convertitore",
+     "nome": "Convertitore coordinate"
+    },
+    {
+     "pagina": "messaggistica",
+     "nome": "Messaggistica (link posizione)"
+    },
+    {
+     "link": "BRouter – OpenTopoMap"
+    },
+    {
+     "link": "Locus Map Web"
+    },
+    {
+     "link": "Strava Heatmap"
+    },
+    {
+     "link": "Antenne LTE"
+    },
+    {
+     "link": "Windy – Meteo"
+    },
+    {
+     "link": "Flotta Aerea"
+    },
+    {
+     "link": "AFM"
+    },
+    {
+     "link": "FlightRadar24"
+    }
    ]
   },
   "grotta": {
@@ -3804,6 +4106,15 @@
    "attiva": [
     "saf",
     "san"
+   ],
+   "strumenti": [
+    {
+     "pagina": "convertitore",
+     "nome": "Convertitore coordinate"
+    },
+    {
+     "link": "Locus Map Web"
+    }
    ]
   },
   "pozzo": {
@@ -3813,6 +4124,12 @@
     "saf",
     "smzt",
     "san"
+   ],
+   "strumenti": [
+    {
+     "pagina": "convertitore",
+     "nome": "Convertitore coordinate"
+    }
    ]
   }
  }
