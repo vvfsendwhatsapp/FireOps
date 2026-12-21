@@ -1639,6 +1639,7 @@ function mostraComandoAfferente(sigla, nome){
     zoom: partenza ? 12 : 6, zoomControl:true,
     /* SITAC da immagine (solo BIS, sitac-immagine.html): niente mappa sotto, c'è la foto */
     layers: NS.SITAC_IMMAGINE ? [] : [sfondi[0].l]});
+  linguaGeoman();
         L.control.scale({imperial:false, maxWidth:220, position:'bottomright'}).addTo(map);
 
     /* Gli agganci della misura vivono qui e non accanto alle sue funzioni:
@@ -5115,6 +5116,12 @@ ${cartella(t('kmlSimboli'), f => SIM[f.properties.tipo] || f.properties.tipo ===
       box.appendChild(b);
     });
   }
+  /* Suggerimenti di disegno di Geoman ("Clicca per posizionare il primo vertice")
+     nella lingua della SITAC: Geoman ha già it, en, fr, es. La mappa può non
+     esistere ancora quando la lingua si applica la prima volta. */
+  function linguaGeoman(){
+    try { if (map && map.pm) map.pm.setLang(lingua); } catch (e) { /* mappa non ancora creata */ }
+  }
   function cambiaLingua(lg){
     if (!L10N[lg] || lg === lingua) return;
     lingua = lg;
@@ -5122,6 +5129,7 @@ ${cartella(t('kmlSimboli'), f => SIM[f.properties.tipo] || f.properties.tipo ===
   }
   function applicaLingua(){
     radice.setAttribute('lang', lingua);
+    linguaGeoman();
     /* La simbologia legge la lingua da qui: il DOS scrive nel riquadro la
        sigla della lingua scelta (DOS, WIC, COS, DOE). Va impostata PRIMA di
        creaPulsanti e delle legende, che disegnano i simboli. */

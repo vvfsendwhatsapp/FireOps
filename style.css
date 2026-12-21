@@ -10228,3 +10228,24 @@ body.pros-pop-aperto { overflow: hidden; }
     .pagina-box-header-con-nota { flex-wrap: wrap; gap: 8px; }
     .pagina-box-header-con-nota .pagina-nota-inline { flex: 1 0 100%; min-width: 0; }
 }
+
+/* SITAC sul telefono, layout: intestazione compatta, carta su tutto lo spazio che resta,
+   stato sotto la carta (non sopra), pannello strumenti sopra i controlli della mappa */
+#sitac-app.sitac-mobile { display: flex; flex-direction: column; min-height: 0; }
+#sitac-app.sitac-mobile .sitac-pannello.attivo { flex: 1 1 auto; min-height: 0; }
+#sitac-app.sitac-mobile #sitac-carta { flex: 1 1 auto; min-height: 0; }
+#sitac-app.sitac-mobile .sitac-mapwrap { flex: 1 1 auto; height: auto; min-height: 0; position: relative; z-index: 0; isolation: isolate; }
+#sitac-app.sitac-mobile #sitac-stato { flex: 0 0 auto; }
+#sitac-aib.sitac-sez-stretta .pagina-box-header { flex-wrap: nowrap; align-items: center; }
+#sitac-aib.sitac-sez-stretta .pagina-box-header button { padding: 6px 10px; font-size: 13px; min-height: 36px; white-space: nowrap; }
+#sitac-aib.sitac-sez-stretta #sitac-lingue { display: flex; gap: 4px; flex: 0 0 auto; min-width: 0; }
+#sitac-aib.sitac-sez-stretta .sitac-schede .sitac-scheda-btn { padding: 4px 4px; font-size: 12px; line-height: 1.2; min-height: 0; }
+#sitac-aib.sitac-sez-stretta .sitac-schede .sitac-passo-stato { font-size: 10.5px; }
+/* Telefono: il pannello a schermo intero arriva in fondo (la regola max-height: 70vh vale solo per i pannelli normali) */
+@media (max-width: 600px) {
+    .pannello.pannello-fullscreen { max-height: none; }
+}
+#sitac-aib.sitac-sez-stretta #sitac-lingue button { width: 30px; min-width: 0; padding: 2px; }
+#sitac-aib.sitac-sez-stretta #sitac-lingue img { max-height: 16px; width: 100%; object-fit: contain; }
+#sitac-aib.sitac-sez-stretta #sitac-bSfondo { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#sitac-aib.sitac-sez-stretta .pagina-box-header .btn-fullscreen-pagina { flex: 0 0 auto; }
