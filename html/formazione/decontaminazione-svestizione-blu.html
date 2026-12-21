@@ -66,6 +66,15 @@ footer{display:none}
 .nav .w{display:none}
 .n{font-size:32px}h2{font-size:20px}
 .txt{font-size:15.5px;text-align:left}.chip{font-size:12px;padding:4px 8px}.note{text-align:left}
+h1{font-size:clamp(18px,3.8vw,40px)}
+.steps{gap:clamp(4px,1vw,10px)}
+.steps button{height:clamp(46px,9vw,96px);font-size:clamp(16px,3.6vw,36px);border-radius:clamp(8px,1.4vw,16px)}
+.nav{gap:clamp(6px,1.2vw,12px)}
+.nav button{height:clamp(52px,10vw,110px);font-size:clamp(15px,3.6vw,36px);border-radius:clamp(10px,1.6vw,18px)}
+.panel{padding:clamp(12px,2.6vw,30px)}
+.n{font-size:clamp(32px,7vw,76px)}.of{font-size:clamp(13px,2.4vw,24px)}.pos{font-size:clamp(13px,2.6vw,26px);padding:.35em .8em}
+h2{font-size:clamp(20px,4.4vw,46px)}.txt{font-size:clamp(15.5px,3.4vw,34px)}.note{font-size:clamp(14px,3vw,30px)}
+.lbl{font-size:clamp(12px,2.4vw,24px)}.chip{font-size:clamp(12px,2.6vw,26px);padding:.35em .7em;border-radius:.5em}
 }
 </style>
 <div class="app">
@@ -332,7 +341,7 @@ try{history.replaceState(null,'','#passo-'+(cur+1))}catch(e){}}
 const CAM=[[520,580],[500,600],[520,640],[520,640],[520,640],[520,640],[330,660],[620,700],[620,700],[640,720]];
 const svgEl=document.getElementById('svg'),stg=document.getElementById('stage');let prevCam=0;
 function camera(t){const W=stg.clientWidth,H=stg.clientHeight;if(!W||W/H>1.3){svgEl.setAttribute('viewBox','0 0 960 600');return}
-const a=CAM[prevCam],b=CAM[cur],p=RM?1:E.io(Math.min(1,t/900)),cx=lerp(a[0],b[0],p),w=lerp(a[1],b[1],p),h=w*H/W;
+const a=CAM[prevCam],b=CAM[cur],p=RM?1:E.io(Math.min(1,t/900)),cx=lerp(a[0],b[0],p),w=Math.max(lerp(a[1],b[1],p)*1.25,600*W/H),h=w*H/W;
 svgEl.setAttribute('viewBox',`${f(cx-w/2)} ${f(600-h)} ${f(w)} ${f(h)}`)}
 function frame(now){const c=C[cur];let t=now-start;if(RM)t=c.dur;camera(now-start);
 render(stateAt(cur,Math.min(t,c.dur)),now);bar.style.width=Math.min(100,t/c.dur*100)+'%';
