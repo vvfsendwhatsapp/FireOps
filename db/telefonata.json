@@ -1484,6 +1484,29 @@
      ]
     },
     {
+     "id": "camino",
+     "testo": "In casa potrebbe esserci un camino, una stufa, una caldaia o un braciere acceso?",
+     "se": {
+      "motivo": [
+       "Persona dentro che non risponde"
+      ]
+     },
+     "opzioni": [
+      {
+       "t": "No"
+      },
+      {
+       "t": "Sì",
+       "critico": "Possibile intossicazione da monossido (CO): squadra con rilevatore di gas",
+       "sanitario": true
+      },
+      {
+       "t": "Non so",
+       "critico": "Monossido (CO) non escluso: squadra con rilevatore di gas"
+      }
+     ]
+    },
+    {
      "id": "sanitario",
      "testo": "È già stato chiamato il 118?",
      "opzioni": [
@@ -1537,6 +1560,16 @@
     }
    ],
    "istruzioni": [
+    {
+     "t": "Quando si aprirà la porta, non entri: il monossido non ha odore e può far svenire anche lei. Lasci entrare per prima la squadra.",
+     "cat": "salvavita",
+     "se": {
+      "camino": [
+       "Sì",
+       "Non so"
+      ]
+     }
+    },
     {
      "t": "Continui a parlare con la persona attraverso la porta e le dica che stiamo arrivando.",
      "se": {
@@ -2110,6 +2143,32 @@
      ]
     },
     {
+     "id": "camino",
+     "testo": "C'è un camino, una stufa, una caldaia, uno scaldabagno o un braciere acceso?",
+     "se": {
+      "dove": [
+       "In casa o in un edificio"
+      ],
+      "cosciente": [
+       "No, non risponde"
+      ]
+     },
+     "opzioni": [
+      {
+       "t": "No"
+      },
+      {
+       "t": "Sì",
+       "critico": "Possibile intossicazione da monossido (CO): squadra con rilevatore di gas",
+       "sanitario": true
+      },
+      {
+       "t": "Non so",
+       "critico": "Monossido (CO) non escluso: squadra con rilevatore di gas"
+      }
+     ]
+    },
+    {
      "id": "respira",
      "testo": "Respira normalmente? Guardate il torace per 10 secondi: se boccheggia o respira a scatti, NON è un respiro normale.",
      "se": {
@@ -2174,6 +2233,36 @@
     }
    ],
    "istruzioni": [
+    {
+     "t": "Il monossido non ha odore e può far svenire anche lei: apra subito porte e finestre.",
+     "cat": "salvavita",
+     "se": {
+      "camino": [
+       "Sì",
+       "Non so"
+      ]
+     }
+    },
+    {
+     "t": "Se riesce a farlo in pochi secondi, porti la persona all'aria aperta. Poi esca anche lei e resti fuori.",
+     "cat": "salvavita",
+     "se": {
+      "camino": [
+       "Sì",
+       "Non so"
+      ]
+     }
+    },
+    {
+     "t": "Se lei o altre persone avete mal di testa, nausea o sonnolenza, uscite subito tutti di casa.",
+     "cat": "salvavita",
+     "se": {
+      "camino": [
+       "Sì",
+       "Non so"
+      ]
+     }
+    },
     {
      "t": "Resti al telefono con me e non riattacchi: mi dica sempre dove si trova la persona.",
      "cat": "generica",
