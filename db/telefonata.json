@@ -1556,9 +1556,6 @@
     },
     {
      "link": "Windy – Meteo"
-    },
-    {
-     "link": "CAP-Viewer"
     }
    ]
   },
@@ -3195,9 +3192,6 @@
     {
      "pagina": "terremoti",
      "nome": "Terremoti INGV"
-    },
-    {
-     "link": "CAP-Viewer"
     }
    ]
   },
@@ -4018,9 +4012,6 @@
     },
     {
      "link": "Windy – Meteo"
-    },
-    {
-     "link": "CAP-Viewer"
     },
     {
      "link": "Flotta Aerea"
