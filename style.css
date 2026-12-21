@@ -10173,3 +10173,17 @@ body.pros-pop-aperto { overflow: hidden; }
 .tel-acqua-b { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; margin-top: 8px; }
 .tel-acqua-b .tel-btn { background: #fff; color: #0d47a1; border-color: #fff; }
 .tel-acqua-b .tel-btn.fatto { background: #2e7d32; color: #fff; border-color: #2e7d32; }
+/* Elenco veicoli (incidente stradale) */
+.tel-veic { display: grid; gap: 8px; }
+.tel-veic-r { display: grid; grid-template-columns: 22px minmax(90px, .8fr) minmax(120px, .9fr) minmax(120px, 1.3fr) 40px; gap: 6px; align-items: center; }
+.tel-veic-n { font-weight: bold; color: var(--primary-color); text-align: center; }
+#tel-app .tel-veic-r input[data-veic$="targa"] { font-family: "Courier New", monospace; font-weight: bold; letter-spacing: .06em; text-transform: uppercase; }
+.tel-veic-x { height: 40px; font: inherit; color: var(--text-muted); background: transparent; border: 1px solid var(--border-color); border-radius: 6px; cursor: pointer; }
+.tel-veic-x:hover { color: var(--text-main); border-color: var(--danger-color); }
+@container (max-width: 560px) {
+    .tel-veic-r { grid-template-columns: 22px 1fr 1fr 40px; padding-bottom: 8px; border-bottom: 1px solid var(--border-color); }
+    #tel-app .tel-veic-r input[data-veic$="targa"] { grid-column: 2 / 4; grid-row: 1; letter-spacing: .04em; }
+    .tel-veic-r .tel-veic-x { grid-column: 4; grid-row: 1; }
+    .tel-veic-r select[data-veic$="alim"] { grid-column: 2; grid-row: 2; }
+    .tel-veic-r input[data-veic$="modello"] { grid-column: 3 / 5; grid-row: 2; }
+}

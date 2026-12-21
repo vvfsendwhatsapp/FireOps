@@ -107,7 +107,21 @@
             <button type="button" class="tel-btn tel-san-b" data-az="san118">✓ 118 allertato</button>
         </div>`;
     }
-    const critici = () => [...new Set(opzioniScelte(prot()).filter(o => o.critico).map(o => o.critico))];
+    // Elenco veicoli (incidente stradale): [{targa, alim, modello}]; l'alimentazione genera elementi critici e IPA
+    const ALIMENTAZIONI = ["Benzina", "Diesel", "GPL", "Metano", "Elettrica", "Ibrida", "Idrogeno", "Non so"];
+    const CRIT_ALIM = { GPL: "Veicolo a GPL", Metano: "Veicolo a metano", Elettrica: "Veicolo elettrico", Ibrida: "Veicolo ibrido", Idrogeno: "Veicolo a idrogeno" };
+    const veicoliDi = d => (Array.isArray(st.risposte[d.id]) && typeof st.risposte[d.id][0] === "object") ? st.risposte[d.id] : [];
+    function testoRisposta(d) {
+        if (d.tipo === "veicoli") return veicoliDi(d).map((v, i) => `${i + 1}) ${v.targa || "targa n.d."} – ${v.alim || "alim. n.d."}${v.modello ? " – " + v.modello : ""}`).join("; ");
+        return lista(st.risposte[d.id]).join(", ");
+    }
+    function aggiornaAlim(d) { st.risposte[d.id + "_alim"] = [...new Set(veicoliDi(d).map(v => v.alim).filter(Boolean))]; }
+    const critici = () => {
+        const p = prot();
+        const da = opzioniScelte(p).filter(o => o.critico).map(o => o.critico);
+        if (p) domandeVisibili(p).filter(d => d.tipo === "veicoli").forEach(d => veicoliDi(d).forEach(v => { if (CRIT_ALIM[v.alim]) da.push(CRIT_ALIM[v.alim]); }));
+        return [...new Set(da)];
+    };
     // IPA in vigore: frase di apertura, quelle del protocollo (nell'ordine della scheda) e, a domande finite, le istruzioni finali
     function istruzioni() {
         const p = prot();
@@ -136,8 +150,8 @@
         const cr = critici();
         if (cr.length) r.push(`ELEMENTI CRITICI: ${cr.join("; ")}`);
         const notizie = domandeVisibili(p).map(d => {
-            const v = lista(st.risposte[d.id]).join(", ");
-            return v ? `${d.testo.replace(/\?$/, "")}: ${v}` : "";
+            const v = testoRisposta(d);
+            return v ? `${d.tipo === "veicoli" ? "Veicoli" : d.testo.replace(/\?$/, "")}: ${v}` : "";
         }).filter(Boolean);
         if (notizie.length) r.push(`NOTIZIE: ${notizie.join(". ")}.`);
         if (st.rcp) r.push(`RCP GUIDATA AL TELEFONO: avviata alle ${new Date(st.rcp).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}`);
@@ -225,7 +239,17 @@
     function rigaDomanda(d) {
         const v = st.risposte[d.id];
         let corpo;
-        if (d.tipo === "testo" || d.tipo === "numero") {
+        if (d.tipo === "veicoli") {
+            const vv = veicoliDi(d).length ? veicoliDi(d) : [{ targa: "", alim: "", modello: "" }];
+            corpo = `<div class="tel-veic">${vv.map((x, i) => `<div class="tel-veic-r">
+                <span class="tel-veic-n">${i + 1}</span>
+                <input data-veic="${i}|targa" value="${esc(x.targa)}" placeholder="Targa" autocomplete="off" autocapitalize="characters" spellcheck="false">
+                <select data-veic="${i}|alim"><option value="">Alimentazione</option>${ALIMENTAZIONI.map(a => `<option${x.alim === a ? " selected" : ""}>${a}</option>`).join("")}</select>
+                <input data-veic="${i}|modello" value="${esc(x.modello)}" placeholder="Marca e modello" autocomplete="off">
+                <button type="button" class="tel-veic-x" data-veic-del="${i}" title="Togli questo veicolo" aria-label="Togli il veicolo ${i + 1}">✕</button>
+            </div>`).join("")}
+            <button type="button" class="tel-btn" data-veic-add="${esc(d.id)}">+ Aggiungi veicolo</button></div>`;
+        } else if (d.tipo === "testo" || d.tipo === "numero") {
             corpo = `<input class="tel-risp-in" data-dom="${esc(d.id)}" value="${esc(v || "")}" ${d.tipo === "numero" ? 'inputmode="numeric"' : ""} autocomplete="off">`;
         } else {
             corpo = `<div class="tel-opz">${d.opzioni.map(o => `<button type="button" class="tel-op${lista(v).includes(o.t) ? " on" : ""}${o.critico ? " crit" : ""}" data-dom="${esc(d.id)}" data-val="${esc(o.t)}">${esc(o.t)}</button>`).join("")}</div>`;
@@ -309,15 +333,15 @@
         return vis.find(d => !fatta(d)) || null;
     }
     function rigaFatta(d) {
-        const v = lista(st.risposte[d.id]).join(", ");
+        const v = testoRisposta(d);
         const crit = (d.opzioni || []).some(o => o.critico && lista(st.risposte[d.id]).includes(o.t));
         return `<button type="button" class="tel-fatta${crit ? " crit" : ""}" data-riapri="${esc(d.id)}" title="Tocca per cambiare la risposta">
             <span class="tel-fatta-d">${esc(d.testo)}</span><span class="tel-fatta-r">${v ? esc(v) : "— saltata"}</span><span class="tel-fatta-e" aria-hidden="true">✎</span></button>`;
     }
     function domandaAttiva(d, n, tot) {
         const v = st.risposte[d.id];
-        const libera = d.tipo === "testo" || d.tipo === "numero";
-        const conferma = libera || d.multi;
+        const libera = d.tipo === "testo" || d.tipo === "numero" || d.tipo === "veicoli";
+        const conferma = libera || d.multi || d.tipo === "veicoli";
         return `<div class="tel-dom tel-dom-attiva" id="tel-dom-attiva">
             <div class="tel-dom-n">Domanda ${n} di ${tot}</div>
             ${rigaDomanda(d).replace(/^<div class="tel-dom[^"]*">/, "<div>")}
@@ -497,6 +521,15 @@
                 st.risposte[d.id] = v;   // scelta singola: si passa subito alla domanda dopo
                 return chiudiDomanda(d.id);
             }
+            const va = t.closest("[data-veic-add]"), vdel = t.closest("[data-veic-del]");
+            if (va || vdel) {
+                const d = prot().domande.find(x => x.tipo === "veicoli" && domandeVisibili(prot()).includes(x));
+                const vv = veicoliDi(d).length ? veicoliDi(d).slice() : [{ targa: "", alim: "", modello: "" }];
+                if (va) vv.push({ targa: "", alim: "", modello: "" }); else vv.splice(+vdel.dataset.veicDel, 1);
+                st.risposte[d.id] = vv.length ? vv : []; aggiornaAlim(d); salva(); render();
+                const r = box.querySelectorAll(".tel-veic-r"); if (va && r.length) r[r.length - 1].querySelector("input").focus();
+                return;
+            }
             const atv = t.closest("[data-attiva]");
             if (atv) { st.attivati = st.attivati || {}; const k = atv.dataset.attiva; st.attivati[k] = st.attivati[k] ? 0 : Date.now(); st.testo = null; salva(); render(); return; }
             if (t.closest('[data-az="san118"]')) { st.san118 = Date.now(); st.testo = null; salva(); render(); return; }
@@ -515,6 +548,14 @@
         });
         box.addEventListener("input", e => {
             const t = e.target;
+            if (t.dataset.veic) {
+                const [i, campo] = t.dataset.veic.split("|"), d = prot().domande.find(x => x.tipo === "veicoli" && domandeVisibili(prot()).includes(x));
+                const vv = veicoliDi(d).length ? veicoliDi(d) : [{ targa: "", alim: "", modello: "" }];
+                if (campo === "targa") { const pos = t.selectionStart; t.value = t.value.toUpperCase().replace(/\s+/g, ""); try { t.setSelectionRange(pos, pos); } catch (er) { /* niente */ } }
+                vv[+i][campo] = t.value; st.risposte[d.id] = vv; aggiornaAlim(d); salva();
+                if (campo === "alim") render();   // l'alimentazione cambia elementi critici e IPA
+                return;
+            }
             if (t.id === "tel-filtro") { filtro = t.value; box.querySelector("#tel-elenco").innerHTML = elencoTipologie(); return; }
             if (t.dataset.chiamante) {
                 st.chiamante[t.dataset.chiamante] = t.value;

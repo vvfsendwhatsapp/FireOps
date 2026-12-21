@@ -1,5 +1,5 @@
 {
- "nota": "Protocolli del Gestore telefonata (BIS). Le istruzioni sono le IPA (Istruzioni Pre-Arrivo), scritte come vanno dette al chiamante (dando del Lei). BOZZA da validare in Sala Operativa: testi scritti per FireOps, non presi dal protocollo FPDS/IAED. Codici e descrizioni delle tipologie da db/tipologieStatri.json (STAT-Ri). Ogni opzione può avere: codice (cambia la tipologia STAT-Ri proposta), critico (compare negli elementi critici e nel testo SO115). 'se' = la domanda o l'istruzione compare solo se la risposta indicata è fra quelle elencate. Apertura e finali valgono per tutte le tipologie (Scheda N.1 Incendio appartamento come modello). cat: salvavita, sicurezza, conservativa, generica, arrivo. Schede IPA di riferimento: Scheda 1-24 (cartella Drive di Pel); metro (22) e POS aeroportuale non inserite. 'finali' nel protocollo sostituisce le finali comuni; 'nota' = nota per l'operatore. 'sanitario': true su una risposta (o sul protocollo) = persone colpite o coinvolte: compare l'allerta EMERGENZA SANITARIA (118). 'ambiente' su una risposta (mare, lago, fiume, acqua, montagna, grotta, pozzo) = allerta in cima con le attivazioni dell'elenco 'ambienti'. 'se' può essere un elenco di condizioni alternative (basta una); una chiave con '!' davanti vale 'risposta diversa da'.",
+ "nota": "Protocolli del Gestore telefonata (BIS). Le istruzioni sono le IPA (Istruzioni Pre-Arrivo), scritte come vanno dette al chiamante (dando del Lei). BOZZA da validare in Sala Operativa: testi scritti per FireOps, non presi dal protocollo FPDS/IAED. Codici e descrizioni delle tipologie da db/tipologieStatri.json (STAT-Ri). Ogni opzione può avere: codice (cambia la tipologia STAT-Ri proposta), critico (compare negli elementi critici e nel testo SO115). 'se' = la domanda o l'istruzione compare solo se la risposta indicata è fra quelle elencate. Apertura e finali valgono per tutte le tipologie (Scheda N.1 Incendio appartamento come modello). cat: salvavita, sicurezza, conservativa, generica, arrivo. Schede IPA di riferimento: Scheda 1-24 (cartella Drive di Pel); metro (22) e POS aeroportuale non inserite. 'finali' nel protocollo sostituisce le finali comuni; 'nota' = nota per l'operatore. 'sanitario': true su una risposta (o sul protocollo) = persone colpite o coinvolte: compare l'allerta EMERGENZA SANITARIA (118). 'ambiente' su una risposta (mare, lago, fiume, acqua, montagna, grotta, pozzo) = allerta in cima con le attivazioni dell'elenco 'ambienti'. 'se' può essere un elenco di condizioni alternative (basta una); una chiave con '!' davanti vale 'risposta diversa da'. tipo 'veicoli' = elenco di veicoli (targa, alimentazione, modello) con '+'; la chiave '<id>_alim' raccoglie le alimentazioni per le condizioni 'se'.",
  "protocolli": [
   {
    "id": "incendio",
@@ -606,6 +606,11 @@
      "testo": "Quanti veicoli sono coinvolti?"
     },
     {
+     "id": "mezzi",
+     "tipo": "veicoli",
+     "testo": "Veicoli coinvolti: targa, alimentazione e modello"
+    },
+    {
      "id": "tipo",
      "multi": true,
      "testo": "Che veicoli sono?",
@@ -786,13 +791,32 @@
      "cat": "sicurezza"
     },
     {
-     "t": "Non tocchi l'auto elettrica o ibrida danneggiata.",
-     "se": {
-      "tipo": [
-       "Auto elettrica o ibrida"
-      ]
-     },
+     "t": "Non tocchi l'auto elettrica o ibrida danneggiata e stia lontano se fuma o fa rumori strani: la batteria può prendere fuoco.",
+     "se": [
+      {
+       "tipo": [
+        "Auto elettrica o ibrida"
+       ]
+      },
+      {
+       "mezzi_alim": [
+        "Elettrica",
+        "Ibrida"
+       ]
+      }
+     ],
      "cat": "sicurezza"
+    },
+    {
+     "t": "Stia lontano dall'auto a gas e non fumi: se sente un sibilo o odore di gas, si allontani ancora di più.",
+     "cat": "sicurezza",
+     "se": {
+      "mezzi_alim": [
+       "GPL",
+       "Metano",
+       "Idrogeno"
+      ]
+     }
     },
     {
      "t": "In autostrada non attraversi le corsie.",
