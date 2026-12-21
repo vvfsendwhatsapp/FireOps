@@ -1,5 +1,5 @@
 {
- "nota": "Parole chiave del Gestore telefonata: per ogni codice STAT-Ri, parole e modi di dire del chiamante. Minuscole, senza accenti. Una parola singola vale anche come inizio di parola (brucia = bruciando, bruciato); le frasi di più parole valgono il doppio. Aggiungere qui i modi di dire che si sentono in sala. Le parole in 'generiche' contano poco (0,3): servono solo se non c'è niente di più preciso.",
+ "nota": "Parole chiave del Gestore telefonata: per ogni codice STAT-Ri, parole e modi di dire del chiamante. Minuscole, senza accenti. Una parola singola vale anche come inizio di parola (brucia = bruciando, bruciato); le frasi di più parole valgono il doppio. Aggiungere qui i modi di dire che si sentono in sala. Le parole in 'generiche' contano poco (0,3): servono solo se non c'è niente di più preciso. 'sinonimi': gruppi di parole equivalenti (basta una per riconoscere tutte). Il confronto usa anche la radice delle parole (serpente = serpenti) e accetta un errore di battitura nelle parole di almeno 6 lettere.",
  "parole": {
   "1": [
    "fuoco",
@@ -187,7 +187,11 @@
    "argine",
    "rotta dell argine",
    "mareggiata",
-   "acqua alta"
+   "acqua alta",
+   "e uscito",
+   "uscito dagli argini",
+   "rotto l argine",
+   "ha rotto"
   ],
   "25": [
    "cantina allagata",
@@ -304,7 +308,13 @@
    "animale incastrato",
    "animale nel pozzo",
    "animale nel fosso",
-   "gatto sull albero"
+   "gatto sull albero",
+   "serpente",
+   "rettile",
+   "tartaruga",
+   "istrice",
+   "volpe",
+   "riccio"
   ],
   "30": [
    "animale morto",
@@ -525,5 +535,179 @@
   "strada",
   "stufa",
   "tetto"
+ ],
+ "sinonimi": [
+  [
+   "serpente",
+   "biscia",
+   "vipera",
+   "serpe",
+   "rettile"
+  ],
+  [
+   "auto",
+   "macchina",
+   "vettura",
+   "automobile",
+   "utilitaria"
+  ],
+  [
+   "moto",
+   "motocicletta",
+   "scooter",
+   "motorino"
+  ],
+  [
+   "camion",
+   "tir",
+   "autoarticolato",
+   "bilico",
+   "autotreno"
+  ],
+  [
+   "incendio",
+   "fuoco",
+   "rogo",
+   "fiamme"
+  ],
+  [
+   "odore",
+   "puzza",
+   "tanfo"
+  ],
+  [
+   "svenuto",
+   "svenimento",
+   "collassato",
+   "incosciente",
+   "svenuta"
+  ],
+  [
+   "anziano",
+   "anziana",
+   "vecchio",
+   "vecchia",
+   "nonno",
+   "nonna"
+  ],
+  [
+   "bambino",
+   "bambina",
+   "bimbo",
+   "bimba",
+   "neonato",
+   "neonata",
+   "ragazzino",
+   "ragazzina"
+  ],
+  [
+   "cane",
+   "cagnolino",
+   "cucciolo"
+  ],
+  [
+   "gatto",
+   "gattino",
+   "micio"
+  ],
+  [
+   "cavallo",
+   "puledro",
+   "asino",
+   "mulo",
+   "pony"
+  ],
+  [
+   "mucca",
+   "vacca",
+   "bovino",
+   "vitello",
+   "toro"
+  ],
+  [
+   "albero",
+   "pianta",
+   "ramo",
+   "rami"
+  ],
+  [
+   "allagato",
+   "allagata",
+   "inondato",
+   "inondata",
+   "sommerso",
+   "sommersa"
+  ],
+  [
+   "ascensore",
+   "elevatore",
+   "montacarichi"
+  ],
+  [
+   "vespe",
+   "calabroni",
+   "api",
+   "insetti",
+   "sciame"
+  ],
+  [
+   "crollo",
+   "cedimento",
+   "crollato",
+   "crollata"
+  ],
+  [
+   "gas",
+   "metano",
+   "gpl"
+  ],
+  [
+   "tetto",
+   "copertura"
+  ],
+  [
+   "porta",
+   "portone",
+   "uscio"
+  ],
+  [
+   "fiume",
+   "torrente",
+   "canale",
+   "rio"
+  ],
+  [
+   "mare",
+   "spiaggia",
+   "scogli"
+  ],
+  [
+   "disperso",
+   "dispersa",
+   "scomparso",
+   "scomparsa",
+   "smarrito",
+   "smarrita",
+   "perso",
+   "persa"
+  ],
+  [
+   "dirupo",
+   "burrone",
+   "scarpata",
+   "precipizio",
+   "strapiombo"
+  ],
+  [
+   "terremoto",
+   "scossa",
+   "sisma"
+  ],
+  [
+   "cornicione",
+   "calcinacci",
+   "intonaco",
+   "facciata"
+  ]
  ]
 }

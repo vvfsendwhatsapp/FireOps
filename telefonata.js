@@ -230,30 +230,57 @@
     }
     const normTesto = t => " " + String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
         .replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim() + " ";
+    // Radice: toglie le desinenze più comuni (serpente/serpenti -> serpent, bruciando/bruciato -> bruci)
+    const DESINENZE = ["mente", "ando", "endo", "ato", "ata", "ati", "ate", "ito", "ita", "iti", "ite", "uto", "uta", "i", "e", "o", "a"];
+    function radice(w) {
+        for (const d of DESINENZE) if (w.length - d.length >= 4 && w.endsWith(d)) return w.slice(0, -d.length);
+        return w;
+    }
+    // un errore di battitura (lettera sbagliata, mancante, in più o due lettere invertite), solo per parole lunghe
+    function quasiUguali(a, b) {
+        if (a === b) return true;
+        if (a.length < 6 || b.length < 6 || Math.abs(a.length - b.length) > 1) return false;
+        let i = 0;
+        while (i < a.length && i < b.length && a[i] === b[i]) i++;
+        if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+        return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+    }
+    // stessa parola: uguale, inizio di parola (>= 4 lettere), stessa radice o un errore di battitura
+    const stessaParola = (w, k) => w === k || (k.length >= 4 && w.startsWith(k)) || (k.length >= 4 && radice(w) === radice(k)) || quasiUguali(w, k);
+    let sinonimi = [];
+    // aggiunge alle parole del chiamante i sinonimi delle parole riconosciute
+    function conSinonimi(parole) {
+        const out = new Set(parole);
+        // le parole generiche (fuoco, incendio, puzza…) non si espandono: sommerebbero punti senza dire nulla di più
+        sinonimi.forEach(g => { if (g.some(s => parole.some(w => stessaParola(w, s)))) g.forEach(s => { if (!generiche.has(s)) out.add(s); }); });
+        return [...out];
+    }
     function suggerisci(testo) {
-        const q = normTesto(testo), parole = q.trim().split(" ").filter(Boolean);
+        const q0 = normTesto(testo), parole = conSinonimi(q0.trim().split(" ").filter(Boolean));
+        const q = q0 + parole.join(" ") + " ";
         if (!parole.length) return [];
         const esiti = [];
         Object.entries(paroleChiave).forEach(([cod, lista]) => {
             if (!perCodice.has(cod)) return;
-            let punti = 0; const trovate = [];
+            let punti = 0; const trovate = [], radici = new Set();
             lista.forEach(k => {
                 const kn = normTesto(k).trim();
                 if (!kn) return;
+                if (!kn.includes(" ")) { const r = radice(kn); if (radici.has(r)) return; }   // allagato/allagata contano una volta
                 const ok = kn.includes(" ")
                     ? q.includes(" " + kn + " ")
-                    : parole.some(w => w === kn || (kn.length >= 4 && w.startsWith(kn)));   // brucia = bruciando
-                if (ok) { punti += generiche.has(kn) ? 0.3 : (kn.includes(" ") ? 2 : 1); trovate.push(k); }
+                    : parole.some(w => stessaParola(w, kn));   // brucia = bruciando, vespa = vespe, ascensre = ascensore
+                if (ok) { punti += generiche.has(kn) ? 0.3 : (kn.includes(" ") ? 2 : 1); trovate.push(k); if (!kn.includes(" ")) radici.add(radice(kn)); }
             });
             if (punti) esiti.push({ t: perCodice.get(cod), punti: punti + (guidata(cod) ? 0.5 : 0), trovate });
         });
         // frasi apprese dalla sala: frase uguale = molto forte; parole significative in comune = un po'
-        const sigQ = new Set(significative(testo));
+        const sigQ = significative(testo + " " + parole.join(" "));
         apprese.forEach(a => {
             if (!perCodice.has(a.codice)) return;
             let p = 0;
             if (q.includes(" " + a.frase + " ")) p = 3;
-            else { const comuni = significative(a.frase).filter(w => sigQ.has(w)); if (comuni.length) p = 1.2 * comuni.length; }
+            else { const comuni = significative(a.frase).filter(w => sigQ.some(x => stessaParola(x, w))); if (comuni.length) p = 1.2 * comuni.length; }
             if (!p) return;
             let e = esiti.find(x => x.t.codice === a.codice);
             if (!e) { e = { t: perCodice.get(a.codice), punti: guidata(a.codice) ? 0.5 : 0, trovate: [] }; esiti.push(e); }
@@ -719,6 +746,7 @@
             paroleChiave = (pc && pc.parole) || {};
             caricaApprese();
             generiche = new Set(((pc && pc.generiche) || []).map(x => normTesto(x).trim()));
+            sinonimi = ((pc && pc.sinonimi) || []).map(g => g.map(x => normTesto(x).trim()).filter(Boolean));
             linkUtili = Array.isArray(lu) ? lu : [];
             protocolli = pr.protocolli || [];
             apertura = pr.apertura || null; finali = pr.finali || []; categorie = pr.categorie || {}; guide = pr.guide || [];
