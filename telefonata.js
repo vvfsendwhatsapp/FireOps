@@ -1,5 +1,5 @@
 /*!
- * FireOps VVF — telefonata.js — "Gestore telefonata" (BIS), in stile FPDS
+ * FireOps VVF — telefonata.js — "Sistema di gestione della chiamata" (BIS), ispirato al FPDS (Fire Priority Dispatch System)
  * Dati:    db/telefonata.json (protocolli: domande chiave e Istruzioni Pre-Arrivo (IPA) al chiamante, BOZZA)
  *          db/tipologieStatri.json (codici e descrizioni delle tipologie STAT-Ri)
  * Markup:  #gestione-fpds .pagina-box
@@ -568,7 +568,7 @@
             return `<a class="tel-strum-b" href="${esc(conCoordinate(l.URL))}" target="_blank" rel="noopener" title="${esc(l.Nota || l.Nome)}">↗ ${esc(l.Nome)}</a>`;
         }).join("")}</div>`;
     }
-    // apre una pagina di FireOps nel pannello che non mostra il Gestore telefonata
+    // apre una pagina di FireOps nel pannello che non mostra il Sistema di gestione della chiamata
     function apriPagina(id) {
         const sel = ["select-pannello-destra", "select-pannello-sinistra"].map(i => document.getElementById(i)).filter(Boolean);
         if (sel.some(x => x.value === id)) return true;
@@ -591,7 +591,7 @@
     }
 
     // Mette il numero nel campo della Messaggistica e, se non è aperta in nessun pannello,
-    // la apre nell'altro pannello (quello che non mostra il Gestore telefonata)
+    // la apre nell'altro pannello (quello che non mostra il Sistema di gestione della chiamata)
     function passaAMessaggistica() {
         const esito = box.querySelector("#tel-esito-msg");
         let num = st.chiamante.tel.replace(/[^\d+]/g, "");
@@ -757,7 +757,7 @@
             render();
             timer = setInterval(aggiornaTimer, 1000);
         }).catch(err => {
-            console.error("Gestore telefonata: dati non disponibili", err);
+            console.error("Sistema di gestione della chiamata: dati non disponibili", err);
             box.innerHTML = `<p class="pagina-nota">Protocolli non disponibili: ricarica la pagina.</p>`;
         });
     }

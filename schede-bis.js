@@ -26,7 +26,7 @@ window.FireOpsSchede = {
         { id: "convertitore", label: "Convertitore coordinate e calcolo percorso" },
         { id: "convertitoreunita", label: "Convertitore unità" },
         { id: "differibili", label: "Visualizzazione e Triage Schede differibili", lavori: true  },
-        { id: "gestione-fpds", label: "Gestore telefonata", lavori: true },
+        { id: "gestione-fpds", label: "Sistema di gestione della chiamata", lavori: true },
         //{ id: "ICS", label: "Incident Command Sistem" },
         { id: "info-comando", label: "Info altro Comando" },
         { id: "moduli-cmr", label: "Moduli CMR" },

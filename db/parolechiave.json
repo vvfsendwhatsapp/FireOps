@@ -1,5 +1,5 @@
 {
- "nota": "Parole chiave del Gestore telefonata: per ogni codice STAT-Ri, parole e modi di dire del chiamante. Minuscole, senza accenti. Una parola singola vale anche come inizio di parola (brucia = bruciando, bruciato); le frasi di più parole valgono il doppio. Aggiungere qui i modi di dire che si sentono in sala. Le parole in 'generiche' contano poco (0,3): servono solo se non c'è niente di più preciso. 'sinonimi': gruppi di parole equivalenti (basta una per riconoscere tutte). Il confronto usa anche la radice delle parole (serpente = serpenti) e accetta un errore di battitura nelle parole di almeno 6 lettere.",
+ "nota": "Parole chiave del Sistema di gestione della chiamata: per ogni codice STAT-Ri, parole e modi di dire del chiamante. Minuscole, senza accenti. Una parola singola vale anche come inizio di parola (brucia = bruciando, bruciato); le frasi di più parole valgono il doppio. Aggiungere qui i modi di dire che si sentono in sala. Le parole in 'generiche' contano poco (0,3): servono solo se non c'è niente di più preciso. 'sinonimi': gruppi di parole equivalenti (basta una per riconoscere tutte). Il confronto usa anche la radice delle parole (serpente = serpenti) e accetta un errore di battitura nelle parole di almeno 6 lettere.",
  "parole": {
   "1": [
    "fuoco",
